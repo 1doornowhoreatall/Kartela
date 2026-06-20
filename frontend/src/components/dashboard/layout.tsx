@@ -259,7 +259,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   {/* Mobile overlay */}
   {sidebarOpen && !isFullScreen && (
   <div
-  className="fixed inset-0 z-40 bg-slate-900 backdrop-blur-sm lg:hidden"
+  className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm lg:hidden"
   onClick={() => setSidebarOpen(false)}
   />
   )}
@@ -290,7 +290,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  </Link>
  <button
  onClick={() => setSidebarOpen(false)}
- className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white lg:hidden"
+ className="min-h-11 min-w-11 rounded-md p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white lg:hidden"
  aria-label="Close navigation"
  >
  <X className="h-5 w-5" />
@@ -315,7 +315,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  aria-label={t(`nav.${item.key}`)}
  title={sidebarCollapsed && !sidebarOpen ? t(`nav.${item.key}`) : undefined}
   className={`
-  group flex items-center gap-3 px-4 py-2.5 rounded-r-lg text-sm font-medium transition-colors
+  group flex min-h-11 items-center gap-3 px-4 py-2.5 rounded-r-lg text-sm font-medium transition-colors
   focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white
   ${sidebarCollapsed && !sidebarOpen ? 'justify-center px-2 rounded-lg' : ''}
   ${
@@ -351,7 +351,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
    router.push('/dashboard/patients/new');
    setSidebarOpen(false);
    }}
-   className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200 focus:outline-none"
+   className="group flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200 focus:outline-none"
    >
    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-100">
    <Plus className="h-3.5 w-3.5" />
@@ -363,7 +363,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
    router.push('/dashboard/appointments/new');
    setSidebarOpen(false);
    }}
-   className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200 focus:outline-none"
+   className="group flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200 focus:outline-none"
    >
    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 group-hover:bg-sky-100">
    <Plus className="h-3.5 w-3.5" />
@@ -399,7 +399,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   </div>
  <button
  onClick={handleLogout}
- className="rounded-md p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-500"
+ className="min-h-10 min-w-10 rounded-md p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-500"
  title={t('common.logout', 'Logout')}
  aria-label={t('common.logout', 'Logout')}
  >
@@ -413,7 +413,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  {/* Collapse toggle (desktop only) */}
  <button
  onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
- className="absolute -right-3 top-1/2 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-sm transition hover:text-slate-600 lg:flex"
+ className="absolute -right-4 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-sm transition hover:text-slate-600 lg:flex"
  aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
  >
  {sidebarCollapsed ? (
@@ -426,7 +426,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  {/* Mobile collapse toggle inside sidebar */}
  <button
  onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
- className="flex w-full items-center justify-center border-t border-slate-200 py-2 text-slate-400 transition hover:text-slate-600 lg:hidden"
+ className="flex min-h-11 w-full items-center justify-center border-t border-slate-200 py-2 text-slate-400 transition hover:text-slate-600 lg:hidden"
  aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
  >
  {sidebarCollapsed ? (
@@ -446,7 +446,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   {!isFullScreen && (
   <button
   onClick={() => setSidebarOpen(true)}
-  className="rounded-md p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 lg:hidden"
+  className="min-h-11 min-w-11 rounded-md p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 lg:hidden"
   aria-label="Open navigation"
   >
   <Menu className="h-5 w-5" />
@@ -455,7 +455,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   {isFullScreen && (
   <button
   onClick={() => router.back()}
-  className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+  className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
   aria-label="Go back"
   >
   <ChevronLeft className="h-4 w-4" />
@@ -472,7 +472,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  {mounted && (
     <button
       onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-      className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+      className="min-h-11 min-w-11 rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
       aria-label="Toggle theme"
     >
       {theme === 'dark' ? (
@@ -490,7 +490,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  <div className="relative" ref={langRef}>
  <button
  onClick={() => setLangOpen(!langOpen)}
- className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200"
+ className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200"
  aria-label={t('common.toggle_language', 'Toggle language')}
  >
  <Globe className="h-3.5 w-3.5 text-slate-400" />
@@ -547,7 +547,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </a>
 
       {/* Main content */}
-  <main className={`flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-950 ${isFullScreen ? 'p-0' : 'p-6 lg:p-8'}`}>
+  <main id="main-content" className={`flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-950 ${isFullScreen ? 'p-0' : 'p-4 sm:p-6 lg:p-8'}`}>
   <div className={isFullScreen ? '' : 'mx-auto max-w-7xl animate-kartela-fade-up'}>{children}</div>
   </main>
  </div>

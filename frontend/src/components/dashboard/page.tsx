@@ -2,7 +2,7 @@
 
 import { useTranslation } from 'react-i18next';
 import { useSessionStore } from '@/store/use-session-store';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import apiClient from '@/lib/api-client';
 import {
@@ -22,6 +22,10 @@ import {
   Pill,
   CreditCard,
   Video,
+  RefreshCw,
+  Clock3,
+  ShieldCheck,
+  Wifi,
 } from 'lucide-react';
 import { PageLoader } from '@/components/ui/page-loader';
 import { NotificationPanel } from '@/components/dashboard/notification-panel';
@@ -85,28 +89,37 @@ export default function DashboardPage() {
 
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     hydrate();
   }, [hydrate]);
 
-  useEffect(() => {
-    async function loadDashboardData() {
-      try {
+  const loadDashboardData = useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
+    try {
+      if (mode === 'initial') {
         setLoading(true);
-        setError('');
-        const res = await apiClient.get('/reports/dashboard');
-        const data = res.data?.data ?? res.data;
-        setDashboardData(data);
-      } catch (err: any) {
-        setError(err.response?.data?.message || t('dashboard.load_error', 'Failed to load dashboard data.'));
-      } finally {
-        setLoading(false);
+      } else {
+        setRefreshing(true);
       }
+      setError('');
+      const res = await apiClient.get('/reports/dashboard');
+      const data = res.data?.data ?? res.data;
+      setDashboardData(data);
+      setLastUpdated(new Date());
+    } catch (err: any) {
+      setError(err.response?.data?.message || t('dashboard.load_error', 'Failed to load dashboard data.'));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
-    loadDashboardData();
   }, [t]);
+
+  useEffect(() => {
+    loadDashboardData();
+  }, [loadDashboardData]);
 
   const displayName = [user?.first_name, user?.last_name].filter(Boolean).join(' ');
   const honorific = user?.role === 'DOCTOR' ? 'Dr. ' : '';
@@ -425,6 +438,41 @@ export default function DashboardPage() {
   const quickActions = getQuickActions(role);
   const stats = getStats(role, dashboardData);
   const recentActivity = dashboardData?.recent_activity ?? [];
+  const updatedLabel = lastUpdated
+    ? lastUpdated.toLocaleTimeString(lang === 'sq' ? 'sq-AL' : 'en-US', { hour: '2-digit', minute: '2-digit' })
+    : t('common.never', 'Never');
+  const criticalCount = Number(dashboardData?.pending_labs ?? 0) + Number(dashboardData?.vitals_pending ?? 0) + Number(dashboardData?.overdue_invoices_count ?? 0);
+
+  const workspaceHealth = [
+    {
+      label: t('dashboard.workspace_status', 'Workspace status'),
+      value: error ? t('dashboard.needs_attention', 'Needs attention') : t('dashboard.operational', 'Operational'),
+      detail: error || t('dashboard.workspace_status_desc', 'API, session and dashboard data are responding.'),
+      icon: Wifi,
+      tone: error ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    },
+    {
+      label: t('dashboard.data_freshness', 'Data freshness'),
+      value: updatedLabel,
+      detail: t('dashboard.data_freshness_desc', 'Last successful dashboard sync.'),
+      icon: Clock3,
+      tone: 'border-sky-200 bg-sky-50 text-sky-700',
+    },
+    {
+      label: t('dashboard.action_queue', 'Action queue'),
+      value: criticalCount.toString(),
+      detail: t('dashboard.action_queue_desc', 'Pending labs, vitals or overdue invoices.'),
+      icon: AlertCircle,
+      tone: criticalCount > 0 ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-slate-200 bg-slate-50 text-slate-700',
+    },
+    {
+      label: t('dashboard.privacy_guard', 'Privacy guard'),
+      value: t('dashboard.enabled', 'Enabled'),
+      detail: t('dashboard.privacy_guard_desc', 'Role-based navigation and tenant isolation are active.'),
+      icon: ShieldCheck,
+      tone: 'border-violet-200 bg-violet-50 text-violet-700',
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -447,7 +495,15 @@ export default function DashboardPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => loadDashboardData('refresh')}
+              disabled={refreshing}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm transition hover:border-sky-300 hover:text-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+              {refreshing ? t('common.refreshing', 'Refreshing...') : t('common.refresh', 'Refresh')}
+            </button>
             <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-4 py-3">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('common.today', 'Today')}</p>
               <p className="mt-1 text-sm font-semibold capitalize text-slate-900 dark:text-white">{today}</p>
@@ -458,24 +514,52 @@ export default function DashboardPage() {
       </section>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700 flex items-center gap-3">
-          <AlertCircle className="h-5 w-5 flex-shrink-0" />
-          {error}
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <AlertCircle className="h-5 w-5 flex-shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button
+            onClick={() => loadDashboardData('refresh')}
+            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700"
+          >
+            {t('common.retry', 'Retry')}
+          </button>
         </div>
       )}
+
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {workspaceHealth.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div key={item.label} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-sm">
+              <div className="flex items-start gap-3">
+                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${item.tone}`}>
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{item.label}</p>
+                  <p className="mt-1 text-base font-bold text-slate-900 dark:text-white">{item.value}</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{item.detail}</p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </section>
 
       {/* Quick Actions Panel */}
       {quickActions.length > 0 && (
         <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-sm">
           <h2 className="text-sm font-bold uppercase text-slate-900 dark:text-white mb-4">{t('dashboard.quick_actions', 'Quick Actions')}</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {quickActions.map((action) => {
               const Icon = action.icon;
               return (
                 <button
                   key={action.href}
                   onClick={() => router.push(action.href)}
-                  className="group flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4 hover:border-sky-300 hover:bg-sky-50 transition-all"
+                  className="group flex min-h-16 items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4 text-left transition-all hover:border-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                 >
                   <div className={`h-10 w-10 rounded-xl ${action.color} flex items-center justify-center shadow-sm`}>
                     <Icon className="h-5 w-5 text-white" />
@@ -927,7 +1011,7 @@ export default function DashboardPage() {
       {/* Analytics Chart section */}
       {role !== 'PATIENT' && stats.length > 0 && (
         <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-6">
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-sm font-bold uppercase text-slate-900 dark:text-white">{t('dashboard.analytics_overview', 'Performance Analytics')}</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('dashboard.analytics_subtitle', 'Visual breakdown of metrics and activities')}</p>
