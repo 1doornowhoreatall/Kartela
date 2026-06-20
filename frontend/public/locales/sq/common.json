@@ -38,7 +38,8 @@
     "toggle_language": "Ndrysho Gjuhën",
     "verify_email": "Verifiko Email-in",
     "verify_email_desc": "Ju lutemi kontrolloni email-in tuaj dhe klikoni lidhjen e verifikimit për të aktivizuar llogarinë tuaj.",
-    "terms_accept": "Unë pranoj Kushtet dhe Rregullat"
+    "terms_accept": "Unë pranoj Kushtet dhe Rregullat",
+    "success": "Sukses"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -376,7 +377,16 @@
     "delete_title": "Fshi porosinë e laboratorit",
     "delete_confirm": "Jeni i sigurt që dëshironi të fshini këtë porosi laboratori? Ky veprim nuk mund të zhbëhet.",
     "delete_order_title": "Fshi porosinë",
-    "no_id": "Pa ID"
+    "no_id": "Pa ID",
+    "failed_load_people": "Nuk u ngarkuan pacientet ose doktoret",
+    "status_update_success": "Statusi i urdhrit u perditesua ne {{status}}",
+    "status_update_failed": "Perditesimi i statusit deshtoi",
+    "result_name_value_required": "Emri i testit dhe vlera jane te detyrueshme",
+    "result_add_success": "Rezultati laboratorik u shtua me sukses",
+    "result_add_failed": "Shtimi i rezultatit deshtoi",
+    "value_required": "Vlera eshte e detyrueshme",
+    "result_update_success": "Rezultati u perditesua",
+    "result_update_failed": "Perditesimi i rezultatit deshtoi"
   },
   "billing_desk": {
     "title": "Krijo faturë të re",
@@ -418,7 +428,9 @@
     "failed_void": "Anulimi i faturës dështoi",
     "failed_download_pdf": "Shkarkimi i PDF dështoi",
     "void": "Anulo",
-    "pdf": "PDF"
+    "pdf": "PDF",
+    "void_invoice_title": "Anulo faturen",
+    "void_success": "Fatura u anulua me sukses"
   },
   "settings": {
     "title": "Cilësimet",
@@ -513,7 +525,8 @@
     "create_prescription": "Krijo recetë",
     "delete_title": "Fshi recetën",
     "delete_confirm": "Jeni i sigurt që dëshironi të fshini këtë recetë? Ky veprim nuk mund të zhbëhet.",
-    "no_id": "Pa ID"
+    "no_id": "Pa ID",
+    "failed_load_patients": "Nuk u ngarkuan pacientet"
   },
   "status": {
     "COMPLETED": "Kryer",
@@ -932,5 +945,13 @@
       "of": "nga",
       "page": "Faqja"
     }
+  },
+  "appointments": {
+    "failed_load_people": "Nuk u ngarkuan pacientet ose doktoret",
+    "book_success": "Takimi u rezervua me sukses",
+    "book_failed": "Rezervimi i takimit deshtoi"
+  },
+  "telemedicine": {
+    "end_error": "Mbyllja e thirrjes deshtoi"
   }
 }

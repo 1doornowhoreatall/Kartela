@@ -173,7 +173,7 @@ export default function TelemedicinePage() {
       setMessages([]);
       fetchSessions();
     } catch (err: any) {
-      alert(err.response?.data?.message || t('telemedicine.end_error'));
+      toast.error(err.response?.data?.message || t('telemedicine.end_error', 'Failed to end call'));
     }
   }, [activeSession, destroyJitsi, fetchSessions, t]);
 

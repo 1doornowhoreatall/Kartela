@@ -28,7 +28,7 @@ export default function NewPrescriptionPage() {
         const res = await apiClient.get('/patients', { params: { limit: 100 } });
         setPatients(unwrapList(res));
       } catch {
-        toast.error('Failed to load patients');
+        toast.error(t('prescriptions.failed_load_patients', 'Failed to load patients'));
       } finally {
         setLoading(false);
       }

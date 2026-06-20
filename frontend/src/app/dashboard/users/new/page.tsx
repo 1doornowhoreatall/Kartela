@@ -38,7 +38,7 @@ export default function NewUserPage() {
     try {
       setSubmitting(true);
       await apiClient.post('/users', formData);
-      toast.success('User created successfully', 'Success');
+      toast.success(t('users.create_success', 'User created successfully'), t('common.success', 'Success'));
       router.push('/dashboard/users');
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to create user');

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import apiClient from '@/lib/api-client';
 import { toast } from '@/store/use-toast-store';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import {
   Receipt,
   Plus,
@@ -55,16 +56,15 @@ export default function BillingPage() {
  const [draftSuccess, setDraftSuccess] = useState(false);
  const [downloadingPdf, setDownloadingPdf] = useState(false);
  const [voidingId, setVoidingId] = useState<string | null>(null);
+ const [voidConfirmId, setVoidConfirmId] = useState<string | null>(null);
 
  const handleVoid = async (id: string) => {
-   if (!confirm(t('billing_desk.void_confirm', 'Are you sure you want to void this invoice? A negative correction invoice will be generated and declared to the DPT.'))) {
-     return;
-   }
    try {
      setVoidingId(id);
      setErrorMsg('');
      await apiClient.post(`/billing/invoices/${id}/void`);
      toast.success(t('billing_desk.void_success', 'Invoice voided successfully'));
+     setVoidConfirmId(null);
      
      const iRes = await apiClient.get('/billing/invoices');
      setInvoices(iRes.data?.data || iRes.data || []);
@@ -212,6 +212,16 @@ export default function BillingPage() {
  <Breadcrumbs items={[{label: "Billing"}]} />
  return (
  <div className="space-y-6 max-w-7xl mx-auto">
+  <ConfirmDialog
+   isOpen={Boolean(voidConfirmId)}
+   onClose={() => setVoidConfirmId(null)}
+   onConfirm={() => voidConfirmId && handleVoid(voidConfirmId)}
+   title={t('billing_desk.void_invoice_title', 'Void invoice')}
+   message={t('billing_desk.void_confirm', 'Are you sure you want to void this invoice? A negative correction invoice will be generated and declared to the DPT.')}
+   confirmLabel={t('billing_desk.void', 'Void')}
+   cancelLabel={t('common.cancel', 'Cancel')}
+   loading={Boolean(voidingId)}
+  />
  {/* Title */}
  <div>
  <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 uppercase tracking-tight">
@@ -576,7 +586,7 @@ export default function BillingPage() {
 
     {inv.status === 'PAID' && inv.grand_total > 0 && (!inv.fiscal_code || !inv.fiscal_code.startsWith('VOID_')) && (
       <button
-       onClick={() => handleVoid(inv.id)}
+       onClick={() => setVoidConfirmId(inv.id)}
        disabled={voidingId === inv.id}
        className="flex-1 flex items-center justify-center gap-1 px-2.5 py-1.5 bg-red-50 dark:bg-red-950/20 hover:bg-red-100 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-900/30 rounded-xl text-[10px] font-semibold transition-all disabled:opacity-50"
       >
