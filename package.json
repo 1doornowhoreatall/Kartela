@@ -1,0 +1,38 @@
+{
+  "name": "kartela.al",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "build": "npm run build --prefix backend && npm run build --prefix frontend",
+    "dev:backend": "npm run start:dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "test": "npm test --prefix backend",
+    "test:cov": "npm run test:cov --prefix backend",
+    "prisma:generate": "npm run prisma:generate --prefix backend",
+    "prisma:migrate": "npm run prisma:migrate --prefix backend",
+    "db:seed": "node -e \"const {execSync}=require('child_process');const url=process.env.DATABASE_URL;if(!url){console.error('DATABASE_URL environment variable is required');process.exit(1);}execSync('psql \\\"'+url+'\\\" -f database/seed.sql',{stdio:'inherit',shell:true})\"",
+    "seed": "npm run seed --prefix backend",
+    "deploy": "bash deploy.sh",
+    "ci:backend": "npm ci --prefix backend && ln -sfn backend/node_modules node_modules && npm run prisma:generate --prefix backend && npm run build --prefix backend",
+    "ci:frontend": "npm ci --prefix frontend && npm run build --prefix frontend",
+    "test:e2e": "playwright test",
+    "test:e2e:live": "PLAYWRIGHT_BASE_URL=https://kartela.al PLAYWRIGHT_API_URL=https://api.kartela.al/api/v1 playwright test",
+    "ci:backend:test": "npm ci --prefix backend && ln -sfn backend/node_modules node_modules && npm run prisma:generate --prefix backend && npm test --prefix backend -- --runInBand --passWithNoTests"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@prisma/client": "^7.8.0",
+    "@types/node": "^25.9.3",
+    "prisma": "^7.8.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3",
+    "@playwright/test": "^1.57.0"
+  }
+}

@@ -1,0 +1,159 @@
+import { Controller, Get, Post, Patch, Delete, Body, Query, Param, UseGuards, ParseUUIDPipe, Res, HttpCode, HttpStatus, Req } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Response, Request } from 'express';
+import { Public } from '../../common/decorators/public.decorator.js';
+import { AdminService } from './admin.service.js';
+import { AdminLoginDto } from './dto/admin-login.dto.js';
+import { CreateTenantDto, UpdateTenantDto } from './dto/tenant-admin.dto.js';
+import { UpdateUserAdminDto } from './dto/update-user-admin.dto.js';
+import { CreateUserAdminDto } from './dto/create-user-admin.dto.js';
+import { UpdateSubscriptionAdminDto } from './dto/update-subscription-admin.dto.js';
+import { CreatePlanDto, UpdatePlanDto } from './dto/plan-admin.dto.js';
+import { PlatformAdminGuard } from './guards/platform-admin.guard.js';
+
+@Controller('admin')
+export class AdminController {
+  private readonly isProduction: boolean;
+
+  constructor(
+    private readonly adminService: AdminService,
+    private readonly configService: ConfigService,
+  ) {
+    this.isProduction = this.configService.get<string>('nodeEnv') === 'production';
+  }
+
+  private getAdminContext(req: Request) {
+    const user = (req as any).user;
+    return {
+      adminId: (user?.id as string) ?? null,
+      ip: (req.ip as string) ?? (req.socket.remoteAddress as string) ?? null,
+      userAgent: (req.headers['user-agent'] as string) ?? null,
+    };
+  }
+
+  @Post('auth/login')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  async login(@Body() dto: AdminLoginDto, @Req() req: Request, @Res({ passthrough: true }) response: Response) {
+    const result = await this.adminService.login(dto, req.ip ?? undefined, req.headers['user-agent'] ?? undefined);
+    response.cookie('adminAccessToken', result.access_token, {
+      httpOnly: true,
+      secure: this.isProduction,
+      sameSite: 'lax',
+      maxAge: 15 * 60 * 1000,
+      path: '/api/v1/admin', domain: 'kartela.al',
+    });
+    return result;
+  }
+
+  @Post('auth/logout')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  async logout(@Res({ passthrough: true }) response: Response) {
+    response.clearCookie('adminAccessToken', {
+      httpOnly: true,
+      secure: this.isProduction,
+      sameSite: 'lax',
+      path: '/api/v1/admin', domain: 'kartela.al',
+    });
+    return { success: true };
+  }
+
+  @Get('auth/me')
+  @UseGuards(PlatformAdminGuard)
+  async me(@Req() req: Request) {
+    return { admin: (req as any).user };
+  }
+
+  @Get('dashboard')
+  @UseGuards(PlatformAdminGuard)
+  async dashboard() {
+    return this.adminService.getDashboardStats();
+  }
+
+  @Get('tenants')
+  @UseGuards(PlatformAdminGuard)
+  async findAllTenants() {
+    return this.adminService.findAllTenants();
+  }
+
+  @Post('tenants')
+  @UseGuards(PlatformAdminGuard)
+  async createTenant(@Body() dto: CreateTenantDto, @Req() req: Request) {
+    const ctx = this.getAdminContext(req);
+    return this.adminService.createTenant(dto, ctx.adminId, ctx.ip, ctx.userAgent);
+  }
+
+  @Patch('tenants/:id')
+  @UseGuards(PlatformAdminGuard)
+  async updateTenant(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateTenantDto, @Req() req: Request) {
+    const ctx = this.getAdminContext(req);
+    return this.adminService.updateTenant(id, dto, ctx.adminId, ctx.ip, ctx.userAgent);
+  }
+
+  @Get('users')
+  @UseGuards(PlatformAdminGuard)
+  async findAllUsers(@Query('q') query?: string) {
+    return this.adminService.findAllUsers(query);
+  }
+
+  @Post('users')
+  @UseGuards(PlatformAdminGuard)
+  async createUser(@Body() dto: CreateUserAdminDto, @Req() req: Request) {
+    const ctx = this.getAdminContext(req);
+    return this.adminService.createUser(dto, ctx.adminId, ctx.ip, ctx.userAgent);
+  }
+
+  @Patch('users/:id')
+  @UseGuards(PlatformAdminGuard)
+  async updateUser(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateUserAdminDto, @Req() req: Request) {
+    const ctx = this.getAdminContext(req);
+    return this.adminService.updateUser(id, dto, ctx.adminId, ctx.ip, ctx.userAgent);
+  }
+
+  @Get('subscriptions')
+  @UseGuards(PlatformAdminGuard)
+  async findAllSubscriptions() {
+    return this.adminService.findAllSubscriptions();
+  }
+
+  @Patch('subscriptions/:id')
+  @UseGuards(PlatformAdminGuard)
+  async updateSubscription(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateSubscriptionAdminDto, @Req() req: Request) {
+    const ctx = this.getAdminContext(req);
+    return this.adminService.updateSubscription(id, dto.status ?? '', ctx.adminId, ctx.ip, ctx.userAgent);
+  }
+
+  @Get('audit')
+  @UseGuards(PlatformAdminGuard)
+  async findAllAuditLogs() {
+    return this.adminService.findAllAuditLogs();
+  }
+
+  @Get('plans')
+  @UseGuards(PlatformAdminGuard)
+  async findAllPlans() {
+    return this.adminService.findAllPlans();
+  }
+
+  @Post('plans')
+  @UseGuards(PlatformAdminGuard)
+  async createPlan(@Body() dto: CreatePlanDto, @Req() req: Request) {
+    const ctx = this.getAdminContext(req);
+    return this.adminService.createPlan(dto, ctx.adminId, ctx.ip, ctx.userAgent);
+  }
+
+  @Patch('plans/:id')
+  @UseGuards(PlatformAdminGuard)
+  async updatePlan(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdatePlanDto, @Req() req: Request) {
+    const ctx = this.getAdminContext(req);
+    return this.adminService.updatePlan(id, dto, ctx.adminId, ctx.ip, ctx.userAgent);
+  }
+
+  @Delete('plans/:id')
+  @UseGuards(PlatformAdminGuard)
+  async deletePlan(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: Request) {
+    const ctx = this.getAdminContext(req);
+    return this.adminService.deletePlan(id, ctx.adminId, ctx.ip, ctx.userAgent);
+  }
+}

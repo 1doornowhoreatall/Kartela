@@ -1,0 +1,213 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { AdminService } from './admin.service.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { JwtService } from '@nestjs/jwt';
+import { UnauthorizedException, ConflictException, NotFoundException } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
+
+jest.mock('bcrypt');
+
+describe('AdminService', () => {
+  let service: AdminService;
+  let mockPrisma: any;
+  let mockJwt: any;
+
+  const mockAdmin = {
+    id: 'admin-uuid-1',
+    email: 'admin@platform.al',
+    first_name: 'Super',
+    last_name: 'Admin',
+    password_hash: '$2b$10$hashedpassword',
+    is_active: true,
+  };
+
+  const mockTenant = {
+    id: 'tenant-uuid-1',
+    name: 'Test Clinic',
+    email: 'clinic@example.com',
+    fiscal_code: 'F12345678A',
+    phone: '+355691234567',
+    address: 'Rruga e Durresit',
+    created_at: new Date(),
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+
+    mockJwt = {
+      sign: jest.fn().mockReturnValue('mock-admin-jwt-token'),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AdminService,
+        { provide: JwtService, useValue: mockJwt },
+        {
+          provide: PrismaService,
+          useValue: {
+            platformAdmin: {
+              findUnique: jest.fn().mockResolvedValue(mockAdmin),
+            },
+            tenant: {
+              count: jest.fn().mockResolvedValue(5),
+              findMany: jest.fn().mockResolvedValue([mockTenant]),
+              findFirst: jest.fn().mockResolvedValue(null),
+              create: jest.fn().mockResolvedValue(mockTenant),
+            },
+            runWithoutRls: jest.fn().mockImplementation((fn: any) =>
+              fn({
+                user: {
+                  count: jest.fn().mockResolvedValue(10),
+                  findMany: jest.fn().mockResolvedValue([]),
+                },
+                patient: {
+                  count: jest.fn().mockResolvedValue(50),
+                },
+                subscription: {
+                  count: jest.fn().mockResolvedValue(3),
+                  findUnique: jest.fn().mockResolvedValue({ id: 'sub-uuid-1', status: 'TRIAL', tenant_id: 'tenant-uuid-1' }),
+                  update: jest.fn().mockResolvedValue({ id: 'sub-uuid-1', status: 'ACTIVE' }),
+                },
+                auditLog: {
+                  create: jest.fn().mockResolvedValue({}),
+                },
+              }),
+            ),
+            $queryRaw: jest.fn().mockResolvedValue([{ failed_login_attempts: 0, lockout_until: null }]),
+            $executeRaw: jest.fn().mockResolvedValue(undefined),
+          },
+        },
+      ],
+    }).compile();
+
+    service = module.get<AdminService>(AdminService);
+    mockPrisma = module.get<PrismaService>(PrismaService);
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  describe('login', () => {
+    it('should return access_token for valid credentials', async () => {
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+
+      const result = await service.login({
+        email: 'admin@platform.al',
+        password: 'password123',
+      });
+
+      expect(result.access_token).toBe('mock-admin-jwt-token');
+      expect(result.admin.email).toBe('admin@platform.al');
+      expect(mockJwt.sign).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sub: 'admin-uuid-1',
+          is_platform_admin: true,
+        }),
+      );
+    });
+
+    it('should throw UnauthorizedException for invalid credentials', async () => {
+      mockPrisma.platformAdmin.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.login({ email: 'wrong@example.com', password: 'password' }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should throw UnauthorizedException for inactive admin', async () => {
+      mockPrisma.platformAdmin.findUnique.mockResolvedValue({
+        ...mockAdmin,
+        is_active: false,
+      });
+
+      await expect(
+        service.login({ email: 'admin@platform.al', password: 'password' }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should throw UnauthorizedException for wrong password', async () => {
+      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+
+      await expect(
+        service.login({ email: 'admin@platform.al', password: 'wrong' }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+  });
+
+  describe('getDashboardStats', () => {
+    it('should return tenant/user/patient/subscription counts', async () => {
+      const result = await service.getDashboardStats();
+
+      expect(result.tenants).toBe(5);
+      expect(result.users).toBe(10);
+      expect(result.patients).toBe(50);
+      expect(result.activeSubscriptions).toBe(3);
+    });
+  });
+
+  describe('findAllTenants', () => {
+    it('should return all tenants', async () => {
+      const result = await service.findAllTenants();
+
+      expect(mockPrisma.tenant.findMany).toHaveBeenCalled();
+      expect(result).toHaveLength(1);
+      expect(result[0].id).toBe('tenant-uuid-1');
+    });
+  });
+
+  describe('createTenant', () => {
+    it('should create tenant', async () => {
+      const dto = {
+        name: 'New Clinic',
+        email: 'new@clinic.al',
+      };
+
+      const result = await service.createTenant(dto, 'admin-uuid-1');
+
+      expect(mockPrisma.tenant.findFirst).toHaveBeenCalled();
+      expect(mockPrisma.tenant.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            name: 'New Clinic',
+            email: 'new@clinic.al',
+          }),
+        }),
+      );
+      expect(result.name).toBe('Test Clinic');
+    });
+
+    it('should throw ConflictException if tenant already exists', async () => {
+      mockPrisma.tenant.findFirst.mockResolvedValue(mockTenant);
+
+      await expect(
+        service.createTenant({ name: 'Test Clinic', email: 'clinic@example.com' }, 'admin-uuid-1'),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('findAllUsers', () => {
+    it('should return all users', async () => {
+      const result = await service.findAllUsers();
+
+      expect(mockPrisma.runWithoutRls).toHaveBeenCalled();
+      expect(Array.isArray(result)).toBe(true);
+    });
+
+    it('should return users with search', async () => {
+      const result = await service.findAllUsers('test');
+
+      expect(mockPrisma.runWithoutRls).toHaveBeenCalled();
+      expect(Array.isArray(result)).toBe(true);
+    });
+  });
+
+  describe('updateSubscription', () => {
+    it('should update subscription status', async () => {
+      const result = await service.updateSubscription('sub-uuid-1', 'ACTIVE', 'admin-uuid-1');
+
+      expect(mockPrisma.runWithoutRls).toHaveBeenCalled();
+      expect(result.status).toBe('ACTIVE');
+    });
+  });
+});

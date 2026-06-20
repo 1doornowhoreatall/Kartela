@@ -1,0 +1,232 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kartela-staging
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kartela-config
+  namespace: kartela-staging
+data:
+  NODE_ENV: "staging"
+  BACKEND_PORT: "4000"
+  FRONTEND_PORT: "3000"
+  NEXT_PUBLIC_API_URL: "https://api.staging.kartela.al/api/v1"
+  REDIS_URL: "redis://redis-service.kartela-staging.svc.cluster.local:6379"
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kartela-backend
+  namespace: kartela-staging
+  labels:
+    app: kartela-backend
+    environment: staging
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: kartela-backend
+      environment: staging
+  template:
+    metadata:
+      labels:
+        app: kartela-backend
+        environment: staging
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+      containers:
+      - name: backend
+        image: 123456789012.dkr.ecr.eu-central-1.amazonaws.com/kartela-backend:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 4000
+        resources:
+          requests:
+            cpu: "128m"
+            memory: "256Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+        envFrom:
+        - configMapRef:
+            name: kartela-config
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: staging-db-secrets
+              key: database-url
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: staging-jwt-secrets
+              key: access-secret
+        - name: REFRESH_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: staging-jwt-secrets
+              key: refresh-secret
+        - name: PRESCRIPTION_SIGNING_KEY
+          valueFrom:
+            secretKeyRef:
+              name: staging-prescription-secrets
+              key: signing-key
+        - name: MFA_ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: staging-mfa-secrets
+              key: encryption-key
+        livenessProbe:
+          httpGet:
+            path: /api/v1/health/live
+            port: 4000
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        readinessProbe:
+          httpGet:
+            path: /api/v1/health/ready
+            port: 4000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kartela-backend-service
+  namespace: kartela-staging
+spec:
+  ports:
+  - port: 4000
+    targetPort: 4000
+    protocol: TCP
+  selector:
+    app: kartela-backend
+  type: ClusterIP
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kartela-frontend
+  namespace: kartela-staging
+  labels:
+    app: kartela-frontend
+    environment: staging
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: kartela-frontend
+      environment: staging
+  template:
+    metadata:
+      labels:
+        app: kartela-frontend
+        environment: staging
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+      containers:
+      - name: frontend
+        image: 123456789012.dkr.ecr.eu-central-1.amazonaws.com/kartela-frontend:latest
+        ports:
+        - containerPort: 3000
+        resources:
+          requests:
+            cpu: "64m"
+            memory: "128Mi"
+          limits:
+            cpu: "250m"
+            memory: "256Mi"
+        envFrom:
+        - configMapRef:
+            name: kartela-config
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kartela-frontend-service
+  namespace: kartela-staging
+spec:
+  ports:
+  - port: 3000
+    targetPort: 3000
+    protocol: TCP
+  selector:
+    app: kartela-frontend
+  type: ClusterIP
+
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: kartela-migrate-staging
+  namespace: kartela-staging
+  labels:
+    app: kartela-migrate-staging
+spec:
+  schedule: "0 4 * * *"
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 1
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+          - name: migrate
+            image: 123456789012.dkr.ecr.eu-central-1.amazonaws.com/kartela-backend:latest
+            command:
+            - sh
+            - -c
+            - |
+              cd /app/backend &&
+              npx prisma migrate deploy --schema=../prisma/schema.prisma
+            envFrom:
+            - configMapRef:
+                name: kartela-config
+            env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: staging-db-secrets
+                  key: database-url
+            - name: DATABASE_URL_UNPOOLED
+              valueFrom:
+                secretKeyRef:
+                  name: staging-db-secrets
+                  key: database-url-unpooled
+                  optional: true

@@ -1,0 +1,216 @@
+#!/bin/bash
+# =============================================================================
+# KARTELA.AL — PRODUCTION DEPLOYMENT SCRIPT
+# =============================================================================
+# Run this on your VPS after cloning the repo.
+#
+# Usage:
+#   chmod +x deploy.sh
+#   ./deploy.sh
+# =============================================================================
+
+set -euo pipefail
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+PROJECT_DIR="/opt/kartela"
+ENV_FILE="$PROJECT_DIR/.env"
+COMPOSE_FILE="$PROJECT_DIR/docker-compose.prod.yml"
+
+echo -e "${BLUE}=== Kartela.al Production Deploy ===${NC}"
+echo ""
+
+# 1. Check prerequisites
+if ! command -v docker &> /dev/null; then
+    echo -e "${RED}Docker is not installed. Install it first:${NC}"
+    echo "  sudo apt update && sudo apt install -y docker.io docker-compose-plugin"
+    exit 1
+fi
+
+if ! command -v openssl &> /dev/null; then
+    echo -e "${RED}OpenSSL is not installed. Install it first:${NC}"
+    echo "  sudo apt install -y openssl"
+    exit 1
+fi
+
+# 2. Create project directory
+mkdir -p "$PROJECT_DIR"
+
+# 3. Generate or verify .env file
+if [ -f "$ENV_FILE" ]; then
+    echo -e "${YELLOW}Existing .env found at $ENV_FILE${NC}"
+    read -p "Regenerate secrets? (y/N): " regen
+    if [[ "$regen" =~ ^[Yy]$ ]]; then
+        GENERATE_SECRETS=true
+    else
+        GENERATE_SECRETS=false
+    fi
+else
+    echo -e "${YELLOW}No .env file found. Creating one...${NC}"
+    GENERATE_SECRETS=true
+fi
+
+if [ "$GENERATE_SECRETS" = true ]; then
+    echo -e "${BLUE}Generating strong secrets...${NC}"
+    JWT_SECRET=$(openssl rand -base64 32)
+    REFRESH_SECRET=$(openssl rand -base64 32)
+    PRESCRIPTION_KEY=$(openssl rand -base64 32)
+    MFA_KEY=$(openssl rand -base64 32)
+    DB_PASSWORD=$(openssl rand -hex 16)
+    REDIS_PASS=$(openssl rand -hex 16)
+
+    # Write .env file
+    cat > "$ENV_FILE" <<EOF
+# === KARTELA.AL PRODUCTION ENVIRONMENT ===
+# Generated: $(date)
+
+# Backend
+NODE_ENV=production
+PORT=4000
+DATABASE_URL=postgresql://kartela:${DB_PASSWORD}@postgres:5432/kartela_emr?schema=public
+REDIS_PASSWORD=${REDIS_PASS}
+REDIS_HOST=redis
+REDIS_PORT=6379
+REDIS_URL=redis://:${REDIS_PASS}@redis:6379
+FRONTEND_ORIGIN=https://app.kartela.al
+JWT_SECRET=${JWT_SECRET}
+REFRESH_JWT_SECRET=${REFRESH_SECRET}
+PRESCRIPTION_SIGNING_KEY=${PRESCRIPTION_KEY}
+MFA_ENCRYPTION_KEY=${MFA_KEY}
+FISCALIZATION_PROVIDER=stub
+SIGNATURE_PROVIDER=local
+SMS_PROVIDER=stub
+STORAGE_PROVIDER=local
+
+# SMTP — configure with your provider credentials
+SMTP_HOST=\${SMTP_HOST:-smtp.example.com}
+SMTP_PORT=\${SMTP_PORT:-587}
+SMTP_USER=\${SMTP_USER:-}
+SMTP_PASS=\${SMTP_PASS:-}
+SMTP_FROM=noreply@kartela.al
+
+# Rate Limiting
+RATE_LIMIT_GENERAL_MAX=200
+RATE_LIMIT_AUTH_MAX=15
+RATE_LIMIT_WINDOW_MS=900000
+
+# PokPay — configure with your merchant credentials
+POKPAY_ENV=staging
+POKPAY_KEY_ID=\${POKPAY_KEY_ID:-}
+POKPAY_KEY_SECRET=\${POKPAY_KEY_SECRET:-}
+POKPAY_MERCHANT_ID=\${POKPAY_MERCHANT_ID:-}
+POKPAY_WEBHOOK_SECRET=\${POKPAY_WEBHOOK_SECRET:-}
+
+# Frontend
+NEXT_PUBLIC_API_URL=https://api.kartela.al/api/v1
+NEXT_PUBLIC_ENABLE_DEMO_ACCOUNTS=false
+
+# Docker / Production
+POSTGRES_USER=kartela
+POSTGRES_PASSWORD=${DB_PASSWORD}
+POSTGRES_DB=kartela_emr
+APP_DOMAIN=app.kartela.al
+API_DOMAIN=api.kartela.al
+EOF
+
+    echo -e "${GREEN}✓ .env created with new secrets${NC}"
+    echo ""
+    echo -e "${YELLOW}IMPORTANT: Save these secrets in a password manager!${NC}"
+    echo "  Secrets have been written to $PROJECT_DIR/.env"
+    echo "  NEVER share or print the .env file contents."
+    echo ""
+fi
+
+# 4. Copy compose file if not exists
+if [ ! -f "$COMPOSE_FILE" ]; then
+    if [ -f "$PROJECT_DIR/docker-compose.prod.yml" ]; then
+        echo -e "${GREEN}✓ docker-compose.prod.yml exists${NC}"
+    else
+        echo -e "${RED}docker-compose.prod.yml not found in $PROJECT_DIR${NC}"
+        echo "Make sure you cloned the repo to $PROJECT_DIR"
+        exit 1
+    fi
+fi
+
+# 5. Pull latest images / build
+echo -e "${BLUE}Building production images...${NC}"
+cd "$PROJECT_DIR"
+docker compose -f docker-compose.prod.yml pull 2>/dev/null || true
+docker compose -f docker-compose.prod.yml build --no-cache
+
+# 6. Start services
+echo -e "${BLUE}Starting services...${NC}"
+docker compose -f docker-compose.prod.yml up -d
+
+# 7. Wait for database
+echo -e "${BLUE}Waiting for database...${NC}"
+sleep 5
+
+# 8. Run migrations
+echo -e "${BLUE}Running database migrations...${NC}"
+docker compose -f docker-compose.prod.yml exec -T backend npx prisma migrate deploy --schema=./prisma/schema.prisma || {
+    echo -e "${YELLOW}Migration command failed. Retrying in 10s...${NC}"
+    sleep 10
+    docker compose -f docker-compose.prod.yml exec -T backend npx prisma migrate deploy --schema=./prisma/schema.prisma
+}
+
+# 9. Seed demo accounts (optional - disabled by default for production)
+if [ "${SEED_DEMO_ACCOUNTS:-false}" = "true" ]; then
+    echo -e "${BLUE}Seeding demo accounts...${NC}"
+    docker compose -f docker-compose.prod.yml exec -T backend npx ts-node --project tsconfig.seed.json scripts/seed-demo-accounts.ts || {
+        echo -e "${YELLOW}Seed failed. You can run it manually later:${NC}"
+        echo "  docker compose -f docker-compose.prod.yml exec backend npx ts-node --project tsconfig.seed.json scripts/seed-demo-accounts.ts"
+    }
+else
+    echo -e "${YELLOW}Skipping demo account seeding. Set SEED_DEMO_ACCOUNTS=true to enable.${NC}"
+fi
+
+# 10. Health check
+echo -e "${BLUE}Checking service health...${NC}"
+sleep 3
+HEALTH_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost/api/v1/health/live || echo "000")
+READY_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost/api/v1/health/ready || echo "000")
+if [ "$HEALTH_STATUS" = "200" ]; then
+    echo -e "${GREEN}✓ Backend is healthy via Caddy (HTTP $HEALTH_STATUS)${NC}"
+else
+    echo -e "${YELLOW}⚠ Backend live check returned HTTP $HEALTH_STATUS${NC}"
+    echo "Check logs: docker compose -f docker-compose.prod.yml logs backend"
+fi
+if [ "$READY_STATUS" = "200" ]; then
+    echo -e "${GREEN}✓ Backend readiness check passed (HTTP $READY_STATUS)${NC}"
+else
+    echo -e "${YELLOW}⚠ Backend readiness check returned HTTP $READY_STATUS${NC}"
+fi
+
+# 11. Summary
+echo ""
+echo -e "${GREEN}=== DEPLOYMENT COMPLETE ===${NC}"
+echo ""
+if [ "${SEED_DEMO_ACCOUNTS:-false}" = "true" ]; then
+    echo "Demo Accounts (password: Password123!):"
+    echo "  superadmin@kartela.al     (SUPER_ADMIN)"
+    echo "  clinic_owner@kartela.al   (CLINIC_OWNER)"
+    echo "  doctor@kartela.al         (DOCTOR)"
+    echo "  nurse@kartela.al          (NURSE)"
+    echo "  receptionist@kartela.al   (RECEPTIONIST)"
+    echo "  lab@kartela.al            (LABORATORY_STAFF)"
+    echo "  accountant@kartela.al     (ACCOUNTANT)"
+    echo "  patient@kartela.al        (PATIENT)"
+    echo ""
+fi
+echo "Next steps:"
+echo "  1. Configure DNS A records for app.kartela.al and api.kartela.al → <your-vps-ip>"
+echo "  2. Configure SMTP settings in $ENV_FILE"
+echo "  3. Configure PokPay credentials in $ENV_FILE"
+echo "  4. Set up firewall: sudo ufw allow 22,80,443 && sudo ufw enable"
+echo "  5. Configure off-site backups: set AWS_S3_BUCKET or RCLONE_REMOTE in $ENV_FILE"
+echo ""
+echo "Useful commands:"
+echo "  View logs:    docker compose -f docker-compose.prod.yml logs -f backend"
+echo "  Restart:      docker compose -f docker-compose.prod.yml restart"
+echo "  Stop:         docker compose -f docker-compose.prod.yml down"
+echo ""

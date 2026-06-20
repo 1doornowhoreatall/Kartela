@@ -1,0 +1,219 @@
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { CreatePrescriptionDto } from './dto/create-prescription.dto.js';
+import { UpdatePrescriptionDto } from './dto/update-prescription.dto.js';
+import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
+import { SIGNATURE_PROVIDER, SignatureProvider } from './providers/signature.provider.js';
+
+@Injectable()
+export class PrescriptionService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(SIGNATURE_PROVIDER)
+    private readonly signatureProvider: SignatureProvider,
+  ) {}
+
+  async createPrescription(tenantId: string, doctorId: string, dto: CreatePrescriptionDto) {
+    await this.ensurePatientBelongsToTenant(tenantId, dto.patient_id);
+    if (dto.soap_note_id) {
+      await this.ensureSoapBelongsToPatient(tenantId, dto.soap_note_id, dto.patient_id);
+    }
+
+    const timestamp = new Date();
+    
+    // Format medications list for hashing
+    const medsString = dto.items
+      .map(item => `${item.medication_name}_${item.dosage}_${item.frequency}_${item.duration_days}d`)
+      .join('|');
+
+    const signature = await this.signatureProvider.sign({
+      tenantId,
+      doctorId,
+      patientId: dto.patient_id,
+      payload: medsString,
+      signedAt: timestamp,
+    });
+
+    return this.prisma.client.prescription.create({
+      data: {
+        tenant_id: tenantId,
+        patient_id: dto.patient_id,
+        soap_note_id: dto.soap_note_id || null,
+        doctor_id: doctorId,
+        digital_signature: signature.signature,
+        signed_at: timestamp,
+        is_cancelled: false,
+        items: {
+          create: dto.items.map(item => ({
+            medication_name: item.medication_name,
+            active_ingredient: item.active_ingredient || null,
+            dosage: item.dosage,
+            frequency: item.frequency,
+            duration_days: item.duration_days,
+            instructions: item.instructions || null,
+          })),
+        },
+      },
+      include: {
+        items: true,
+        patient: {
+          select: { full_name: true, date_of_birth: true, gender: true },
+        },
+        doctor: {
+          select: { first_name: true, last_name: true },
+        },
+      },
+    });
+  }
+
+  async findTenantPrescriptions(tenantId: string, pagination?: PaginationDto, user?: { role: string; patient_id?: string | null }): Promise<PaginatedResponse<any>> {
+    const page = pagination?.page || 1;
+    const limit = pagination?.limit || 20;
+    const skip = (page - 1) * limit;
+
+    const where: any = { tenant_id: tenantId };
+    if (user?.role === 'PATIENT' && user?.patient_id) {
+      where.patient_id = user.patient_id;
+    }
+
+    const [data, total] = await Promise.all([
+      this.prisma.client.prescription.findMany({
+        where,
+        skip,
+        take: limit,
+        include: {
+          items: true,
+          patient: {
+            select: { full_name: true },
+          },
+          doctor: {
+            select: { first_name: true, last_name: true },
+          },
+        },
+        orderBy: { created_at: 'desc' },
+      }),
+      this.prisma.client.prescription.count({ where }),
+    ]);
+
+    return {
+      data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async findOnePrescription(tenantId: string, id: string, user?: { role: string; patient_id?: string | null }) {
+    const prescription = await this.prisma.client.prescription.findFirst({
+      where: { id, tenant_id: tenantId },
+      include: {
+        items: true,
+        patient: true,
+        doctor: {
+          select: { first_name: true, last_name: true, email: true },
+        },
+      },
+    });
+
+    if (!prescription) {
+      throw new NotFoundException(`Prescription with ID ${id} not found`);
+    }
+
+    if (user?.role === 'PATIENT' && user?.patient_id && prescription.patient_id !== user.patient_id) {
+      throw new NotFoundException(`Prescription with ID ${id} not found`);
+    }
+
+    return prescription;
+  }
+
+  async updatePrescription(tenantId: string, id: string, dto: UpdatePrescriptionDto) {
+    const prescription = await this.findOnePrescription(tenantId, id);
+
+    if (prescription.is_cancelled) {
+      throw new BadRequestException('Cannot update a cancelled prescription');
+    }
+
+    const timestamp = new Date();
+    let newSignature: string | undefined;
+
+    if (dto.items) {
+      // Re-compute digital signature when medication items change
+      const medsString = dto.items
+        .map(item => `${item.medication_name}_${item.dosage}_${item.frequency}_${item.duration_days}d`)
+        .join('|');
+
+      const signatureResult = await this.signatureProvider.sign({
+        tenantId,
+        doctorId: prescription.doctor_id,
+        patientId: prescription.patient_id,
+        payload: medsString,
+        signedAt: timestamp,
+      });
+      newSignature = signatureResult.signature;
+
+      await this.prisma.client.prescriptionItem.deleteMany({ where: { prescription_id: id } });
+    }
+
+    return this.prisma.client.prescription.update({
+      where: { id: prescription.id },
+      data: {
+        digital_signature: newSignature || prescription.digital_signature,
+        signed_at: newSignature ? timestamp : prescription.signed_at,
+        ...(dto.items ? {
+          items: {
+            create: dto.items.map((item) => ({
+              medication_name: item.medication_name,
+              active_ingredient: item.active_ingredient || null,
+              dosage: item.dosage,
+              frequency: item.frequency,
+              duration_days: item.duration_days,
+              instructions: item.instructions || null,
+            })),
+          },
+        } : {}),
+      },
+      include: {
+        items: true,
+        patient: { select: { full_name: true } },
+        doctor: { select: { first_name: true, last_name: true } },
+      },
+    });
+  }
+
+  async deletePrescription(tenantId: string, id: string) {
+    await this.findOnePrescription(tenantId, id);
+    await this.prisma.client.prescriptionItem.deleteMany({ where: { prescription_id: id } });
+    return this.prisma.client.prescription.delete({ where: { id } });
+  }
+
+  async cancelPrescription(tenantId: string, id: string) {
+    const prescription = await this.findOnePrescription(tenantId, id);
+    return this.prisma.client.prescription.update({
+      where: { id: prescription.id },
+      data: { is_cancelled: true },
+    });
+  }
+
+  private async ensurePatientBelongsToTenant(tenantId: string, patientId: string) {
+    const patient = await this.prisma.client.patient.findFirst({
+      where: { id: patientId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!patient) {
+      throw new NotFoundException(`Patient with ID ${patientId} not found`);
+    }
+  }
+
+  private async ensureSoapBelongsToPatient(tenantId: string, soapNoteId: string, patientId: string) {
+    const note = await this.prisma.client.sOAPNote.findFirst({
+      where: { id: soapNoteId, tenant_id: tenantId, patient_id: patientId },
+      select: { id: true },
+    });
+    if (!note) {
+      throw new BadRequestException('SOAP note does not belong to the selected patient');
+    }
+  }
+}

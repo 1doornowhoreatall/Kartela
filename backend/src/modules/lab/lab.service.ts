@@ -1,0 +1,231 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { CreateLabOrderDto } from './dto/create-lab-order.dto.js';
+import { UpdateLabOrderDto } from './dto/update-lab-order.dto.js';
+import { CreateLabResultDto } from './dto/create-lab-result.dto.js';
+import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
+
+@Injectable()
+export class LabService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async createOrder(tenantId: string, doctorId: string, dto: CreateLabOrderDto) {
+    await this.ensurePatientBelongsToTenant(tenantId, dto.patient_id);
+    if (dto.appointment_id) {
+      await this.ensureAppointmentBelongsToPatient(tenantId, dto.appointment_id, dto.patient_id);
+    }
+
+    return this.prisma.client.labOrder.create({
+      data: {
+        tenant_id: tenantId,
+        patient_id: dto.patient_id,
+        appointment_id: dto.appointment_id ?? null,
+        ordered_by_id: doctorId,
+        status: 'ORDERED',
+        notes: dto.notes ?? null,
+        results: {
+          create: dto.tests.map(test => ({
+            tenant_id: tenantId,
+            test_name: test.test_name,
+            value: 'PENDING',
+            is_abnormal: false,
+          })),
+        },
+      },
+      include: {
+        results: true,
+        patient: {
+          select: { id: true, full_name: true },
+        },
+        ordered_by: {
+          select: { id: true, first_name: true, last_name: true },
+        },
+      },
+    });
+  }
+
+  async findAllOrders(tenantId: string, patientId?: string, pagination?: PaginationDto, user?: { role: string; patient_id?: string | null }): Promise<PaginatedResponse<any>> {
+    const page = pagination?.page || 1;
+    const limit = pagination?.limit || 20;
+    const skip = (page - 1) * limit;
+
+    const whereClause: any = {
+      tenant_id: tenantId,
+    };
+    if (patientId) {
+      whereClause.patient_id = patientId;
+    }
+    // Patients can only see their own lab orders
+    if (user?.role === 'PATIENT' && user?.patient_id) {
+      whereClause.patient_id = user.patient_id;
+    }
+
+    const [data, total] = await Promise.all([
+      this.prisma.client.labOrder.findMany({
+        where: whereClause,
+        skip,
+        take: limit,
+        include: {
+          results: true,
+          patient: {
+            select: { id: true, full_name: true, date_of_birth: true },
+          },
+          ordered_by: {
+            select: { id: true, first_name: true, last_name: true },
+          },
+        },
+        orderBy: { created_at: 'desc' },
+      }),
+      this.prisma.client.labOrder.count({ where: whereClause }),
+    ]);
+
+    return {
+      data,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async findOrder(tenantId: string, id: string, user?: { role: string; patient_id?: string | null }) {
+    const order = await this.prisma.client.labOrder.findFirst({
+      where: { id, tenant_id: tenantId },
+      include: {
+        results: true,
+        patient: {
+          select: { id: true, full_name: true, date_of_birth: true, gender: true },
+        },
+        ordered_by: {
+          select: { id: true, first_name: true, last_name: true, email: true },
+        },
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException(`Lab Order with ID ${id} not found`);
+    }
+
+    if (user?.role === 'PATIENT' && user?.patient_id && order.patient_id !== user.patient_id) {
+      throw new NotFoundException(`Lab Order with ID ${id} not found`);
+    }
+
+    return order;
+  }
+
+  async updateOrder(tenantId: string, id: string, dto: UpdateLabOrderDto) {
+    await this.findOrder(tenantId, id);
+
+    return this.prisma.client.labOrder.update({
+      where: { id },
+      data: {
+        status: dto.status,
+        notes: dto.notes,
+      },
+      include: {
+        results: true,
+      },
+    });
+  }
+
+  async createResult(tenantId: string, orderId: string, dto: CreateLabResultDto) {
+    const order = await this.findOrder(tenantId, orderId);
+
+    const result = await this.prisma.client.labResult.create({
+      data: {
+        tenant_id: tenantId,
+        lab_order_id: orderId,
+        test_name: dto.test_name,
+        value: dto.value,
+        unit: dto.unit ?? null,
+        reference_range: dto.reference_range ?? null,
+        is_abnormal: dto.is_abnormal ?? false,
+        pdf_url: dto.pdf_url ?? null,
+      },
+    });
+
+    // If this is not a pending result and order is still ORDERED, move to PROCESSING
+    if (dto.value !== 'PENDING' && order.status === 'ORDERED') {
+      await this.prisma.client.labOrder.update({
+        where: { id: orderId },
+        data: { status: 'PROCESSING' },
+      });
+    }
+
+    return result;
+  }
+
+  async updateResult(tenantId: string, orderId: string, resultId: string, dto: CreateLabResultDto) {
+    // Verify order exists
+    await this.findOrder(tenantId, orderId);
+
+    // Verify result exists
+    const result = await this.prisma.client.labResult.findFirst({
+      where: { id: resultId, lab_order_id: orderId, tenant_id: tenantId },
+    });
+    if (!result) {
+      throw new NotFoundException(`Lab Result with ID ${resultId} not found under order ${orderId}`);
+    }
+
+    // Update result
+    const updatedResult = await this.prisma.client.labResult.update({
+      where: { id: resultId },
+      data: {
+        value: dto.value,
+        unit: dto.unit ?? null,
+        reference_range: dto.reference_range ?? null,
+        is_abnormal: dto.is_abnormal ?? false,
+        pdf_url: dto.pdf_url ?? null,
+      },
+    });
+
+    // Check if there are other pending results for this order
+    const remainingPending = await this.prisma.client.labResult.count({
+      where: {
+        lab_order_id: orderId,
+        tenant_id: tenantId,
+        id: { not: resultId },
+        value: 'PENDING',
+      },
+    });
+
+    // Update order status: completed if all results are entered, otherwise processing
+    const isOrderCompleted = remainingPending === 0 && dto.value !== 'PENDING';
+    await this.prisma.client.labOrder.update({
+      where: { id: orderId },
+      data: {
+        status: isOrderCompleted ? 'COMPLETED' : 'PROCESSING',
+      },
+    });
+
+    return updatedResult;
+  }
+
+  async deleteOrder(tenantId: string, id: string) {
+    await this.findOrder(tenantId, id);
+    await this.prisma.client.labResult.deleteMany({ where: { lab_order_id: id } });
+    return this.prisma.client.labOrder.delete({ where: { id } });
+  }
+
+  private async ensurePatientBelongsToTenant(tenantId: string, patientId: string) {
+    const patient = await this.prisma.client.patient.findFirst({
+      where: { id: patientId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!patient) {
+      throw new NotFoundException(`Patient with ID ${patientId} not found`);
+    }
+  }
+
+  private async ensureAppointmentBelongsToPatient(tenantId: string, appointmentId: string, patientId: string) {
+    const appointment = await this.prisma.client.appointment.findFirst({
+      where: { id: appointmentId, tenant_id: tenantId, patient_id: patientId },
+      select: { id: true },
+    });
+    if (!appointment) {
+      throw new BadRequestException('Appointment does not belong to the selected patient');
+    }
+  }
+}

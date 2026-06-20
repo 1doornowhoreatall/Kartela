@@ -1,0 +1,264 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kartela-config
+  namespace: kartela-prod
+data:
+  NODE_ENV: "production"
+  BACKEND_PORT: "4000"
+  FRONTEND_PORT: "3000"
+  NEXT_PUBLIC_API_URL: "https://api.kartela.al/api/v1"
+  REDIS_URL: "redis://redis-service.kartela-prod.svc.cluster.local:6379"
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kartela-backend
+  namespace: kartela-prod
+  labels:
+    app: kartela-backend
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: kartela-backend
+  template:
+    metadata:
+      labels:
+        app: kartela-backend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+      containers:
+      - name: backend
+        image: 123456789012.dkr.ecr.eu-central-1.amazonaws.com/kartela-backend:latest
+        imagePullPolicy: Always
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+        ports:
+        - containerPort: 4000
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "512Mi"
+          limits:
+            cpu: "1000m"
+            memory: "1024Mi"
+        envFrom:
+        - configMapRef:
+            name: kartela-config
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: db-secrets
+              key: database-url
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: jwt-secrets
+              key: access-secret
+        - name: REFRESH_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: jwt-secrets
+              key: refresh-secret
+        - name: PRESCRIPTION_SIGNING_KEY
+          valueFrom:
+            secretKeyRef:
+              name: prescription-secrets
+              key: signing-key
+        - name: MFA_ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: mfa-secrets
+              key: encryption-key
+        livenessProbe:
+          httpGet:
+            path: /api/v1/health/live
+            port: 4000
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        readinessProbe:
+          httpGet:
+            path: /api/v1/health/ready
+            port: 4000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kartela-backend-service
+  namespace: kartela-prod
+spec:
+  ports:
+  - port: 4000
+    targetPort: 4000
+    protocol: TCP
+  selector:
+    app: kartela-backend
+  type: ClusterIP
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kartela-frontend
+  namespace: kartela-prod
+  labels:
+    app: kartela-frontend
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: kartela-frontend
+  template:
+    metadata:
+      labels:
+        app: kartela-frontend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+      containers:
+      - name: frontend
+        image: 123456789012.dkr.ecr.eu-central-1.amazonaws.com/kartela-frontend:latest
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+        ports:
+        - containerPort: 3000
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "256Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+        envFrom:
+        - configMapRef:
+            name: kartela-config
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kartela-frontend-service
+  namespace: kartela-prod
+spec:
+  ports:
+  - port: 3000
+    targetPort: 3000
+    protocol: TCP
+  selector:
+    app: kartela-frontend
+  type: ClusterIP
+
+---
+# Network Policy: Restrict database access to backend pods only
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kartela-db-network-policy
+  namespace: kartela-prod
+spec:
+  podSelector:
+    matchLabels:
+      app: kartela-db
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: kartela-backend
+      ports:
+        - protocol: TCP
+          port: 5432
+  egress:
+    - {}
+
+---
+# Network Policy: Restrict Redis access to backend pods only
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kartela-redis-network-policy
+  namespace: kartela-prod
+spec:
+  podSelector:
+    matchLabels:
+      app: kartela-redis
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: kartela-backend
+      ports:
+        - protocol: TCP
+          port: 6379
+  egress:
+    - {}
+
+---
+# Pod Disruption Budget for backend
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kartela-backend-pdb
+  namespace: kartela-prod
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: kartela-backend
+
+---
+# Pod Disruption Budget for frontend
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kartela-frontend-pdb
+  namespace: kartela-prod
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: kartela-frontend

@@ -1,0 +1,318 @@
+'use client';
+
+import { useState, useEffect, use } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useRouter } from 'next/navigation';
+import apiClient from '@/lib/api-client';
+import { VitalsTrendChart } from '@/components/dashboard/vitals-trend-chart';
+import { Heart, Thermometer, Activity, FileText, ArrowLeft, Plus, Loader2, AlertTriangle, Upload, Trash2, Download, File } from 'lucide-react';
+import Breadcrumbs from '@/components/ui/breadcrumbs';
+
+const calculateAge = (dobString?: string) => {
+ if (!dobString) return '-';
+ const birthDate = new Date(dobString);
+ const difference = Date.now() - birthDate.getTime();
+ const ageDate = new Date(difference);
+ return Math.abs(ageDate.getUTCFullYear() - 1970);
+};
+
+export default function PatientDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+ const params = use(paramsPromise);
+ const { t, i18n } = useTranslation();
+ const router = useRouter();
+ const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
+
+ const [patient, setPatient] = useState<any>(null);
+ const [loading, setLoading] = useState(true);
+ const [error, setError] = useState('');
+
+ useEffect(() => {
+ async function fetchPatient() {
+ try {
+ setLoading(true);
+ setError('');
+ const res = await apiClient.get(`/patients/${params.id}`);
+ setPatient(res.data?.data || res.data);
+ } catch (err: any) {
+ setError(err.response?.data?.message || 'Failed to fetch patient details');
+ } finally {
+ setLoading(false);
+ }
+ }
+ fetchPatient();
+ }, [params.id]);
+
+ if (loading) {
+ return (
+ <div className="flex h-64 items-center justify-center">
+ <Loader2 className="w-8 h-8 text-sky-600 animate-spin" />
+ </div>
+ );
+ }
+
+ if (error || !patient) {
+ return (
+ <div className="bg-red-50 border border-red-500 text-red-600 p-4 rounded-xl text-sm font-medium">
+ {error || 'Patient not found'}
+ </div>
+ );
+ }
+
+ const vitalsSigns = patient.vital_signs || [];
+ const vitalsData = vitalsSigns.map((v: any) => ({
+ date: v.recorded_at ? new Date(v.recorded_at).toLocaleDateString(lang === 'sq' ? 'sq-AL' : 'en-US', { month: 'short', day: 'numeric' }) : '',
+ systolic: v.systolic_bp || 0,
+ diastolic: v.diastolic_bp || 0,
+ heart_rate: v.heart_rate || 0,
+ body_temp_c: v.body_temp_c || 0,
+ })).reverse(); // left-to-right chronological order
+
+ const latestVitals = vitalsSigns[0] || null;
+ const maxBP = vitalsData.length > 0 ? Math.max(...vitalsData.map((v: any) => v.systolic), 140) : 140;
+
+ return (
+ <div className="space-y-6">
+ <Breadcrumbs items={[{label: 'Patients', href: '/dashboard/patients'}, {label: 'Patient Detail'}]} />
+ {/* Back button & header */}
+ <div className="flex items-center gap-3">
+ <button onClick={() => router.back()} className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+ <ArrowLeft className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+ </button>
+ <div>
+ <h1 className="text-2xl font-bold text-slate-900 dark:text-white " style={{ fontFamily: 'var(--font-heading)' }}>
+ {patient.full_name}
+ </h1>
+ <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">ID: {patient.national_id || '-'}</p>
+ </div>
+ </div>
+
+ {/* Patient info banner */}
+ <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 p-5 shadow-sm">
+ <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+ <span className="text-slate-500 dark:text-slate-400">{t('patient_file.gender')}: <strong className="text-slate-900 dark:text-white ">{patient.gender}, {calculateAge(patient.date_of_birth)} {t('patients.age_years')}</strong></span>
+ <span className="text-slate-500 dark:text-slate-400">{t('patient_file.allergies')}: <strong className="text-red-500">{(patient.medical_info?.allergies || []).join(', ') || t('common.none')}</strong></span>
+ <span className="text-slate-500 dark:text-slate-400">{t('patient_file.insurance')}: <strong className="text-emerald-600">{patient.insurance_provider || 'FSDKSH'} ({t('patient_file.active')})</strong></span>
+ <span className="text-slate-500 dark:text-slate-400">{t('patient_file.phone')}: <strong className="text-slate-900 dark:text-white ">{patient.phone || '-'}</strong></span>
+ </div>
+ </div>
+
+ <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+ {/* Vitals chart */}
+ <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 p-5 shadow-sm">
+ <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-4 flex items-center justify-between">
+ {t('patient_file.vitals_chart')}
+ {latestVitals && (latestVitals.systolic_bp > 140 || latestVitals.systolic_bp < 90) && (
+ <span className="flex items-center gap-1 text-red-500 text-[10px] bg-red-50 px-2 py-1 rounded-full">
+ <AlertTriangle className="w-3 h-3" />
+ {t('patients.abnormal_bp')}
+ </span>
+ )}
+ </h2>
+ {vitalsData.length > 0 ? (
+ <VitalsTrendChart data={vitalsData} />
+ ) : (
+ <div className="flex h-48 items-center justify-center text-xs text-slate-400">
+ {t('patients.no_vitals')}
+ </div>
+ )}
+ </div>
+
+ {/* Quick vitals cards */}
+ <div className="space-y-3">
+ {[
+ { 
+ icon: Heart, 
+ label: t('patients.blood_pressure'), 
+ value: latestVitals ? `${latestVitals.systolic_bp}/${latestVitals.diastolic_bp} mmHg` : '-', 
+ color: (latestVitals?.systolic_bp > 140 || latestVitals?.systolic_bp < 90) ? 'text-red-500' : 'text-slate-500 dark:text-slate-400', 
+ bg: (latestVitals?.systolic_bp > 140 || latestVitals?.systolic_bp < 90) ? 'bg-red-50' : 'bg-slate-100 dark:bg-slate-800 ' 
+ },
+ { 
+ icon: Activity, 
+ label: t('patients.heart_rate'), 
+ value: latestVitals?.heart_rate ? `${latestVitals.heart_rate} bpm` : '-', 
+ color: (latestVitals?.heart_rate > 100 || latestVitals?.heart_rate < 60) ? 'text-red-500' : 'text-sky-500', 
+ bg: (latestVitals?.heart_rate > 100 || latestVitals?.heart_rate < 60) ? 'bg-red-50' : 'bg-sky-500' 
+ },
+ { 
+ icon: Thermometer, 
+ label: t('patients.temperature'), 
+ value: latestVitals?.body_temp_c ? `${latestVitals.body_temp_c}°C` : '-', 
+ color: (latestVitals?.body_temp_c > 38) ? 'text-red-500' : 'text-amber-500', 
+ bg: (latestVitals?.body_temp_c > 38) ? 'bg-red-50' : 'bg-amber-500' 
+ },
+ { 
+ icon: Activity, 
+ label: 'SpO2', 
+ value: latestVitals?.oxygen_saturation ? `${latestVitals.oxygen_saturation}%` : '-', 
+ color: 'text-emerald-500', 
+ bg: 'bg-emerald-500' 
+ },
+ ].map((item, i) => {
+ const Icon = item.icon;
+ return (
+ <div key={i} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 p-4 shadow-sm flex items-center gap-4 relative overflow-hidden">
+ {/* Alert indicator if abnormal */}
+ {(item.color === 'text-red-500') && (
+ <div className="absolute top-2 right-2">
+ <AlertTriangle className="w-3 h-3 text-red-500" />
+ </div>
+ )}
+ <div className={`w-10 h-10 rounded-xl ${item.bg} flex items-center justify-center`}>
+ <Icon className={`w-5 h-5 ${item.color}`} />
+ </div>
+ <div>
+ <p className="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider">{item.label}</p>
+ <p className="text-lg font-bold text-slate-900 dark:text-white ">{item.value}</p>
+ </div>
+ </div>
+ );
+ })}
+ </div>
+ </div>
+
+ {/* SOAP Notes history */}
+ <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
+ <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+ <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+ <FileText className="w-4 h-4 text-sky-500" />
+ SOAP Notes
+ </h2>
+ <button
+ onClick={() => router.push(`/dashboard/patients/${params.id}/soap`)}
+ className="flex items-center gap-1.5 text-xs font-semibold text-sky-600 hover:text-sky-500 transition-colors"
+ >
+ <Plus className="w-3.5 h-3.5" />
+ {t('patients.new_note')}
+ </button>
+ </div>
+ <div className="divide-y divide-slate-100">
+ {patient.soap_notes && patient.soap_notes.length > 0 ? (
+ patient.soap_notes.map((note: any) => (
+ <div key={note.id} className="px-6 py-4 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer" onClick={() => router.push(`/dashboard/patients/${params.id}/soap`)}>
+ <div className="flex items-center justify-between">
+ <div>
+ <p className="text-sm font-medium text-slate-900 dark:text-white ">{note.assessment || 'No assessment recorded'}</p>
+ <p className="text-xs text-slate-400 mt-1">
+ {note.doctor ? `Dr. ${note.doctor.first_name} ${note.doctor.last_name}` : t('patients.unknown_doctor')} &middot; {note.created_at ? new Date(note.created_at).toLocaleDateString(lang === 'sq' ? 'sq-AL' : 'en-US') : ''}
+ </p>
+ </div>
+ </div>
+ </div>
+ ))
+          ) : (
+            <p className="px-6 py-8 text-center text-xs text-slate-400">
+              {t('patients.no_soap_notes')}
+            </p>
+          )}
+        </div>
+
+        {/* Documents upload */}
+        <DocumentsSection patientId={params.id} lang={lang} />
+      </div>
+    </div>
+  );
+}
+
+function DocumentsSection({ patientId, lang }: { patientId: string; lang: string }) {
+  const [docs, setDocs] = useState<any[]>([]);
+  const [uploading, setUploading] = useState(false);
+
+  const loadDocs = async () => {
+    try {
+      const res = await apiClient.get('/documents', { params: { patient_id: patientId } });
+      setDocs(res.data?.data || res.data || []);
+    } catch (err: any) {
+    }
+  };
+
+  useEffect(() => { loadDocs(); }, [patientId]);
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('patient_id', patientId);
+      form.append('category', 'OTHER');
+      await apiClient.post('/documents', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      loadDocs();
+    } catch (err: any) {
+    }
+    setUploading(false);
+    e.target.value = '';
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await apiClient.delete(`/documents/${id}`);
+      loadDocs();
+    } catch (err: any) {
+    }
+  };
+
+  const formatSize = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  return (
+    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
+      <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wide">Documents</h3>
+        <label className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition ${uploading ? 'bg-slate-100 dark:bg-slate-800 text-slate-400' : 'bg-sky-50 text-sky-600 hover:bg-sky-100'}`}>
+          {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+          Upload
+          <input type="file" className="hidden" onChange={handleUpload} accept=".jpg,.jpeg,.png,.webp,.pdf" disabled={uploading} />
+        </label>
+      </div>
+      {docs.length === 0 ? (
+        <p className="px-6 py-8 text-center text-xs text-slate-400">No documents uploaded</p>
+      ) : (
+        <div className="divide-y divide-slate-50">
+          {docs.map((doc: any) => (
+            <div key={doc.id} className="px-6 py-3 flex items-center justify-between hover:bg-slate-50/50 transition-colors">
+              <div className="flex items-center gap-3 min-w-0">
+                <File className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm text-slate-700 dark:text-slate-300 truncate">{doc.file_name}</p>
+                  <p className="text-[10px] text-slate-400">{formatSize(doc.size_bytes)} &middot; {doc.category} &middot; {new Date(doc.created_at).toLocaleDateString(lang === 'sq' ? 'sq-AL' : 'en-US')}</p>
+                </div>
+              </div>
+              <div className="flex gap-1 flex-shrink-0">
+                <button
+                  onClick={async () => {
+                    try {
+                      const res = await apiClient.get(`/documents/${doc.id}/download`, { responseType: 'blob' });
+                      const url = URL.createObjectURL(res.data);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = doc.file_name;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    } catch (err: any) {
+                    }
+                  }}
+                  className="p-1.5 rounded-lg hover:bg-sky-50 text-slate-400 hover:text-sky-600 transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => handleDelete(doc.id)}
+                  className="p-1.5 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,297 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { BillingService } from './billing.service.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { InvoiceStatus, PaymentMethod } from '@prisma/client';
+import { FISCALIZATION_PROVIDER, FiscalizationProvider } from './providers/fiscalization.provider.js';
+
+describe('BillingService', () => {
+  let service: BillingService;
+  let mockPrismaClient: any;
+  let mockFiscalizationProvider: jest.Mocked<FiscalizationProvider>;
+
+  const tenantId = 'tenant-uuid-1';
+  const userId = 'user-uuid-1';
+
+  const mockPatient = {
+    id: 'patient-uuid-1',
+    full_name: 'John Doe',
+    national_id: 'I12345678A',
+  };
+
+  const mockInvoice = {
+    id: 'invoice-uuid-1',
+    tenant_id: tenantId,
+    patient_id: 'patient-uuid-1',
+    appointment_id: null,
+    status: InvoiceStatus.DRAFT,
+    total_amount: 5000,
+    vat_amount: 0,
+    grand_total: 5000,
+    payment_due_date: new Date(),
+    created_by: userId,
+    created_at: new Date(),
+    updated_at: new Date(),
+    items: [
+      {
+        id: 'item-uuid-1',
+        invoice_id: 'invoice-uuid-1',
+        service_name: 'Consultation',
+        quantity: 1,
+        unit_price: 5000,
+        vat_rate: 0,
+        total: 5000,
+      },
+    ],
+    patient: mockPatient,
+    tenant: { id: tenantId, fiscal_code: 'F12345678A' },
+    payments: [],
+  };
+
+  const mockFiscalizationResult = {
+    provider: 'DPT_FISCALIZATION',
+    mode: 'stub' as const,
+    invoiceNumber: 'STUB-2026-1234ABCD',
+    nslf: 'test-nslf-uuid',
+    nivf: 'test-nivf-hash-value',
+    verificationUrl: 'https://ext-tatime.gov.al/verify?test=1',
+  };
+
+  beforeEach(async () => {
+    mockFiscalizationProvider = {
+      fiscalize: jest.fn().mockResolvedValue(mockFiscalizationResult),
+    };
+
+    mockPrismaClient = {
+      patient: {
+        findFirst: jest.fn().mockResolvedValue(mockPatient),
+      },
+      appointment: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'apt-uuid-1' }),
+      },
+      invoice: {
+        create: jest.fn().mockResolvedValue(mockInvoice),
+        findFirst: jest.fn().mockResolvedValue(mockInvoice),
+        findMany: jest.fn().mockResolvedValue([mockInvoice]),
+        count: jest.fn().mockResolvedValue(1),
+        update: jest.fn().mockResolvedValue({
+          ...mockInvoice,
+          status: InvoiceStatus.PAID,
+          fiscal_code: mockFiscalizationResult.nslf,
+          fiscal_url: mockFiscalizationResult.verificationUrl,
+          invoice_number: mockFiscalizationResult.invoiceNumber,
+        }),
+        delete: jest.fn().mockResolvedValue(mockInvoice),
+      },
+      invoiceItem: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      payment: {
+        create: jest.fn().mockResolvedValue({ id: 'payment-uuid-1' }),
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+    };
+
+    const mockPrisma = {
+      client: mockPrismaClient,
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        BillingService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: FISCALIZATION_PROVIDER, useValue: mockFiscalizationProvider },
+      ],
+    }).compile();
+
+    service = module.get<BillingService>(BillingService);
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  describe('createInvoice', () => {
+    it('should create an invoice with items for a valid patient', async () => {
+      const dto = {
+        patient_id: 'patient-uuid-1',
+        items: [
+          { service_name: 'Consultation', quantity: 1, unit_price: 5000 },
+          { service_name: 'Blood Test', quantity: 2, unit_price: 1500 },
+        ],
+        payment_method: PaymentMethod.CASH,
+      };
+
+      const result = await service.createInvoice(tenantId, dto as any, userId);
+
+      expect(mockPrismaClient.patient.findFirst).toHaveBeenCalledWith({
+        where: { id: 'patient-uuid-1', tenant_id: tenantId },
+        select: { id: true },
+      });
+      expect(mockPrismaClient.invoice.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenant_id: tenantId,
+            patient_id: 'patient-uuid-1',
+            status: InvoiceStatus.DRAFT,
+            created_by: userId,
+            items: {
+              create: expect.arrayContaining([
+                expect.objectContaining({ service_name: 'Consultation', total: 5000 }),
+                expect.objectContaining({ service_name: 'Blood Test', quantity: 2, unit_price: 1500, total: 3000 }),
+              ]),
+            },
+          }),
+        }),
+      );
+      expect(result).toEqual(mockInvoice);
+    });
+
+    it('should throw NotFoundException if patient does not belong to tenant', async () => {
+      mockPrismaClient.patient.findFirst.mockResolvedValue(null);
+
+      const dto = {
+        patient_id: 'wrong-patient',
+        items: [{ service_name: 'Consultation', quantity: 1, unit_price: 5000 }],
+        payment_method: PaymentMethod.CASH,
+      };
+
+      await expect(service.createInvoice(tenantId, dto as any, userId)).rejects.toThrow(NotFoundException);
+    });
+
+    it('should validate appointment belongs to patient when appointment_id is provided', async () => {
+      mockPrismaClient.appointment.findFirst.mockResolvedValue(null);
+
+      const dto = {
+        patient_id: 'patient-uuid-1',
+        appointment_id: 'wrong-appointment',
+        items: [{ service_name: 'Consultation', quantity: 1, unit_price: 5000 }],
+        payment_method: PaymentMethod.CASH,
+      };
+
+      await expect(service.createInvoice(tenantId, dto as any, userId)).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('findTenantInvoices', () => {
+    it('should return paginated invoices for a tenant', async () => {
+      const result = await service.findTenantInvoices(tenantId, { page: 1, limit: 20 });
+
+      expect(result.data).toEqual([mockInvoice]);
+      expect(result.meta).toEqual({
+        page: 1,
+        limit: 20,
+        total: 1,
+        totalPages: 1,
+      });
+      expect(mockPrismaClient.invoice.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: tenantId },
+          skip: 0,
+          take: 20,
+        }),
+      );
+      expect(mockPrismaClient.invoice.count).toHaveBeenCalledWith({ where: { tenant_id: tenantId } });
+    });
+  });
+
+  describe('findInvoice', () => {
+    it('should return an invoice with items and related data', async () => {
+      const result = await service.findInvoice(tenantId, 'invoice-uuid-1');
+
+      expect(result).toEqual(mockInvoice);
+      expect(mockPrismaClient.invoice.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'invoice-uuid-1', tenant_id: tenantId },
+        }),
+      );
+    });
+
+    it('should throw NotFoundException if invoice is not found', async () => {
+      mockPrismaClient.invoice.findFirst.mockResolvedValue(null);
+
+      await expect(service.findInvoice(tenantId, 'nonexistent-id')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('fiscalizeInvoice', () => {
+    it('should fiscalize an invoice and record payment', async () => {
+      mockPrismaClient.invoice.findFirst.mockResolvedValue({
+        ...mockInvoice,
+        status: InvoiceStatus.DRAFT,
+      });
+
+      const result = await service.fiscalizeInvoice(
+        tenantId,
+        'invoice-uuid-1',
+        PaymentMethod.CASH,
+        userId,
+      );
+
+      expect(mockFiscalizationProvider.fiscalize).toHaveBeenCalledWith(
+        expect.objectContaining({
+          invoiceId: 'invoice-uuid-1',
+          tenantFiscalCode: 'F12345678A',
+          amount: mockInvoice.grand_total,
+          paymentMethod: PaymentMethod.CASH,
+        }),
+      );
+      expect(mockPrismaClient.invoice.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'invoice-uuid-1' },
+          data: expect.objectContaining({
+            status: InvoiceStatus.PAID,
+            fiscal_code: mockFiscalizationResult.nslf,
+            fiscal_url: mockFiscalizationResult.verificationUrl,
+            invoice_number: mockFiscalizationResult.invoiceNumber,
+          }),
+        }),
+      );
+      expect(mockPrismaClient.payment.create).toHaveBeenCalled();
+      expect(result.status).toBe(InvoiceStatus.PAID);
+    });
+
+    it('should throw NotFoundException if invoice is not found', async () => {
+      mockPrismaClient.invoice.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.fiscalizeInvoice(tenantId, 'nonexistent-id', PaymentMethod.CASH, userId),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw BadRequestException if invoice is already paid', async () => {
+      mockPrismaClient.invoice.findFirst.mockResolvedValue({
+        ...mockInvoice,
+        status: InvoiceStatus.PAID,
+      });
+
+      await expect(
+        service.fiscalizeInvoice(tenantId, 'invoice-uuid-1', PaymentMethod.CASH, userId),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('deleteInvoice', () => {
+    it('should delete a draft invoice', async () => {
+      mockPrismaClient.invoice.findFirst.mockResolvedValue({
+        ...mockInvoice,
+        status: InvoiceStatus.DRAFT,
+      });
+
+      await service.deleteInvoice(tenantId, 'invoice-uuid-1');
+
+      expect(mockPrismaClient.payment.deleteMany).toHaveBeenCalledWith({ where: { invoice_id: 'invoice-uuid-1' } });
+      expect(mockPrismaClient.invoiceItem.deleteMany).toHaveBeenCalledWith({ where: { invoice_id: 'invoice-uuid-1' } });
+      expect(mockPrismaClient.invoice.delete).toHaveBeenCalledWith({ where: { id: 'invoice-uuid-1' } });
+    });
+
+    it('should throw BadRequestException when trying to delete a paid invoice', async () => {
+      mockPrismaClient.invoice.findFirst.mockResolvedValue({
+        ...mockInvoice,
+        status: InvoiceStatus.PAID,
+      });
+
+      await expect(service.deleteInvoice(tenantId, 'invoice-uuid-1')).rejects.toThrow(BadRequestException);
+    });
+  });
+});

@@ -1,0 +1,117 @@
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Res, UseInterceptors, HttpCode, HttpStatus, ParseUUIDPipe, Logger } from '@nestjs/common';
+import { Response } from 'express';
+import { BillingService } from './billing.service.js';
+import { InvoicePdfService } from './invoice-pdf.service.js';
+import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
+import { UpdateInvoiceDto } from './dto/update-invoice.dto.js';
+import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
+import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { Roles } from '../../common/decorators/roles.decorator.js';
+import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
+import { PaymentMethod, UserRole } from '@prisma/client';
+import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
+
+@RequireFeature('billing')
+@UseInterceptors(TenantInterceptor, AuditInterceptor)
+@Controller('billing')
+export class BillingController {
+  private readonly logger = new Logger(BillingController.name);
+
+  constructor(
+    private readonly billingService: BillingService,
+    private readonly invoicePdfService: InvoicePdfService,
+  ) {}
+
+  @Post('invoices')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.DOCTOR, UserRole.RECEPTIONIST)
+  async createInvoice(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: CreateInvoiceDto,
+  ) {
+    return this.billingService.createInvoice(tenantId, dto, userId);
+  }
+
+  @Post('invoices/:id/fiscalize')
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST)
+  async fiscalizeInvoice(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @CurrentUser() user: any,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body('payment_method') paymentMethod: PaymentMethod,
+  ) {
+    // If paymentMethod is missing or invalid, default to CASH
+    const actualPaymentMethod = paymentMethod || PaymentMethod.CASH;
+    return this.billingService.fiscalizeInvoice(tenantId, id, actualPaymentMethod, userId, user);
+  }
+
+  @Get('invoices')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  async findTenantInvoices(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser() user: any,
+    @Query() pagination?: PaginationDto,
+  ): Promise<PaginatedResponse<any>> {
+    return this.billingService.findTenantInvoices(tenantId, pagination, user);
+  }
+
+  @Patch('invoices/:id')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  async updateInvoice(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateInvoiceDto,
+  ) {
+    return this.billingService.updateInvoice(tenantId, id, dto);
+  }
+
+  @Delete('invoices/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  async deleteInvoice(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    await this.billingService.deleteInvoice(tenantId, id);
+  }
+
+  @Post('invoices/:id/void')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  async voidInvoice(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.billingService.voidInvoice(tenantId, id, userId);
+  }
+
+  @Get('invoices/:id')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  async findInvoice(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser() user: any,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.billingService.findInvoice(tenantId, id, user);
+  }
+
+  @Get('invoices/:id/pdf')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  async downloadInvoicePdf(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Res() res: Response,
+  ) {
+    this.logger.log(`Generating PDF for invoice ${id}`);
+    const pdfBuffer = await this.invoicePdfService.generateInvoicePdf(id, tenantId);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="fatura-${id.slice(0, 8)}.pdf"`,
+      'Content-Length': pdfBuffer.length,
+    });
+    res.end(pdfBuffer);
+  }
+}

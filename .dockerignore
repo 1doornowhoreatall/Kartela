@@ -1,0 +1,17 @@
+.git
+node_modules
+frontend/node_modules
+frontend/.next
+backend/node_modules
+backend/dist
+backend/coverage
+Kartela
+*.log
+*.tsbuildinfo
+**/.env
+**/.env.*
+.env
+.env.local
+.env.production
+.env.development
+.env.staging

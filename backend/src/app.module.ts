@@ -1,0 +1,92 @@
+import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
+import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { ConfigModule } from '@nestjs/config';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { EmailModule } from './modules/email/email.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { PatientModule } from './modules/patient/patient.module.js';
+import { EmrModule } from './modules/emr/emr.module.js';
+import { BillingModule } from './modules/billing/billing.module.js';
+import { PrescriptionModule } from './modules/prescription/prescription.module.js';
+import { AiModule } from './modules/ai/ai.module.js';
+import { AuditModule } from './modules/audit/audit.module.js';
+import { AppointmentModule } from './modules/appointment/appointment.module.js';
+import { UserModule } from './modules/user/user.module.js';
+import { LabModule } from './modules/lab/lab.module.js';
+import { TenantModule } from './modules/tenant/tenant.module.js';
+import { HealthModule } from './modules/health/health.module.js';
+import { ReportsModule } from './modules/reports/reports.module.js';
+import { IntegrationsModule } from './modules/integrations/integrations.module.js';
+import { SubscriptionModule } from './modules/subscription/subscription.module.js';
+import { WebhookModule } from './modules/webhook/webhook.module.js';
+import { DocumentModule } from './modules/document/document.module.js';
+import { NotificationModule } from './modules/notification/notification.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
+import { ImagingModule } from './modules/imaging/imaging.module.js';
+import { TelemedicineModule } from './modules/telemedicine/telemedicine.module.js';
+import { SmsModule } from './modules/sms/sms.module.js';
+import { RedisModule } from './redis/redis.module.js';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
+import { RolesGuard } from './common/guards/rbac.guard.js';
+import { TenantHeaderGuard } from './common/guards/tenant-header.guard.js';
+import { SubscriptionGuard } from './common/guards/subscription.guard.js';
+import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter.js';
+import { ResponseTransformInterceptor } from './common/interceptors/response-transform.interceptor.js';
+import { RequestIdMiddleware } from './common/middleware/request-id.middleware.js';
+import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware.js';
+import { XssSanitizeMiddleware } from './common/middleware/xss-sanitize.middleware.js';
+import { EnvValidationService } from './config/env-validation.service.js';
+import { CacheInvalidateInterceptor } from './common/interceptors/cache-invalidate.interceptor.js';
+import configuration from './config/configuration.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [configuration],
+      envFilePath: ['.env'],
+    }),
+    PrismaModule,
+    RedisModule,
+    EmailModule,
+    AuditModule,
+    AuthModule,
+    PatientModule,
+    EmrModule,
+    BillingModule,
+    PrescriptionModule,
+    AiModule,
+    AppointmentModule,
+    UserModule,
+    LabModule,
+    TenantModule,
+    HealthModule,
+    ReportsModule,
+    IntegrationsModule,
+    SubscriptionModule,
+    WebhookModule,
+    DocumentModule,
+    NotificationModule,
+    SmsModule,
+    AdminModule,
+    TelemedicineModule,
+    ImagingModule,
+  ],
+  providers: [
+    EnvValidationService,
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: TenantHeaderGuard },
+    { provide: APP_GUARD, useClass: SubscriptionGuard },
+    { provide: APP_FILTER, useClass: PrismaExceptionFilter },
+    { provide: APP_INTERCEPTOR, useClass: ResponseTransformInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: CacheInvalidateInterceptor },
+  ],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(RequestIdMiddleware, RequestLoggerMiddleware, XssSanitizeMiddleware)
+      .forRoutes('*');
+  }
+}

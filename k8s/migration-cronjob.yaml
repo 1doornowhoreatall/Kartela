@@ -1,0 +1,47 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: kartela-migrate-prod
+  namespace: kartela-prod
+  labels:
+    app: kartela-migrate
+spec:
+  schedule: "0 3 * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: kartela-migrate
+        spec:
+          restartPolicy: Never
+          containers:
+          - name: migrate
+            image: 123456789012.dkr.ecr.eu-central-1.amazonaws.com/kartela-backend:latest
+            command:
+            - sh
+            - -c
+            - |
+              cd /app/backend &&
+              npx prisma migrate deploy --schema=../prisma/schema.prisma
+            envFrom:
+            - configMapRef:
+                name: kartela-config
+            env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: db-secrets
+                  key: database-url
+            - name: DATABASE_URL_UNPOOLED
+              valueFrom:
+                secretKeyRef:
+                  name: db-secrets
+                  key: database-url-unpooled
+                  optional: true
+
+---

@@ -1,0 +1,556 @@
+'use client';
+
+import { useEffect, useState, useRef, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  LayoutDashboard,
+  Users,
+  Calendar,
+  ClipboardList,
+  CreditCard,
+  FlaskConical,
+  BarChart3,
+  UserCog,
+  Settings,
+  Shield,
+  Crown,
+  LogOut,
+  MessageSquare,
+  Menu,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  Globe,
+  ChevronDown,
+  Plus,
+  ScanLine,
+  Video,
+  Sun,
+  Moon,
+} from 'lucide-react';
+import { useTheme } from 'next-themes';
+ import { Logo } from '@/components/brand/logo';
+ import { CommandPalette } from '@/components/dashboard/command-palette';
+ import { PatientContextHeader } from '@/components/dashboard/patient-context-header';
+ import { NotificationPanel } from '@/components/dashboard/notification-panel';
+ import { LoadingScreen } from '@/components/ui/loading-screen';
+ import { useSessionStore } from '@/store/use-session-store';
+ import apiClient from '@/lib/api-client';
+ import '@/lib/i18n';
+
+const NAV_ITEMS = [
+ {
+ key: 'dashboard',
+ href: '/dashboard',
+ icon: LayoutDashboard,
+ roles: [
+ 'CLINIC_OWNER',
+ 'DOCTOR',
+ 'NURSE',
+ 'RECEPTIONIST',
+ 'ACCOUNTANT',
+ 'LABORATORY_STAFF',
+ 'SUPER_ADMIN',
+ 'PATIENT',
+ ],
+ },
+ {
+ key: 'patients',
+ href: '/dashboard/patients',
+ icon: Users,
+ roles: [
+ 'CLINIC_OWNER',
+ 'DOCTOR',
+ 'NURSE',
+ 'RECEPTIONIST',
+ 'LABORATORY_STAFF',
+ 'ACCOUNTANT',
+ 'SUPER_ADMIN',
+ ],
+ },
+ {
+  key: 'calendar',
+  href: '/dashboard/calendar',
+  icon: Calendar,
+  roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'SUPER_ADMIN', 'PATIENT'],
+ },
+ {
+  key: 'telemedicine',
+  href: '/dashboard/telemedicine',
+  icon: Video,
+  roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'SUPER_ADMIN'],
+ },
+ {
+  key: 'prescriptions',
+  href: '/dashboard/prescriptions',
+  icon: ClipboardList,
+  roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'SUPER_ADMIN', 'PATIENT'],
+ },
+ {
+ key: 'billing',
+ href: '/dashboard/billing',
+ icon: CreditCard,
+ roles: ['CLINIC_OWNER', 'DOCTOR', 'RECEPTIONIST', 'ACCOUNTANT', 'SUPER_ADMIN', 'PATIENT'],
+ },
+ {
+  key: 'laboratories',
+  href: '/dashboard/labs',
+  icon: FlaskConical,
+  roles: [
+  'CLINIC_OWNER',
+  'DOCTOR',
+  'NURSE',
+  'RECEPTIONIST',
+  'LABORATORY_STAFF',
+  'SUPER_ADMIN',
+  'PATIENT',
+  ],
+ },
+ {
+  key: 'imaging',
+  href: '/dashboard/imaging',
+  icon: ScanLine,
+  roles: [
+  'CLINIC_OWNER',
+  'DOCTOR',
+  'NURSE',
+  'LABORATORY_STAFF',
+  'SUPER_ADMIN',
+  ],
+ },
+ {
+  key: 'reports',
+  href: '/dashboard/reports',
+  icon: BarChart3,
+  roles: ['CLINIC_OWNER', 'DOCTOR', 'ACCOUNTANT', 'SUPER_ADMIN'],
+ },
+ {
+ key: 'users',
+ href: '/dashboard/users',
+ icon: UserCog,
+ roles: ['CLINIC_OWNER', 'SUPER_ADMIN'],
+ },
+  {
+    key: 'settings',
+    href: '/dashboard/settings',
+    icon: Settings,
+    roles: [
+    'CLINIC_OWNER',
+    'DOCTOR',
+    'NURSE',
+    'RECEPTIONIST',
+    'ACCOUNTANT',
+    'LABORATORY_STAFF',
+    'SUPER_ADMIN',
+    'PATIENT',
+    ],
+  },
+  {
+    key: 'sms',
+    href: '/dashboard/sms',
+    icon: MessageSquare,
+    roles: ['CLINIC_OWNER', 'RECEPTIONIST', 'SUPER_ADMIN'],
+  },
+  {
+    key: 'audit_trail',
+    href: '/dashboard/audit',
+    icon: Shield,
+    roles: [
+      'CLINIC_OWNER',
+      'DOCTOR',
+      'NURSE',
+      'RECEPTIONIST',
+      'ACCOUNTANT',
+      'LABORATORY_STAFF',
+      'SUPER_ADMIN',
+    ],
+  },
+ {
+  key: 'subscription',
+  href: '/dashboard/subscription',
+  icon: Crown,
+  roles: ['CLINIC_OWNER', 'ACCOUNTANT', 'SUPER_ADMIN'],
+ },
+];
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+ const { t, i18n } = useTranslation();
+ const router = useRouter();
+ const pathname = usePathname();
+ const { theme, setTheme } = useTheme();
+ const [mounted, setMounted] = useState(false);
+ const { user, isAuthenticated, hydrate, clearSession } = useSessionStore();
+ const [sidebarOpen, setSidebarOpen] = useState(false);
+ const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+ const [langOpen, setLangOpen] = useState(false);
+ const [authChecked, setAuthChecked] = useState(false);
+ const langRef = useRef<HTMLDivElement>(null);
+
+ useEffect(() => {
+   setMounted(true);
+ }, []);
+
+ useEffect(() => {
+  hydrate();
+ }, [hydrate]);
+
+ useEffect(() => {
+  if (isAuthenticated === false && typeof window !== 'undefined') {
+   router.replace('/login');
+  } else if (isAuthenticated === true) {
+   setAuthChecked(true);
+  }
+ }, [isAuthenticated, router]);
+
+ useEffect(() => {
+ if (user?.role && pathname) {
+ const currentNav = NAV_ITEMS.find(
+ (item) => pathname === item.href || pathname.startsWith(item.href + '/'),
+ );
+ if (currentNav && !currentNav.roles.includes(user.role)) {
+ router.replace('/dashboard');
+ }
+ }
+ }, [user?.role, pathname, router]);
+
+ useEffect(() => {
+ function handleClickOutside(e: MouseEvent) {
+ if (langRef.current && !langRef.current.contains(e.target as Node)) {
+ setLangOpen(false);
+ }
+ }
+ document.addEventListener('mousedown', handleClickOutside);
+ return () => document.removeEventListener('mousedown', handleClickOutside);
+ }, []);
+
+ const handleLogout = useCallback(async () => {
+ try {
+ await apiClient.post('/auth/logout');
+ } catch {
+ // Clear local session even if server logout fails.
+ }
+ clearSession();
+ router.replace('/login');
+ }, [clearSession, router]);
+
+ const visibleNavItems = NAV_ITEMS.filter(
+ (item) => !user?.role || item.roles.includes(user.role),
+ );
+
+  const currentLang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
+  const displayName = [user?.first_name, user?.last_name].filter(Boolean).join(' ');
+  const roleLabel = user?.role?.replace(/_/g, ' ') || 'USER';
+  const honorific = user?.role === 'DOCTOR' ? 'Dr. ' : '';
+  const initials = `${user?.first_name?.[0] ?? ''}${user?.last_name?.[0] ?? ''}`;
+
+  const isFullScreen = pathname?.includes('/new') || pathname?.includes('/add') || pathname?.includes('/create');
+
+ if (!authChecked) {
+ return (
+ <LoadingScreen message="Kartela EMR" submessage={t('common.loading_session')} />
+ );
+ }
+
+  return (
+  <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950">
+  {/* Mobile overlay */}
+  {sidebarOpen && !isFullScreen && (
+  <div
+  className="fixed inset-0 z-40 bg-slate-900 backdrop-blur-sm lg:hidden"
+  onClick={() => setSidebarOpen(false)}
+  />
+  )}
+
+  {/* Sidebar - hidden on full-screen pages */}
+  {!isFullScreen && (
+  <aside
+  className={`
+  fixed inset-y-0 left-0 z-50 flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-white/5
+  transition-all duration-300 ease-in-out
+  lg:relative lg:translate-x-0
+  ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
+  ${sidebarCollapsed && !sidebarOpen ? 'w-20' : 'w-64'}
+  `}
+  >
+ {/* Sidebar header */}
+  <div
+  className={`
+  flex items-center border-b border-slate-200 dark:border-white/5
+  ${sidebarCollapsed && !sidebarOpen ? 'justify-center px-2 py-4' : 'justify-between px-4 py-4'}
+  `}
+  >
+ <Link href="/dashboard" className="flex-shrink-0">
+ <Logo
+ size="sm"
+ showText={!sidebarCollapsed || sidebarOpen}
+ />
+ </Link>
+ <button
+ onClick={() => setSidebarOpen(false)}
+ className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white lg:hidden"
+ aria-label="Close navigation"
+ >
+ <X className="h-5 w-5" />
+ </button>
+ </div>
+
+ {/* Navigation */}
+ <div className="flex-1 overflow-y-auto py-4">
+ <nav className="space-y-0.5 px-2">
+ {visibleNavItems.map((item) => {
+ const isActive =
+ pathname === item.href ||
+ (item.href !== '/dashboard' && pathname.startsWith(item.href));
+ const Icon = item.icon;
+
+ return (
+ <Link
+ key={item.key}
+ href={item.href}
+ onClick={() => setSidebarOpen(false)}
+ aria-current={isActive ? 'page' : undefined}
+ aria-label={t(`nav.${item.key}`)}
+ title={sidebarCollapsed && !sidebarOpen ? t(`nav.${item.key}`) : undefined}
+  className={`
+  group flex items-center gap-3 px-4 py-2.5 rounded-r-lg text-sm font-medium transition-colors
+  focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white
+  ${sidebarCollapsed && !sidebarOpen ? 'justify-center px-2 rounded-lg' : ''}
+  ${
+  isActive
+  ? 'bg-sky-50 dark:bg-sky-950/20 text-sky-700 dark:text-sky-400 border-r-2 border-sky-500'
+  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/40 hover:text-slate-900 dark:hover:text-slate-200 border-r-2 border-transparent'
+  }
+  `}
+ >
+ <Icon
+ className={`
+ h-5 w-5 flex-shrink-0 transition-colors
+ ${isActive ? 'text-sky-600' : 'text-slate-400 group-hover:text-slate-500'}
+ `}
+ />
+ {(!sidebarCollapsed || sidebarOpen) && (
+ <span>{t(`nav.${item.key}`)}</span>
+ )}
+ </Link>
+ );
+ })}
+ </nav>
+
+  {/* Quick actions */}
+  {(!sidebarCollapsed || sidebarOpen) && user?.role !== 'PATIENT' && (
+  <div className="mt-8 px-4">
+  <h3 className="mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+  {t('common.quick_access', 'Quick Access')}
+  </h3>
+  <div className="space-y-1">
+   <button
+   onClick={() => {
+   router.push('/dashboard/patients/new');
+   setSidebarOpen(false);
+   }}
+   className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200 focus:outline-none"
+   >
+   <div className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-100">
+   <Plus className="h-3.5 w-3.5" />
+   </div>
+   <span>{t('patients.new_patient', 'New Patient')}</span>
+   </button>
+   <button
+   onClick={() => {
+   router.push('/dashboard/appointments/new');
+   setSidebarOpen(false);
+   }}
+   className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200 focus:outline-none"
+   >
+   <div className="flex h-6 w-6 items-center justify-center rounded-md bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 group-hover:bg-sky-100">
+   <Plus className="h-3.5 w-3.5" />
+   </div>
+   <span>{t('calendar.new_appointment', 'New Appointment')}</span>
+   </button>
+  </div>
+  </div>
+  )}
+ </div>
+
+ {/* Sidebar footer */}
+ <div className="border-t border-slate-200 dark:border-white/5 px-3 py-4">
+  <div
+  className={`
+  flex items-center gap-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 p-2
+  ${sidebarCollapsed && !sidebarOpen ? 'flex-col gap-2' : ''}
+  `}
+  >
+ <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-sky-50 border border-sky-200 text-xs font-bold text-sky-700">
+ {initials || 'U'}
+ </div>
+ {(!sidebarCollapsed || sidebarOpen) && (
+ <>
+  <div className="min-w-0 flex-1">
+  <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">
+  {honorific}
+  {displayName}
+  </p>
+  <p className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+  {roleLabel}
+  </p>
+  </div>
+ <button
+ onClick={handleLogout}
+ className="rounded-md p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-500"
+ title={t('common.logout', 'Logout')}
+ aria-label={t('common.logout', 'Logout')}
+ >
+ <LogOut className="h-4 w-4" />
+ </button>
+ </>
+ )}
+ </div>
+ </div>
+
+ {/* Collapse toggle (desktop only) */}
+ <button
+ onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+ className="absolute -right-3 top-1/2 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-sm transition hover:text-slate-600 lg:flex"
+ aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+ >
+ {sidebarCollapsed ? (
+ <ChevronRight className="h-3.5 w-3.5" />
+ ) : (
+ <ChevronLeft className="h-3.5 w-3.5" />
+ )}
+ </button>
+
+ {/* Mobile collapse toggle inside sidebar */}
+ <button
+ onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+ className="flex w-full items-center justify-center border-t border-slate-200 py-2 text-slate-400 transition hover:text-slate-600 lg:hidden"
+ aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+ >
+ {sidebarCollapsed ? (
+ <ChevronRight className="h-4 w-4" />
+ ) : (
+ <ChevronLeft className="h-4 w-4" />
+ )}
+  </button>
+  </aside>
+  )}
+
+  {/* Main content area */}
+  <div className="flex min-w-0 flex-1 flex-col">
+  {/* Header / Topbar */}
+  <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 dark:border-white/5 bg-white dark:bg-slate-900 px-4 sm:px-6">
+  <div className="flex flex-1 items-center gap-3">
+  {!isFullScreen && (
+  <button
+  onClick={() => setSidebarOpen(true)}
+  className="rounded-md p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 lg:hidden"
+  aria-label="Open navigation"
+  >
+  <Menu className="h-5 w-5" />
+  </button>
+  )}
+  {isFullScreen && (
+  <button
+  onClick={() => router.back()}
+  className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+  aria-label="Go back"
+  >
+  <ChevronLeft className="h-4 w-4" />
+  <span className="hidden sm:inline">{t('common.back', 'Back')}</span>
+  </button>
+  )}
+
+  {!isFullScreen && <CommandPalette />}
+  <PatientContextHeader />
+  </div>
+
+ <div className="flex items-center gap-1">
+ {/* Theme Switcher */}
+ {mounted && (
+    <button
+      onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+      className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+      aria-label="Toggle theme"
+    >
+      {theme === 'dark' ? (
+        <Sun className="h-4 w-4 text-amber-500" />
+      ) : (
+        <Moon className="h-4 w-4 text-slate-500" />
+      )}
+    </button>
+  )}
+
+ {/* Notifications */}
+ <NotificationPanel />
+
+ {/* Language switch */}
+ <div className="relative" ref={langRef}>
+ <button
+ onClick={() => setLangOpen(!langOpen)}
+ className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200"
+ aria-label={t('common.toggle_language', 'Toggle language')}
+ >
+ <Globe className="h-3.5 w-3.5 text-slate-400" />
+ <span>{currentLang.toUpperCase()}</span>
+ <ChevronDown
+ className={`h-3 w-3 text-slate-400 transition-transform ${langOpen ? 'rotate-180' : ''}`}
+ />
+ </button>
+ {langOpen && (
+ <div className="absolute right-0 z-50 mt-1 w-36 rounded-lg border border-slate-200 dark:border-white/5 bg-white dark:bg-slate-900 py-1 shadow-lg">
+ <button
+ onClick={() => {
+ i18n.changeLanguage('sq');
+ setLangOpen(false);
+ }}
+ className={`block w-full px-3 py-2 text-left text-xs transition ${
+ currentLang === 'sq'
+ ? 'bg-sky-50 text-sky-700 font-medium'
+ : 'text-slate-600 hover:bg-slate-50'
+ }`}
+ >
+ SQ Shqip
+ </button>
+ <button
+ onClick={() => {
+ i18n.changeLanguage('en');
+ setLangOpen(false);
+ }}
+ className={`block w-full px-3 py-2 text-left text-xs transition ${
+ currentLang === 'en'
+ ? 'bg-sky-50 text-sky-700 font-medium'
+ : 'text-slate-600 hover:bg-slate-50'
+ }`}
+ >
+ EN English
+ </button>
+ </div>
+ )}
+ </div>
+
+ {/* User avatar */}
+ <div className="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-sky-50 border border-sky-200 text-xs font-bold text-sky-700">
+ {initials || 'U'}
+ </div>
+ </div>
+ </header>
+
+  {/* Skip to content link */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[200] focus:rounded-lg focus:bg-sky-600 focus:px-4 focus:py-2 focus:text-white focus:shadow-lg"
+      >
+        Skip to content
+      </a>
+
+      {/* Main content */}
+  <main className={`flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-950 ${isFullScreen ? 'p-0' : 'p-6 lg:p-8'}`}>
+  <div className={isFullScreen ? '' : 'mx-auto max-w-7xl animate-kartela-fade-up'}>{children}</div>
+  </main>
+ </div>
+ </div>
+ );
+}

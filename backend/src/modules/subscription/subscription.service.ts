@@ -1,0 +1,303 @@
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { PokpayService } from '../pokpay/pokpay.service.js';
+import { CreateSubscriptionDto } from './dto/create-subscription.dto.js';
+
+@Injectable()
+export class SubscriptionService {
+  private readonly logger = new Logger(SubscriptionService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly pokpay: PokpayService,
+  ) {}
+
+  async findAllPlans() {
+    return this.prisma.runWithoutRls((tx) =>
+      tx.plan.findMany({
+        where: { is_active: true },
+        orderBy: { sort_order: 'asc' },
+      }),
+    );
+  }
+
+  async findTenantSubscription(tenantId: string) {
+    return this.prisma.client.subscription.findFirst({
+      where: { tenant_id: tenantId },
+      include: { plan: true, payments: { orderBy: { created_at: 'desc' } } },
+    });
+  }
+
+  async createSubscription(tenantId: string, dto: CreateSubscriptionDto) {
+    const plan = await this.prisma.client.plan.findUnique({
+      where: { id: dto.plan_id },
+    });
+
+    if (!plan || !plan.is_active) {
+      throw new NotFoundException('Plan not found or inactive');
+    }
+
+    const amount = dto.interval === 'yearly' ? plan.price_yearly : plan.price_monthly;
+    const currency = 'ALL';
+
+    // Create pending subscription
+    const now = new Date();
+    const periodEnd = new Date();
+    if (dto.interval === 'yearly') {
+      periodEnd.setFullYear(now.getFullYear() + 1);
+    } else {
+      periodEnd.setMonth(now.getMonth() + 1);
+    }
+
+    const subscription = await this.prisma.client.subscription.create({
+      data: {
+        tenant_id: tenantId,
+        plan_id: plan.id,
+        status: 'TRIAL',
+        amount,
+        currency,
+        interval: dto.interval || 'monthly',
+        current_period_start: now,
+        current_period_end: periodEnd,
+      },
+    });
+
+    return subscription;
+  }
+
+  async initiatePayment(tenantId: string, subscriptionId: string) {
+    const subscription = await this.prisma.client.subscription.findFirst({
+      where: { id: subscriptionId, tenant_id: tenantId },
+      include: { plan: true },
+    });
+
+    if (!subscription) {
+      throw new NotFoundException('Subscription not found');
+    }
+
+    if (subscription.status === 'ACTIVE') {
+      throw new BadRequestException('Subscription is already active');
+    }
+
+    // Create PokPay order
+    const orderId = await this.pokpay.createOrder(
+      subscription.amount,
+      subscription.currency,
+      `Subscription: ${subscription.plan.name} (${subscription.interval})`,
+    );
+
+    // Create payment record
+    const payment = await this.prisma.client.subscriptionPayment.create({
+      data: {
+        tenant_id: tenantId,
+        subscription_id: subscriptionId,
+        plan_id: subscription.plan_id,
+        amount: subscription.amount,
+        currency: subscription.currency,
+        status: 'PENDING',
+        provider: 'pokpay',
+        provider_order_id: orderId,
+      },
+    });
+
+    return {
+      order_id: orderId,
+      payment_id: payment.id,
+      amount: subscription.amount,
+      currency: subscription.currency,
+    };
+  }
+
+  async confirmPayment(tenantId: string, subscriptionId: string, orderId: string) {
+    const subscription = await this.prisma.client.subscription.findFirst({
+      where: { id: subscriptionId, tenant_id: tenantId },
+    });
+
+    if (!subscription) {
+      throw new NotFoundException('Subscription not found');
+    }
+
+    const payment = await this.prisma.client.subscriptionPayment.findFirst({
+      where: {
+        subscription_id: subscriptionId,
+        provider_order_id: orderId,
+      },
+    });
+
+    if (!payment) {
+      throw new NotFoundException('Payment record not found');
+    }
+
+    // Verify order status with PokPay
+    try {
+      const orderData = await this.pokpay.getOrder(orderId);
+      const isPaid = orderData.status === 'CAPTURED' || orderData.status === 'PAID';
+
+      if (isPaid) {
+        await this.prisma.client.subscriptionPayment.update({
+          where: { id: payment.id },
+          data: {
+            status: 'COMPLETED',
+            paid_at: new Date(),
+            provider_transaction_id: orderData.id,
+          },
+        });
+
+        await this.prisma.client.subscription.update({
+          where: { id: subscriptionId },
+          data: { status: 'ACTIVE' },
+        });
+
+        const plan = await this.prisma.client.plan.findUnique({
+          where: { id: subscription.plan_id },
+        });
+        if (plan) {
+          await this.prisma.client.tenant.update({
+            where: { id: tenantId },
+            data: { subscription_plan: plan.name as any },
+          });
+        }
+
+        return { success: true, status: 'ACTIVE' };
+      } else {
+        await this.prisma.client.subscriptionPayment.update({
+          where: { id: payment.id },
+          data: { status: 'FAILED' },
+        });
+
+        return { success: false, status: orderData.status, message: 'Payment not completed' };
+      }
+    } catch (err) {
+      this.logger.error(`Payment confirmation failed: ${(err as Error).message}`);
+      throw new BadRequestException('Failed to confirm payment with provider');
+    }
+  }
+
+  async handleWebhook(payload: any) {
+    // PokPay webhook handler
+    this.logger.log(`Received PokPay webhook: ${JSON.stringify(payload)}`);
+
+    const { orderId, status, transactionId } = payload;
+    if (!orderId) {
+      this.logger.warn('Webhook missing orderId');
+      return { received: true };
+    }
+
+    const payment = await this.prisma.client.subscriptionPayment.findFirst({
+      where: { provider_order_id: orderId },
+      include: { subscription: true },
+    });
+
+    if (!payment) {
+      this.logger.warn(`Webhook for unknown order: ${orderId}`);
+      return { received: true };
+    }
+
+    if (status === 'CAPTURED' || status === 'PAID') {
+      await this.prisma.client.subscriptionPayment.update({
+        where: { id: payment.id },
+        data: {
+          status: 'COMPLETED',
+          paid_at: new Date(),
+          provider_transaction_id: transactionId || null,
+        },
+      });
+
+      await this.prisma.client.subscription.update({
+        where: { id: payment.subscription_id },
+        data: { status: 'ACTIVE' },
+      });
+
+      // Update tenant plan
+      const sub = await this.prisma.client.subscription.findUnique({
+        where: { id: payment.subscription_id },
+        include: { plan: true },
+      });
+      if (sub && sub.plan) {
+        await this.prisma.client.tenant.update({
+          where: { id: sub.tenant_id },
+          data: { subscription_plan: sub.plan.name as any },
+        });
+      }
+    } else if (status === 'FAILED') {
+      await this.prisma.client.subscriptionPayment.update({
+        where: { id: payment.id },
+        data: { status: 'FAILED' },
+      });
+    }
+
+    return { received: true };
+  }
+
+  async cancelSubscription(tenantId: string, subscriptionId: string) {
+    const subscription = await this.prisma.client.subscription.findFirst({
+      where: { id: subscriptionId, tenant_id: tenantId },
+    });
+
+    if (!subscription) {
+      throw new NotFoundException('Subscription not found');
+    }
+
+    await this.prisma.client.subscription.update({
+      where: { id: subscriptionId },
+      data: { status: 'CANCELLED' },
+    });
+
+    await this.prisma.client.tenant.update({
+      where: { id: tenantId },
+      data: { subscription_plan: 'FREE' as any },
+    });
+
+    return { success: true, status: 'CANCELLED' };
+  }
+
+  async upgradeSubscription(tenantId: string, subscriptionId: string, newPlanId: string, interval?: string) {
+    const current = await this.prisma.client.subscription.findFirst({
+      where: { id: subscriptionId, tenant_id: tenantId },
+    });
+
+    if (!current) {
+      throw new NotFoundException('Subscription not found');
+    }
+
+    const plan = await this.prisma.client.plan.findUnique({
+      where: { id: newPlanId },
+    });
+
+    if (!plan || !plan.is_active) {
+      throw new NotFoundException('Plan not found or inactive');
+    }
+
+    const selectedInterval = interval || current.interval || 'monthly';
+    const amount = selectedInterval === 'yearly' ? plan.price_yearly : plan.price_monthly;
+
+    // Expire current subscription
+    await this.prisma.client.subscription.update({
+      where: { id: subscriptionId },
+      data: { status: 'EXPIRED' },
+    });
+
+    const now = new Date();
+    const periodEnd = new Date();
+    if (selectedInterval === 'yearly') {
+      periodEnd.setFullYear(now.getFullYear() + 1);
+    } else {
+      periodEnd.setMonth(now.getMonth() + 1);
+    }
+
+    const newSub = await this.prisma.client.subscription.create({
+      data: {
+        tenant_id: tenantId,
+        plan_id: plan.id,
+        status: 'TRIAL',
+        amount,
+        currency: current.currency,
+        interval: selectedInterval,
+        current_period_start: now,
+        current_period_end: periodEnd,
+      },
+    });
+
+    return newSub;
+  }
+}
