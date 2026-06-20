@@ -28,6 +28,67 @@ export class SubscriptionService {
     });
   }
 
+  async findTenantUsage(tenantId: string) {
+    const subscription = await this.findTenantSubscription(tenantId);
+    const plan = subscription?.plan || await this.prisma.client.plan.findFirst({
+      where: { name: 'FREE', is_active: true },
+    });
+
+    const [users, patients, documents, storage, appointments, invoices] = await Promise.all([
+      this.prisma.client.user.count({ where: { tenant_id: tenantId, is_active: true } }),
+      this.prisma.client.patient.count({ where: { tenant_id: tenantId } }),
+      this.prisma.client.document.count({ where: { tenant_id: tenantId } }),
+      this.prisma.client.document.aggregate({
+        where: { tenant_id: tenantId },
+        _sum: { size_bytes: true },
+      }),
+      this.prisma.client.appointment.count({
+        where: {
+          tenant_id: tenantId,
+          scheduled_at: {
+            gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+          },
+        },
+      }),
+      this.prisma.client.invoice.count({
+        where: {
+          tenant_id: tenantId,
+          created_at: {
+            gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+          },
+        },
+      }),
+    ]);
+
+    const storageMb = Math.ceil(Number(storage._sum.size_bytes || 0) / (1024 * 1024));
+
+    return {
+      plan: plan ? {
+        id: plan.id,
+        name: plan.name,
+        display_name_en: plan.display_name_en,
+        display_name_sq: plan.display_name_sq,
+        max_users: plan.max_users,
+        max_patients: plan.max_patients,
+        max_storage_mb: plan.max_storage_mb,
+      } : null,
+      subscription_status: subscription?.status || 'FREE',
+      usage: {
+        users,
+        patients,
+        documents,
+        storage_mb: storageMb,
+        appointments_this_month: appointments,
+        invoices_this_month: invoices,
+      },
+      limits: {
+        users: plan?.max_users || 0,
+        patients: plan?.max_patients || 0,
+        storage_mb: plan?.max_storage_mb || 0,
+      },
+    };
+  }
+
   async createSubscription(tenantId: string, dto: CreateSubscriptionDto) {
     const plan = await this.prisma.client.plan.findUnique({
       where: { id: dto.plan_id },
