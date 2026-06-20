@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useRouter } from 'next/navigation';
 import apiClient from '@/lib/api-client';
 import { VitalsTrendChart } from '@/components/dashboard/vitals-trend-chart';
-import { Heart, Thermometer, Activity, FileText, ArrowLeft, Plus, Loader2, AlertTriangle, Upload, Trash2, Download, File } from 'lucide-react';
+import { Heart, Thermometer, Activity, FileText, ArrowLeft, Plus, Loader2, AlertTriangle, Upload, Trash2, Download, File, Calendar, Pill, Receipt, Clock } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
 
 const calculateAge = (dobString?: string) => {
@@ -23,6 +23,7 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
 
  const [patient, setPatient] = useState<any>(null);
+ const [timeline, setTimeline] = useState<any[]>([]);
  const [loading, setLoading] = useState(true);
  const [error, setError] = useState('');
 
@@ -31,8 +32,12 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  try {
  setLoading(true);
  setError('');
- const res = await apiClient.get(`/patients/${params.id}`);
- setPatient(res.data?.data || res.data);
+ const [patientRes, timelineRes] = await Promise.all([
+ apiClient.get(`/patients/${params.id}`),
+ apiClient.get(`/patients/${params.id}/timeline`),
+ ]);
+ setPatient(patientRes.data?.data || patientRes.data);
+ setTimeline(timelineRes.data?.data || timelineRes.data || []);
  } catch (err: any) {
  setError(err.response?.data?.message || 'Failed to fetch patient details');
  } finally {
@@ -210,7 +215,73 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
         {/* Documents upload */}
         <DocumentsSection patientId={params.id} lang={lang} />
       </div>
+
+      <PatientTimeline timeline={timeline} lang={lang} />
     </div>
+  );
+}
+
+function PatientTimeline({ timeline, lang }: { timeline: any[]; lang: string }) {
+  const formatDate = (value: string) => new Date(value).toLocaleString(lang === 'sq' ? 'sq-AL' : 'en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const typeConfig: Record<string, { icon: any; label: string; color: string; bg: string }> = {
+    appointment: { icon: Calendar, label: 'Appointment', color: 'text-sky-600', bg: 'bg-sky-50 dark:bg-sky-950/40' },
+    soap_note: { icon: FileText, label: 'Clinical note', color: 'text-indigo-600', bg: 'bg-indigo-50 dark:bg-indigo-950/40' },
+    prescription: { icon: Pill, label: 'Prescription', color: 'text-violet-600', bg: 'bg-violet-50 dark:bg-violet-950/40' },
+    invoice: { icon: Receipt, label: 'Invoice', color: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950/40' },
+    document: { icon: File, label: 'Document', color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950/40' },
+  };
+
+  return (
+    <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
+      <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+            <Clock className="w-4 h-4 text-sky-500" />
+            Patient Timeline
+          </h2>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Visits, prescriptions, invoices, documents, and appointments in one clinical view.</p>
+        </div>
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{timeline.length} events</span>
+      </div>
+
+      {timeline.length === 0 ? (
+        <div className="px-6 py-10 text-center">
+          <Clock className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" />
+          <p className="mt-3 text-sm font-medium text-slate-900 dark:text-white">No timeline events yet</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Clinical activity will appear here as the patient receives care.</p>
+        </div>
+      ) : (
+        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          {timeline.map((event) => {
+            const config = typeConfig[event.type] || typeConfig.document;
+            const Icon = config.icon;
+            return (
+              <div key={event.id} className="px-6 py-4 flex gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors">
+                <div className={`mt-1 h-10 w-10 rounded-xl ${config.bg} ${config.color} flex items-center justify-center flex-shrink-0`}>
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{event.title}</p>
+                    <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      {config.label}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 line-clamp-2">{event.description}</p>
+                  <p className="mt-2 text-xs text-slate-400">{formatDate(event.occurred_at)}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 }
 

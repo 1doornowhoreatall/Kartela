@@ -39,6 +39,15 @@ export class PatientController {
     return this.patientService.findAll(user.tenant_id, search, pagination, user);
   }
 
+  @Get(':id/timeline')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.ACCOUNTANT, UserRole.PATIENT)
+  async timeline(
+    @CurrentUser() user: any,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.patientService.timeline(user.tenant_id, id, user);
+  }
+
   @Get(':id')
   @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.ACCOUNTANT, UserRole.PATIENT)
   async findOne(

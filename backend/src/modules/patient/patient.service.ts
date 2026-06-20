@@ -138,6 +138,138 @@ export class PatientService {
     return patient;
   }
 
+  async timeline(tenantId: string, id: string, user?: any) {
+    await this.findOne(tenantId, id, user);
+
+    const [appointments, soapNotes, prescriptions, invoices, documents] = await Promise.all([
+      this.prisma.client.appointment.findMany({
+        where: { tenant_id: tenantId, patient_id: id },
+        orderBy: { scheduled_at: 'desc' },
+        take: 20,
+        select: {
+          id: true,
+          scheduled_at: true,
+          status: true,
+          reason: true,
+          doctor: { select: { first_name: true, last_name: true } },
+        },
+      }),
+      this.prisma.client.sOAPNote.findMany({
+        where: { tenant_id: tenantId, patient_id: id },
+        orderBy: { created_at: 'desc' },
+        take: 20,
+        select: {
+          id: true,
+          created_at: true,
+          assessment: true,
+          plan: true,
+          doctor: { select: { first_name: true, last_name: true } },
+          diagnoses: { select: { icd10_code: true, description: true, status: true } },
+        },
+      }),
+      this.prisma.client.prescription.findMany({
+        where: { tenant_id: tenantId, patient_id: id },
+        orderBy: { created_at: 'desc' },
+        take: 20,
+        select: {
+          id: true,
+          created_at: true,
+          is_cancelled: true,
+          doctor: { select: { first_name: true, last_name: true } },
+          items: { select: { medication_name: true, dosage: true, frequency: true, duration_days: true } },
+        },
+      }),
+      this.prisma.client.invoice.findMany({
+        where: { tenant_id: tenantId, patient_id: id },
+        orderBy: { created_at: 'desc' },
+        take: 20,
+        select: {
+          id: true,
+          created_at: true,
+          status: true,
+          invoice_number: true,
+          grand_total: true,
+        },
+      }),
+      this.prisma.client.document.findMany({
+        where: { tenant_id: tenantId, patient_id: id },
+        orderBy: { created_at: 'desc' },
+        take: 20,
+        select: {
+          id: true,
+          created_at: true,
+          file_name: true,
+          category: true,
+          size_bytes: true,
+        },
+      }),
+    ]);
+
+    const doctorName = (doctor?: { first_name: string; last_name: string } | null) =>
+      doctor ? `Dr. ${doctor.first_name} ${doctor.last_name}` : undefined;
+
+    const items = [
+      ...appointments.map((appointment) => ({
+        id: `appointment-${appointment.id}`,
+        record_id: appointment.id,
+        type: 'appointment',
+        title: appointment.reason || 'Appointment',
+        description: `${appointment.status}${doctorName(appointment.doctor) ? ` with ${doctorName(appointment.doctor)}` : ''}`,
+        occurred_at: appointment.scheduled_at,
+        href: '/dashboard/calendar',
+        meta: { status: appointment.status },
+      })),
+      ...soapNotes.map((note) => ({
+        id: `soap-${note.id}`,
+        record_id: note.id,
+        type: 'soap_note',
+        title: note.assessment || 'Clinical note',
+        description: note.diagnoses.length > 0
+          ? note.diagnoses.map((diagnosis) => `${diagnosis.icd10_code} ${diagnosis.description}`).join(', ')
+          : note.plan || 'SOAP note recorded',
+        occurred_at: note.created_at,
+        href: `/dashboard/patients/${id}/soap`,
+        meta: { doctor: doctorName(note.doctor), diagnoses: note.diagnoses },
+      })),
+      ...prescriptions.map((prescription) => ({
+        id: `prescription-${prescription.id}`,
+        record_id: prescription.id,
+        type: 'prescription',
+        title: prescription.is_cancelled ? 'Cancelled prescription' : 'Prescription issued',
+        description: prescription.items.length > 0
+          ? prescription.items.map((item) => `${item.medication_name} ${item.dosage}`).join(', ')
+          : 'No medication items recorded',
+        occurred_at: prescription.created_at,
+        href: '/dashboard/prescriptions',
+        meta: { doctor: doctorName(prescription.doctor), is_cancelled: prescription.is_cancelled },
+      })),
+      ...invoices.map((invoice) => ({
+        id: `invoice-${invoice.id}`,
+        record_id: invoice.id,
+        type: 'invoice',
+        title: invoice.invoice_number ? `Invoice ${invoice.invoice_number}` : 'Invoice created',
+        description: `${invoice.status} - ${Number(invoice.grand_total).toLocaleString('sq-AL')} ALL`,
+        occurred_at: invoice.created_at,
+        href: '/dashboard/billing',
+        meta: { status: invoice.status, amount: invoice.grand_total },
+      })),
+      ...documents.map((document) => ({
+        id: `document-${document.id}`,
+        record_id: document.id,
+        type: 'document',
+        title: document.file_name,
+        description: `${document.category} document uploaded`,
+        occurred_at: document.created_at,
+        href: `/dashboard/patients/${id}`,
+        meta: { category: document.category, size_bytes: document.size_bytes },
+      })),
+    ];
+
+    return items
+      .sort((a, b) => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime())
+      .slice(0, 50);
+  }
+
   async update(tenantId: string, id: string, dto: Partial<CreatePatientDto>, userId: string) {
     // Check patient exists
     await this.findOne(tenantId, id);
