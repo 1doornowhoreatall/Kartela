@@ -17,6 +17,15 @@
 	# Enable gzip compression
 	encode gzip zstd
 
+	# Drop common scanner/probe requests before they reach Next.js.
+	@blocked {
+		path /.env* /.* /docker-compose* /docker-compose.* /configuration.xml /config* /backup* /backups* /bitcoind/* /wp-* /xmlrpc.php
+		not path /.well-known/*
+	}
+	handle @blocked {
+		respond 404
+	}
+
 	# API routes → backend
 	@api path /api/*
 	handle @api {
