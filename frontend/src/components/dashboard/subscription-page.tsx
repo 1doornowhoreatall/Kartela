@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import apiClient from '@/lib/api-client';
 import { toast } from '@/store/use-toast-store';
-import { CreditCard, CheckCircle, AlertCircle, Loader2, Calendar, Users, HardDrive, Sparkles, Zap, Crown, Building } from 'lucide-react';
+import { CreditCard, CheckCircle, AlertCircle, Loader2, Calendar, Users, HardDrive, Sparkles, Zap, Crown, Building, FileText, TrendingUp } from 'lucide-react';
 
 const FEATURE_ICONS: Record<string, any> = {
  emr: Sparkles,
@@ -21,6 +21,44 @@ const FEATURE_ICONS: Record<string, any> = {
  sla: CheckCircle,
 };
 
+
+function usagePercent(used: number, limit: number) {
+ if (!limit || limit <= 0) return 0;
+ return Math.min(100, Math.round((used / limit) * 100));
+}
+
+function usageTone(percent: number) {
+ if (percent >= 100) return 'bg-red-500 text-red-600 border-red-200';
+ if (percent >= 85) return 'bg-amber-500 text-amber-600 border-amber-200';
+ return 'bg-emerald-500 text-emerald-600 border-emerald-200';
+}
+
+function UsageCard({ icon: Icon, label, used, limit, suffix = '' }: { icon: any; label: string; used: number; limit: number; suffix?: string }) {
+ const percent = usagePercent(used, limit);
+ const tone = usageTone(percent);
+ return (
+ <div className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+ <div className="flex items-start justify-between gap-3">
+ <div>
+ <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
+ <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
+ {used.toLocaleString()}{suffix} <span className="text-sm font-medium text-slate-400">/ {limit ? limit.toLocaleString() + suffix : 'Unlimited'}</span>
+ </p>
+ </div>
+ <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${tone.replace('bg-', 'bg-').replace('text-', 'text-')}/10`}>
+ <Icon className={`h-5 w-5 ${tone.split(' ')[1]}`} />
+ </div>
+ </div>
+ <div className="mt-4 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+ <div className={`h-full rounded-full ${tone.split(' ')[0]}`} style={{ width: `${percent}%` }} />
+ </div>
+ <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+ {percent >= 100 ? 'Limit reached' : percent >= 85 ? 'Close to plan limit' : `${percent}% used`}
+ </p>
+ </div>
+ );
+}
+
 const STATUS_STYLES: Record<string, string> = {
  ACTIVE: 'bg-emerald-500 text-emerald-600 border-emerald-500',
  TRIAL: 'bg-amber-500 text-amber-600 border-amber-500',
@@ -33,6 +71,7 @@ export default function SubscriptionPage() {
  const { t } = useTranslation();
  const [plans, setPlans] = useState<any[]>([]);
  const [subscription, setSubscription] = useState<any>(null);
+ const [usage, setUsage] = useState<any>(null);
  const [loading, setLoading] = useState(true);
  const [processing, setProcessing] = useState(false);
  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
@@ -42,12 +81,14 @@ export default function SubscriptionPage() {
  async function loadData() {
  try {
  setLoading(true);
- const [plansRes, subRes] = await Promise.all([
+ const [plansRes, subRes, usageRes] = await Promise.all([
  apiClient.get('/subscription/plans'),
  apiClient.get('/subscription'),
+ apiClient.get('/subscription/usage'),
  ]);
  setPlans(plansRes.data?.data || plansRes.data || []);
  setSubscription(subRes.data?.data || subRes.data || null);
+ setUsage(usageRes.data?.data || usageRes.data || null);
  } catch (err: any) {
  toast.error(err.response?.data?.message || t('subscription.failed_load'));
  } finally {
@@ -203,6 +244,47 @@ export default function SubscriptionPage() {
  {t('subscription.no_subscription')}
  </p>
  </div>
+ )}
+
+ {usage && (
+ <section className="space-y-4">
+ <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+ <div>
+ <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+ <TrendingUp className="h-5 w-5 text-sky-500" />
+ Plan Usage
+ </h2>
+ <p className="text-sm text-slate-500 dark:text-slate-400">
+ Monitor active clinic usage against the current {usage.plan?.display_name_en || usage.plan?.name || 'Free'} plan limits.
+ </p>
+ </div>
+ <span className="inline-flex w-fit rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+ {usage.subscription_status}
+ </span>
+ </div>
+ <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+ <UsageCard icon={Users} label="Users" used={usage.usage.users} limit={usage.limits.users} />
+ <UsageCard icon={Users} label="Patients" used={usage.usage.patients} limit={usage.limits.patients} />
+ <UsageCard icon={HardDrive} label="Storage" used={usage.usage.storage_mb} limit={usage.limits.storage_mb} suffix=" MB" />
+ </div>
+ <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+ <div className="rounded-2xl border border-slate-200/60 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+ <Calendar className="h-5 w-5 text-sky-500" />
+ <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Appointments this month</p>
+ <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{usage.usage.appointments_this_month}</p>
+ </div>
+ <div className="rounded-2xl border border-slate-200/60 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+ <CreditCard className="h-5 w-5 text-emerald-500" />
+ <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Invoices this month</p>
+ <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{usage.usage.invoices_this_month}</p>
+ </div>
+ <div className="rounded-2xl border border-slate-200/60 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+ <FileText className="h-5 w-5 text-amber-500" />
+ <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Documents</p>
+ <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{usage.usage.documents}</p>
+ </div>
+ </div>
+ </section>
  )}
 
  {/* Billing Interval Toggle */}

@@ -25,6 +25,12 @@ export class SubscriptionController {
     return this.subscriptionService.findTenantSubscription(tenantId);
   }
 
+  @Get('usage')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
+  async findTenantUsage(@CurrentUser('tenant_id') tenantId: string) {
+    return this.subscriptionService.findTenantUsage(tenantId);
+  }
+
   @Post()
   @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
   async createSubscription(
