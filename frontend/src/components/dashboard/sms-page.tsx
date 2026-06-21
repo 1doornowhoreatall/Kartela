@@ -18,6 +18,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
+import { AlertBanner, MetricCard, PageHeader, PageShell, SectionCard } from '@/components/dashboard/pro-shell';
 
 interface SmsStats {
   total: number;
@@ -156,17 +157,17 @@ export default function SmsPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">{t('sms.title', 'SMS Management')}</h1>
-        <p className="text-sm text-slate-500 mt-1">{t('sms.subtitle', 'Send SMS messages and view history')}</p>
-      </div>
+    <PageShell>
+      <PageHeader
+        title={t('sms.title', 'SMS Management')}
+        description={t('sms.subtitle', 'Send SMS messages and view history')}
+        eyebrow={t('sms.messaging_center', 'Messaging center')}
+      />
 
       {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-500 bg-red-50 p-4 text-sm text-red-600">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {error}
-        </div>
+        <AlertBanner>
+          <span className="inline-flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />{error}</span>
+        </AlertBanner>
       )}
 
       {/* Stats Cards */}
@@ -174,29 +175,19 @@ export default function SmsPage() {
         {statCards.map((card) => {
           const Icon = card.icon;
           return (
-            <div key={card.key} className="rounded-xl border border-slate-200/60 bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${card.bg} ${card.color}`}>
-                  <Icon className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-sm text-slate-500">{card.label}</p>
-                  <p className="text-2xl font-bold text-slate-900">
-                    {statsLoading ? <Loader2 className="h-5 w-5 animate-spin text-slate-300" /> : (card.value ?? 0).toLocaleString()}
-                  </p>
-                </div>
-              </div>
-            </div>
+            <MetricCard
+              key={card.key}
+              label={card.label}
+              value={statsLoading ? <Loader2 className="h-5 w-5 animate-spin text-slate-300" /> : (card.value ?? 0).toLocaleString()}
+              icon={Icon}
+              tone={card.key === 'delivered' ? 'emerald' : card.key === 'failed' ? 'rose' : card.key === 'pending' ? 'amber' : 'sky'}
+            />
           );
         })}
       </div>
 
       {/* Send SMS Form */}
-      <div className="rounded-2xl border border-slate-200/60 bg-white p-5 shadow-sm">
-        <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900 mb-4">
-          <Send className="h-4 w-4 text-sky-600" />
-          {t('sms.send_sms', 'Send SMS')}
-        </h2>
+      <SectionCard title={t('sms.send_sms', 'Send SMS')} icon={Send}>
         <form onSubmit={handleSend} className="space-y-4 max-w-lg">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
@@ -207,7 +198,7 @@ export default function SmsPage() {
               placeholder="+355691234567"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+              className="pro-input w-full"
             />
             <p className="mt-1 text-xs text-slate-400">{t('sms.phone_hint', 'E.164 format, e.g. +355691234567')}</p>
           </div>
@@ -221,7 +212,7 @@ export default function SmsPage() {
               placeholder={t('sms.message_placeholder', 'Type your message...')}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm resize-none focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+              className="pro-input w-full resize-none"
             />
             <p className="mt-1 text-xs text-slate-400 text-right">
               {message.length}/{MAX_MESSAGE_LENGTH}
@@ -230,7 +221,7 @@ export default function SmsPage() {
           <button
             type="submit"
             disabled={sending}
-            className="flex items-center gap-2 rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-600 disabled:opacity-50"
+            className="pro-button-primary disabled:opacity-50"
           >
             {sending ? (
               <>
@@ -245,10 +236,10 @@ export default function SmsPage() {
             )}
           </button>
         </form>
-      </div>
+      </SectionCard>
 
       {/* SMS Logs Table */}
-      <div className="rounded-2xl border border-slate-200/60 bg-white shadow-sm overflow-hidden">
+      <SectionCard className="p-0">
         <div className="border-b border-slate-100 px-5 py-4">
           <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900">
             <MessageSquare className="h-4 w-4 text-sky-600" />
@@ -344,7 +335,7 @@ export default function SmsPage() {
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </SectionCard>
+    </PageShell>
   );
 }

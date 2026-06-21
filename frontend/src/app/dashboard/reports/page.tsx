@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import apiClient from '@/lib/api-client';
 import { AlertCircle, ClipboardList, FileText, FlaskConical, Loader2, Receipt, ShieldCheck, Users } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import { AlertBanner, MetricCard, PageHeader, PageShell } from '@/components/dashboard/pro-shell';
 
 export default function ReportsPage() {
  const { t } = useTranslation();
@@ -47,43 +48,37 @@ export default function ReportsPage() {
  }
 
  return (
- <div className="space-y-6">
+ <PageShell>
  <Breadcrumbs items={[{label: 'Reports'}]} />
- <div>
- <h1 className="text-2xl font-bold text-slate-900 dark:text-white ">{t('reports.title')}</h1>
- <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t('reports.subtitle')}</p>
- </div>
+ <PageHeader
+ title={t('reports.title')}
+ description={t('reports.subtitle')}
+ eyebrow={t('reports.executive_overview', 'Executive overview')}
+ />
 
  {error && (
- <div className="flex items-center gap-2 rounded-xl border border-red-500 bg-red-50 p-4 text-sm text-red-600">
- <AlertCircle className="h-4 w-4" />
- {error}
- </div>
+ <AlertBanner>
+ <span className="inline-flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</span>
+ </AlertBanner>
  )}
 
  {report && (
  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
- {cards.map((card) => {
- const Icon = card.icon;
+ {cards.map((card, index) => {
  const value = report[card.key] ?? 0;
+ const tones = ['sky', 'emerald', 'amber', 'violet'] as const;
  return (
- <div key={card.key} className="rounded-2xl border border-slate-200/60 bg-white dark:bg-slate-900 p-5 shadow-sm ">
- <div className="flex items-start justify-between gap-3">
- <div>
- <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{t(card.labelKey)}</p>
- <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white ">
- {card.money ? `Lek ${Number(value).toLocaleString()}` : Number(value).toLocaleString()}
- </p>
- </div>
- <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500 text-sky-600">
- <Icon className="h-5 w-5" />
- </div>
- </div>
- </div>
+ <MetricCard
+ key={card.key}
+ label={t(card.labelKey)}
+ value={card.money ? `Lek ${Number(value).toLocaleString()}` : Number(value).toLocaleString()}
+ icon={card.icon}
+ tone={tones[index % tones.length]}
+ />
  );
  })}
  </div>
  )}
- </div>
+ </PageShell>
  );
 }

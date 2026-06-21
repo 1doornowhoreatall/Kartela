@@ -47,7 +47,7 @@ describe('DocumentService', () => {
         create: jest.fn().mockResolvedValue(mockDocument),
         findFirst: jest.fn().mockResolvedValue(mockDocument),
         findMany: jest.fn().mockResolvedValue([mockDocument]),
-        delete: jest.fn().mockResolvedValue(mockDocument),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
 
@@ -190,10 +190,18 @@ describe('DocumentService', () => {
       const result = await service.deleteDocument('tenant-uuid-1', 'doc-uuid-1');
 
       expect(fs.unlinkSync).toHaveBeenCalled();
-      expect(mockPrismaClient.document.delete).toHaveBeenCalledWith({
-        where: { id: 'doc-uuid-1' },
+      expect(mockPrismaClient.document.deleteMany).toHaveBeenCalledWith({
+        where: { id: 'doc-uuid-1', tenant_id: 'tenant-uuid-1' },
       });
       expect(result.success).toBe(true);
+    });
+
+    it('should not delete file or DB record if document is outside tenant scope', async () => {
+      mockPrismaClient.document.findFirst.mockResolvedValue(null);
+
+      await expect(service.deleteDocument('tenant-uuid-1', 'doc-uuid-1')).rejects.toThrow(NotFoundException);
+      expect(fs.unlinkSync).not.toHaveBeenCalled();
+      expect(mockPrismaClient.document.deleteMany).not.toHaveBeenCalled();
     });
   });
 });

@@ -116,10 +116,12 @@ export class TelemedicineService {
         throw new BadRequestException('Session is already ended');
       }
 
-      return this.prisma.client.telemedicineSession.update({
-        where: { id: sessionId },
+      await this.prisma.client.telemedicineSession.updateMany({
+        where: { id: sessionId, tenant_id: tenantId },
         data: { is_active: false },
       });
+
+      return this.findSession(tenantId, sessionId);
     } catch (error) {
       if (error instanceof BadRequestException || error instanceof NotFoundException) throw error;
       this.logger.error('Failed to end telemedicine session', error);

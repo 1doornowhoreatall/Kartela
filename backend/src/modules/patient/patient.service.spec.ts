@@ -36,14 +36,21 @@ describe('PatientService', () => {
         create: jest.fn().mockResolvedValue(mockPatient),
         findMany: jest.fn().mockResolvedValue([mockPatient]),
         findFirst: jest.fn().mockResolvedValue(mockPatientFull),
-        update: jest.fn().mockResolvedValue(mockPatient),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         count: jest.fn().mockResolvedValue(1),
       },
       medicalInfo: {
-        update: jest.fn().mockResolvedValue({ id: 'medical-uuid-1', patient_id: 'patient-uuid-1' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findFirst: jest.fn().mockResolvedValue({ id: 'medical-uuid-1', patient_id: 'patient-uuid-1', tenant_id: 'tenant-uuid-1' }),
       },
       vitalSign: {
         create: jest.fn().mockResolvedValue({ id: 'vital-uuid-1' }),
+      },
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({ subscription_plan: 'FREE' }),
+      },
+      plan: {
+        findUnique: jest.fn().mockResolvedValue({ max_users: 2, max_patients: 50, max_storage_mb: 500 }),
       },
     };
 
@@ -143,8 +150,40 @@ describe('PatientService', () => {
         full_name: 'Updated Name',
       }, 'user-uuid-1');
 
-      expect(mockPrismaClient.patient.update).toHaveBeenCalled();
-      expect(result.full_name).toBe(mockPatient.full_name);
+      expect(mockPrismaClient.patient.updateMany).toHaveBeenCalledWith({
+        where: { id: 'patient-uuid-1', tenant_id: 'tenant-uuid-1' },
+        data: expect.objectContaining({
+          full_name: 'Updated Name',
+          updated_by: 'user-uuid-1',
+        }),
+      });
+      expect(result.full_name).toBe(mockPatientFull.full_name);
+    });
+  });
+
+  describe('updateMedicalInfo', () => {
+    it('should update medical info with tenant scope', async () => {
+      const result = await service.updateMedicalInfo('tenant-uuid-1', 'patient-uuid-1', {
+        allergies: ['Penicillin'],
+      }, 'user-uuid-1');
+
+      expect(mockPrismaClient.medicalInfo.updateMany).toHaveBeenCalledWith({
+        where: { patient_id: 'patient-uuid-1', tenant_id: 'tenant-uuid-1' },
+        data: expect.objectContaining({
+          allergies: ['Penicillin'],
+          updated_by: 'user-uuid-1',
+        }),
+      });
+      expect(result).toEqual({ id: 'medical-uuid-1', patient_id: 'patient-uuid-1', tenant_id: 'tenant-uuid-1' });
+    });
+
+    it('should not update medical info for patients outside tenant scope', async () => {
+      mockPrismaClient.patient.findFirst.mockResolvedValue(null);
+
+      await expect(service.updateMedicalInfo('tenant-uuid-1', 'patient-uuid-1', {
+        allergies: ['Penicillin'],
+      }, 'user-uuid-1')).rejects.toThrow();
+      expect(mockPrismaClient.medicalInfo.updateMany).not.toHaveBeenCalled();
     });
   });
 

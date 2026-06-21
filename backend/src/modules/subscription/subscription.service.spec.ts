@@ -76,12 +76,12 @@ describe('SubscriptionService', () => {
         create: jest.fn().mockResolvedValue(mockSubscription),
         findFirst: jest.fn().mockResolvedValue(mockSubscription),
         findUnique: jest.fn().mockResolvedValue(mockSubscription),
-        update: jest.fn().mockResolvedValue(mockSubscription),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       subscriptionPayment: {
         create: jest.fn().mockResolvedValue(mockPayment),
         findFirst: jest.fn().mockResolvedValue(mockPayment),
-        update: jest.fn().mockResolvedValue(mockPayment),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       tenant: {
         update: jest.fn().mockResolvedValue({ id: tenantId, subscription_plan: 'PRO' }),
@@ -238,15 +238,18 @@ describe('SubscriptionService', () => {
       const result = await service.confirmPayment(tenantId, subscriptionId, 'order-123');
 
       expect(result).toEqual({ success: true, status: 'ACTIVE' });
-      expect(mockPrismaClient.subscriptionPayment.update).toHaveBeenCalledWith(
+      expect(mockPrismaClient.subscriptionPayment.findFirst).toHaveBeenCalledWith({
+        where: { tenant_id: tenantId, subscription_id: subscriptionId, provider_order_id: 'order-123' },
+      });
+      expect(mockPrismaClient.subscriptionPayment.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'payment-uuid-1' },
+          where: { id: 'payment-uuid-1', tenant_id: tenantId, subscription_id: subscriptionId },
           data: expect.objectContaining({ status: 'COMPLETED' }),
         }),
       );
-      expect(mockPrismaClient.subscription.update).toHaveBeenCalledWith(
+      expect(mockPrismaClient.subscription.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: subscriptionId },
+          where: { id: subscriptionId, tenant_id: tenantId },
           data: { status: 'ACTIVE' },
         }),
       );
@@ -261,9 +264,9 @@ describe('SubscriptionService', () => {
       const result = await service.confirmPayment(tenantId, subscriptionId, 'order-123');
 
       expect(result).toEqual({ success: false, status: 'FAILED', message: 'Payment not completed' });
-      expect(mockPrismaClient.subscriptionPayment.update).toHaveBeenCalledWith(
+      expect(mockPrismaClient.subscriptionPayment.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'payment-uuid-1' },
+          where: { id: 'payment-uuid-1', tenant_id: tenantId, subscription_id: subscriptionId },
           data: { status: 'FAILED' },
         }),
       );
@@ -282,6 +285,15 @@ describe('SubscriptionService', () => {
       await expect(service.confirmPayment(tenantId, subscriptionId, 'order-123')).rejects.toThrow(NotFoundException);
     });
 
+    it('should not confirm a payment outside the tenant scope', async () => {
+      mockPrismaClient.subscription.findFirst.mockResolvedValue(mockSubscription);
+      mockPrismaClient.subscriptionPayment.findFirst.mockResolvedValue(null);
+
+      await expect(service.confirmPayment(tenantId, subscriptionId, 'order-123')).rejects.toThrow(NotFoundException);
+      expect(mockPokpay.getOrder).not.toHaveBeenCalled();
+      expect(mockPrismaClient.subscriptionPayment.updateMany).not.toHaveBeenCalled();
+    });
+
     it('should throw BadRequestException when PokPay API call fails', async () => {
       mockPrismaClient.subscription.findFirst.mockResolvedValueOnce(mockSubscription);
       mockPrismaClient.subscriptionPayment.findFirst.mockResolvedValue(mockPayment);
@@ -295,8 +307,8 @@ describe('SubscriptionService', () => {
     it('should cancel subscription and revert tenant to FREE plan', async () => {
       const result = await service.cancelSubscription(tenantId, subscriptionId);
 
-      expect(mockPrismaClient.subscription.update).toHaveBeenCalledWith({
-        where: { id: subscriptionId },
+      expect(mockPrismaClient.subscription.updateMany).toHaveBeenCalledWith({
+        where: { id: subscriptionId, tenant_id: tenantId },
         data: { status: 'CANCELLED' },
       });
       expect(mockPrismaClient.tenant.update).toHaveBeenCalledWith({
@@ -322,8 +334,8 @@ describe('SubscriptionService', () => {
 
       const result = await service.upgradeSubscription(tenantId, subscriptionId, 'plan-uuid-2', 'monthly');
 
-      expect(mockPrismaClient.subscription.update).toHaveBeenCalledWith({
-        where: { id: subscriptionId },
+      expect(mockPrismaClient.subscription.updateMany).toHaveBeenCalledWith({
+        where: { id: subscriptionId, tenant_id: tenantId },
         data: { status: 'EXPIRED' },
       });
       expect(mockPrismaClient.subscription.create).toHaveBeenCalledWith(

@@ -180,6 +180,7 @@ export class SubscriptionService {
 
     const payment = await this.prisma.client.subscriptionPayment.findFirst({
       where: {
+        tenant_id: tenantId,
         subscription_id: subscriptionId,
         provider_order_id: orderId,
       },
@@ -195,8 +196,8 @@ export class SubscriptionService {
       const isPaid = orderData.status === 'CAPTURED' || orderData.status === 'PAID';
 
       if (isPaid) {
-        await this.prisma.client.subscriptionPayment.update({
-          where: { id: payment.id },
+        await this.prisma.client.subscriptionPayment.updateMany({
+          where: { id: payment.id, tenant_id: tenantId, subscription_id: subscriptionId },
           data: {
             status: 'COMPLETED',
             paid_at: new Date(),
@@ -204,8 +205,8 @@ export class SubscriptionService {
           },
         });
 
-        await this.prisma.client.subscription.update({
-          where: { id: subscriptionId },
+        await this.prisma.client.subscription.updateMany({
+          where: { id: subscriptionId, tenant_id: tenantId },
           data: { status: 'ACTIVE' },
         });
 
@@ -221,8 +222,8 @@ export class SubscriptionService {
 
         return { success: true, status: 'ACTIVE' };
       } else {
-        await this.prisma.client.subscriptionPayment.update({
-          where: { id: payment.id },
+        await this.prisma.client.subscriptionPayment.updateMany({
+          where: { id: payment.id, tenant_id: tenantId, subscription_id: subscriptionId },
           data: { status: 'FAILED' },
         });
 
@@ -255,8 +256,8 @@ export class SubscriptionService {
     }
 
     if (status === 'CAPTURED' || status === 'PAID') {
-      await this.prisma.client.subscriptionPayment.update({
-        where: { id: payment.id },
+      await this.prisma.client.subscriptionPayment.updateMany({
+        where: { id: payment.id, tenant_id: payment.tenant_id, subscription_id: payment.subscription_id },
         data: {
           status: 'COMPLETED',
           paid_at: new Date(),
@@ -264,14 +265,14 @@ export class SubscriptionService {
         },
       });
 
-      await this.prisma.client.subscription.update({
-        where: { id: payment.subscription_id },
+      await this.prisma.client.subscription.updateMany({
+        where: { id: payment.subscription_id, tenant_id: payment.tenant_id },
         data: { status: 'ACTIVE' },
       });
 
       // Update tenant plan
-      const sub = await this.prisma.client.subscription.findUnique({
-        where: { id: payment.subscription_id },
+      const sub = await this.prisma.client.subscription.findFirst({
+        where: { id: payment.subscription_id, tenant_id: payment.tenant_id },
         include: { plan: true },
       });
       if (sub && sub.plan) {
@@ -281,8 +282,8 @@ export class SubscriptionService {
         });
       }
     } else if (status === 'FAILED') {
-      await this.prisma.client.subscriptionPayment.update({
-        where: { id: payment.id },
+      await this.prisma.client.subscriptionPayment.updateMany({
+        where: { id: payment.id, tenant_id: payment.tenant_id, subscription_id: payment.subscription_id },
         data: { status: 'FAILED' },
       });
     }
@@ -299,8 +300,8 @@ export class SubscriptionService {
       throw new NotFoundException('Subscription not found');
     }
 
-    await this.prisma.client.subscription.update({
-      where: { id: subscriptionId },
+    await this.prisma.client.subscription.updateMany({
+      where: { id: subscriptionId, tenant_id: tenantId },
       data: { status: 'CANCELLED' },
     });
 
@@ -333,8 +334,8 @@ export class SubscriptionService {
     const amount = selectedInterval === 'yearly' ? plan.price_yearly : plan.price_monthly;
 
     // Expire current subscription
-    await this.prisma.client.subscription.update({
-      where: { id: subscriptionId },
+    await this.prisma.client.subscription.updateMany({
+      where: { id: subscriptionId, tenant_id: tenantId },
       data: { status: 'EXPIRED' },
     });
 

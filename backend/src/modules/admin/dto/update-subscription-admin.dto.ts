@@ -1,8 +1,8 @@
-import { IsEnum, IsOptional } from 'class-validator';
+import { IsEnum, IsNotEmpty } from 'class-validator';
 import { SubscriptionStatus } from '@prisma/client';
 
 export class UpdateSubscriptionAdminDto {
-  @IsOptional()
+  @IsNotEmpty()
   @IsEnum(SubscriptionStatus, { message: 'Invalid subscription status' })
-  status?: SubscriptionStatus;
+  status!: SubscriptionStatus;
 }

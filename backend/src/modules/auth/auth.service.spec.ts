@@ -38,6 +38,7 @@ describe('AuthService', () => {
           findFirst: jest.fn(),
           create: jest.fn(),
           update: jest.fn(),
+          updateMany: jest.fn(),
         },
         tenant: {
           create: jest.fn(),
@@ -116,6 +117,7 @@ describe('AuthService', () => {
           findUnique: jest.fn().mockResolvedValue(null),
           create: jest.fn().mockResolvedValue(mockUser),
           update: jest.fn().mockResolvedValue(mockUser),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         tenant: { create: jest.fn().mockResolvedValue({ id: 'tenant-uuid-1', name: 'Test Clinic' }) },
       };
@@ -143,7 +145,7 @@ describe('AuthService', () => {
   describe('login', () => {
     it('should throw UnauthorizedException for non-existent user', async () => {
       const userTx = {
-        user: { findUnique: jest.fn().mockResolvedValue(null), update: jest.fn() },
+        user: { findUnique: jest.fn().mockResolvedValue(null), update: jest.fn(), updateMany: jest.fn() },
         tenant: { findUnique: jest.fn().mockResolvedValue(null) },
       };
       mockPrisma.runWithoutRls = jest.fn().mockImplementation((fn: any) => fn(userTx));
@@ -154,7 +156,7 @@ describe('AuthService', () => {
 
     it('should throw UnauthorizedException for incorrect password', async () => {
       const userTx = {
-        user: { findUnique: jest.fn().mockResolvedValue(mockUser), update: jest.fn() },
+        user: { findUnique: jest.fn().mockResolvedValue(mockUser), update: jest.fn(), updateMany: jest.fn() },
         tenant: { findUnique: jest.fn().mockResolvedValue({ id: 'tenant-uuid-1', email_verified: true }) },
       };
       mockPrisma.runWithoutRls = jest.fn().mockImplementation((fn: any) => fn(userTx));
@@ -166,7 +168,7 @@ describe('AuthService', () => {
 
   describe('forgotPassword', () => {
     it('should return success message even for non-existent email (prevent enumeration)', async () => {
-      const userTx = { user: { findUnique: jest.fn().mockResolvedValue(null), update: jest.fn() } };
+      const userTx = { user: { findUnique: jest.fn().mockResolvedValue(null), update: jest.fn(), updateMany: jest.fn() } };
       mockPrisma.runWithoutRls = jest.fn().mockImplementation((fn: any) => fn(userTx));
 
       const result = await service.forgotPassword({ email: 'nonexistent@clinic.al' });
@@ -176,7 +178,7 @@ describe('AuthService', () => {
 
   describe('resetPassword', () => {
     it('should throw BadRequestException for invalid token', async () => {
-      const userTx = { user: { findFirst: jest.fn().mockResolvedValue(null), update: jest.fn() } };
+      const userTx = { user: { findFirst: jest.fn().mockResolvedValue(null), update: jest.fn(), updateMany: jest.fn() } };
       mockPrisma.runWithoutRls = jest.fn().mockImplementation((fn: any) => fn(userTx));
 
       await expect(

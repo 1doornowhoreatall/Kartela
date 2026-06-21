@@ -121,7 +121,7 @@ export class AdminController {
   @UseGuards(PlatformAdminGuard)
   async updateSubscription(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateSubscriptionAdminDto, @Req() req: Request) {
     const ctx = this.getAdminContext(req);
-    return this.adminService.updateSubscription(id, dto.status ?? '', ctx.adminId, ctx.ip, ctx.userAgent);
+    return this.adminService.updateSubscription(id, dto.status, ctx.adminId, ctx.ip, ctx.userAgent);
   }
 
   @Get('audit')

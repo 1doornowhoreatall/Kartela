@@ -81,6 +81,54 @@ function activityColor(action: string, targetTable?: string | null) {
   return 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400';
 }
 
+
+const ROLE_TONES: Record<string, { accent: string; ring: string; badge: string }> = {
+  CLINIC_OWNER: {
+    accent: 'from-sky-600 via-cyan-600 to-emerald-500',
+    ring: 'shadow-sky-500/20',
+    badge: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200',
+  },
+  SUPER_ADMIN: {
+    accent: 'from-slate-900 via-slate-800 to-sky-700',
+    ring: 'shadow-slate-900/20',
+    badge: 'border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-500/30 dark:bg-slate-500/10 dark:text-slate-200',
+  },
+  DOCTOR: {
+    accent: 'from-emerald-600 via-teal-600 to-sky-500',
+    ring: 'shadow-emerald-500/20',
+    badge: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200',
+  },
+  NURSE: {
+    accent: 'from-rose-500 via-pink-500 to-sky-500',
+    ring: 'shadow-rose-500/20',
+    badge: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200',
+  },
+  RECEPTIONIST: {
+    accent: 'from-amber-500 via-orange-500 to-sky-500',
+    ring: 'shadow-amber-500/20',
+    badge: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200',
+  },
+  LABORATORY_STAFF: {
+    accent: 'from-violet-600 via-purple-600 to-sky-500',
+    ring: 'shadow-violet-500/20',
+    badge: 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-200',
+  },
+  ACCOUNTANT: {
+    accent: 'from-amber-600 via-yellow-600 to-emerald-500',
+    ring: 'shadow-amber-500/20',
+    badge: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200',
+  },
+  PATIENT: {
+    accent: 'from-sky-500 via-indigo-500 to-violet-500',
+    ring: 'shadow-indigo-500/20',
+    badge: 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200',
+  },
+};
+
+function formatRole(role: string) {
+  return role.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export default function DashboardPage() {
   const { t, i18n } = useTranslation();
   const { user, hydrate } = useSessionStore();
@@ -437,11 +485,14 @@ export default function DashboardPage() {
 
   const quickActions = getQuickActions(role);
   const stats = getStats(role, dashboardData);
+  const roleTone = ROLE_TONES[role] ?? ROLE_TONES.CLINIC_OWNER;
+  const roleTitle = formatRole(role);
   const recentActivity = dashboardData?.recent_activity ?? [];
+  const priorityItems = dashboardData?.priority_items ?? [];
   const updatedLabel = lastUpdated
     ? lastUpdated.toLocaleTimeString(lang === 'sq' ? 'sq-AL' : 'en-US', { hour: '2-digit', minute: '2-digit' })
     : t('common.never', 'Never');
-  const criticalCount = Number(dashboardData?.pending_labs ?? 0) + Number(dashboardData?.vitals_pending ?? 0) + Number(dashboardData?.overdue_invoices_count ?? 0);
+  const criticalCount = priorityItems.length || Number(dashboardData?.pending_labs ?? 0) + Number(dashboardData?.vitals_pending ?? 0) + Number(dashboardData?.overdue_invoices_count ?? 0);
 
   const workspaceHealth = [
     {
@@ -476,39 +527,48 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header card */}
-      <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-sm">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-4">
-            <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center text-white text-xl font-bold shadow-lg shadow-sky-500/20">
+      {/* Executive header */}
+      <section className={`relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br ${roleTone.accent} p-6 text-white shadow-xl ${roleTone.ring}`}>
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.28),transparent_34%),radial-gradient(circle_at_bottom_left,rgba(15,23,42,0.22),transparent_32%)]" />
+        <div className="relative flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/15 text-2xl font-bold shadow-lg backdrop-blur">
               {initials || 'U'}
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase text-sky-600 mb-1">
-                {t('dashboard.role_view', '{{role}} Dashboard', { role: role.replace(/_/g, ' ') })}
-              </p>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-                {t('dashboard.welcome', 'Welcome')}, {honorific}{displayName}
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-white/90 backdrop-blur">
+                  {t('dashboard.role_view', '{{role}} Dashboard', { role: roleTitle })}
+                </span>
+                <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white/80">
+                  {t('dashboard.secure_workspace', 'Secure clinical workspace')}
+                </span>
+              </div>
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+                {t('dashboard.welcome', 'Welcome')}, {honorific}{displayName || t('dashboard.team_member', 'Team member')}
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                {t('dashboard.subtitle', 'Access your portal, stats, and workflows.')}
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/80">
+                {t('dashboard.professional_subtitle', 'Your role-based command center for patient care, operations, finance, and follow-up work.')}
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[auto_auto_auto]">
             <button
               onClick={() => loadDashboardData('refresh')}
               disabled={refreshing}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm transition hover:border-sky-300 hover:text-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 shadow-lg shadow-slate-900/10 transition hover:-translate-y-0.5 hover:bg-white/95 disabled:cursor-not-allowed disabled:opacity-70"
             >
               <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
               {refreshing ? t('common.refreshing', 'Refreshing...') : t('common.refresh', 'Refresh')}
             </button>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-4 py-3">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('common.today', 'Today')}</p>
-              <p className="mt-1 text-sm font-semibold capitalize text-slate-900 dark:text-white">{today}</p>
+            <div className="rounded-2xl border border-white/20 bg-white/15 px-4 py-3 backdrop-blur">
+              <p className="text-xs font-medium text-white/70">{t('common.today', 'Today')}</p>
+              <p className="mt-1 text-sm font-bold capitalize text-white">{today}</p>
             </div>
-            <NotificationPanel />
+            <div className="rounded-2xl border border-white/20 bg-white/15 p-2 backdrop-blur">
+              <NotificationPanel />
+            </div>
           </div>
         </div>
       </section>
@@ -532,14 +592,14 @@ export default function DashboardPage() {
         {workspaceHealth.map((item) => {
           const Icon = item.icon;
           return (
-            <div key={item.label} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-sm">
+            <div key={item.label} className="group rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm shadow-slate-200/70 backdrop-blur transition hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900/80 dark:shadow-black/20">
               <div className="flex items-start gap-3">
-                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${item.tone}`}>
+                <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ${item.tone} shadow-sm`}>
                   <Icon className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{item.label}</p>
-                  <p className="mt-1 text-base font-bold text-slate-900 dark:text-white">{item.value}</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{item.label}</p>
+                  <p className="mt-1 text-lg font-black text-slate-950 dark:text-white">{item.value}</p>
                   <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{item.detail}</p>
                 </div>
               </div>
@@ -548,10 +608,78 @@ export default function DashboardPage() {
         })}
       </section>
 
+
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="rounded-[1.5rem] border border-slate-200/70 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+                {t('dashboard.today_focus', 'Today\'s focus')}
+              </p>
+              <h2 className="mt-2 text-xl font-black text-slate-950 dark:text-white">
+                {role === 'PATIENT'
+                  ? t('dashboard.focus_patient', 'Stay informed and prepared')
+                  : role === 'ACCOUNTANT'
+                    ? t('dashboard.focus_accountant', 'Protect cash flow')
+                    : role === 'LABORATORY_STAFF'
+                      ? t('dashboard.focus_lab', 'Keep diagnostics moving')
+                      : t('dashboard.focus_clinical', 'Keep care on schedule')}
+              </h2>
+            </div>
+            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border ${roleTone.badge}`}>
+              <Activity className="h-6 w-6" />
+            </div>
+          </div>
+          <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            {t('dashboard.today_focus_desc', 'Prioritize the work queue, review exceptions, and use quick actions to complete the next task without leaving the dashboard.')}
+          </p>
+        </div>
+
+        <div className="rounded-[1.5rem] border border-slate-200/70 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+            {t('dashboard.operational_snapshot', 'Operational snapshot')}
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-950/60">
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t('dashboard.open_work', 'Open work')}</p>
+              <p className="mt-1 text-2xl font-black text-slate-950 dark:text-white">{criticalCount}</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-950/60">
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t('dashboard.quick_actions', 'Quick Actions')}</p>
+              <p className="mt-1 text-2xl font-black text-slate-950 dark:text-white">{quickActions.length}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-[1.5rem] border border-slate-200/70 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+            {t('dashboard.compliance_posture', 'Compliance posture')}
+          </p>
+          <div className="mt-4 space-y-3">
+            {[
+              t('dashboard.compliance_rbac', 'Role-based access active'),
+              t('dashboard.compliance_tenant', 'Tenant-scoped workspace'),
+              t('dashboard.compliance_audit', 'Audit trail visible'),
+            ].map((item) => (
+              <div key={item} className="flex items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200">
+                <CheckCircle2 className="h-4 w-4" />
+                {item}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Quick Actions Panel */}
       {quickActions.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-sm">
-          <h2 className="text-sm font-bold uppercase text-slate-900 dark:text-white mb-4">{t('dashboard.quick_actions', 'Quick Actions')}</h2>
+        <section className="rounded-[1.5rem] border border-slate-200/70 bg-white/95 p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">{t('dashboard.quick_actions', 'Quick Actions')}</h2>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.quick_actions_desc', 'High-frequency tasks for your current role.')}</p>
+            </div>
+            <span className={`hidden rounded-full border px-3 py-1 text-xs font-bold sm:inline-flex ${roleTone.badge}`}>{roleTitle}</span>
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {quickActions.map((action) => {
               const Icon = action.icon;
@@ -559,12 +687,13 @@ export default function DashboardPage() {
                 <button
                   key={action.href}
                   onClick={() => router.push(action.href)}
-                  className="group flex min-h-16 items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4 text-left transition-all hover:border-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                  className="group flex min-h-[76px] items-center gap-4 rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-lg dark:border-slate-800 dark:from-slate-900 dark:to-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                 >
-                  <div className={`h-10 w-10 rounded-xl ${action.color} flex items-center justify-center shadow-sm`}>
+                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${action.color} shadow-lg shadow-slate-900/10`}>
                     <Icon className="h-5 w-5 text-white" />
                   </div>
-                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300 group-hover:text-sky-700">{action.label}</span>
+                  <span className="text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-sky-700 dark:group-hover:text-sky-300">{action.label}</span>
+                  <ArrowRight className="ml-auto h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-sky-500" />
                 </button>
               );
             })}
@@ -578,17 +707,18 @@ export default function DashboardPage() {
           {stats.map((stat) => {
             const Icon = stat.icon;
             return (
-              <div key={stat.label} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-sm hover:shadow-md transition-shadow">
-                <div className="flex items-start justify-between gap-3 mb-3">
+              <div key={stat.label} className="relative overflow-hidden rounded-[1.5rem] border border-slate-200/70 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-xl dark:border-slate-800 dark:bg-slate-900">
+                <div className="absolute right-0 top-0 h-24 w-24 translate-x-8 -translate-y-8 rounded-full opacity-10" style={{ backgroundColor: stat.color }} />
+                <div className="relative mb-4 flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-medium uppercase text-slate-500 dark:text-slate-400">{stat.label}</p>
-                    <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{stat.displayValue}</p>
+                    <p className="text-[11px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{stat.label}</p>
+                    <p className="mt-3 text-3xl font-black tracking-tight text-slate-950 dark:text-white">{stat.displayValue}</p>
                   </div>
-                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${stat.tone}`}>
+                  <div className={`flex h-11 w-11 items-center justify-center rounded-2xl border ${stat.tone} shadow-sm`}>
                     <Icon className="h-5 w-5" />
                   </div>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{stat.detail}</p>
+                <p className="relative text-xs font-medium leading-5 text-slate-500 dark:text-slate-400">{stat.detail}</p>
               </div>
             );
           })}
@@ -596,15 +726,15 @@ export default function DashboardPage() {
       )}
 
       {/* Dynamic Main Body Content based on role */}
-      <div className="grid lg:grid-cols-3 gap-6">
+      <div className="grid gap-6 lg:grid-cols-3">
         {/* Left Side dynamic widget */}
-        <section className="lg:col-span-2 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm">
+        <section className="overflow-hidden rounded-[1.5rem] border border-slate-200/70 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
           {/* Doctor / Nurse / Receptionist / Owner: Today's appointments */}
           {(role === 'CLINIC_OWNER' || role === 'SUPER_ADMIN' || role === 'DOCTOR' || role === 'RECEPTIONIST') && (
             <>
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-4">
+              <div className="flex items-center justify-between border-b border-slate-200/70 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/40">
                 <div>
-                  <h2 className="text-sm font-bold uppercase text-slate-900 dark:text-white">
+                  <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">
                     {t('dashboard.appointments_list', "Today's Appointments")}
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -613,7 +743,7 @@ export default function DashboardPage() {
                 </div>
                 <button
                   onClick={() => router.push('/dashboard/calendar')}
-                  className="text-xs font-medium text-sky-600 hover:text-sky-700 flex items-center gap-1"
+                  className="inline-flex min-h-10 items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-3 text-xs font-bold text-sky-700 transition hover:bg-sky-100 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200"
                 >
                   {t('dashboard.view_all', 'View Calendar')} <ArrowRight className="h-3 w-3" />
                 </button>
@@ -623,14 +753,14 @@ export default function DashboardPage() {
                 {dashboardData?.today_appointments?.length > 0 ? (
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-900">
+                      <tr className="bg-slate-50/80 dark:bg-slate-950/60">
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.time', 'Time')}</th>
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.patient', 'Patient')}</th>
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.reason', 'Reason')}</th>
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.status_lbl', 'Status')}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {dashboardData.today_appointments.slice(0, 8).map((appt: any, i: number) => {
                         const patientId = appt.patient?.id || appt.patient_id;
                         const time = appt.scheduled_at
@@ -643,7 +773,7 @@ export default function DashboardPage() {
                         return (
                           <tr
                             key={`${patientId}-${appt.scheduled_at}-${i}`}
-                            className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                            className="cursor-pointer transition-colors hover:bg-sky-50/70 dark:hover:bg-slate-800/70"
                             onClick={() => patientId && router.push(`/dashboard/patients/${patientId}`)}
                           >
                             <td className="px-6 py-4 font-mono text-xs text-slate-500 dark:text-slate-400">{time}</td>
@@ -684,9 +814,9 @@ export default function DashboardPage() {
           {/* Nurse: Active Patient Queue */}
           {role === 'NURSE' && (
             <>
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-4">
+              <div className="flex items-center justify-between border-b border-slate-200/70 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/40">
                 <div>
-                  <h2 className="text-sm font-bold uppercase text-slate-900 dark:text-white">
+                  <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">
                     {t('dashboard.patient_queue', 'Triage & Patient Queue')}
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -699,7 +829,7 @@ export default function DashboardPage() {
                 {dashboardData?.patient_queue?.length > 0 ? (
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-900">
+                      <tr className="bg-slate-50/80 dark:bg-slate-950/60">
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.time', 'Time')}</th>
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.patient', 'Patient')}</th>
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.doctor', 'Assigned Doctor')}</th>
@@ -707,7 +837,7 @@ export default function DashboardPage() {
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.action', 'Action')}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {dashboardData.patient_queue.map((appt: any, i: number) => {
                         const patientId = appt.patient?.id || appt.patient_id;
                         const time = appt.scheduled_at
@@ -718,7 +848,7 @@ export default function DashboardPage() {
                           : '';
 
                         return (
-                          <tr key={`${patientId}-${appt.scheduled_at}-${i}`} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                          <tr key={`${patientId}-${appt.scheduled_at}-${i}`} className="transition-colors hover:bg-sky-50/70 dark:hover:bg-slate-800/70">
                             <td className="px-6 py-4 font-mono text-xs text-slate-500 dark:text-slate-400">{time}</td>
                             <td className="px-6 py-4 font-medium text-slate-900 dark:text-white">{appt.patient?.full_name}</td>
                             <td className="px-6 py-4 text-slate-600 dark:text-slate-400">Dr. {appt.doctor?.first_name} {appt.doctor?.last_name}</td>
@@ -730,7 +860,7 @@ export default function DashboardPage() {
                             <td className="px-6 py-4">
                               <button
                                 onClick={() => router.push(`/dashboard/patients/${patientId}`)}
-                                className="text-xs font-semibold text-sky-600 hover:text-sky-800"
+                                className="inline-flex min-h-9 items-center rounded-full bg-sky-50 px-3 text-xs font-bold text-sky-700 hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-200"
                               >
                                 {t('dashboard.triage', 'Record Vitals')}
                               </button>
@@ -754,9 +884,9 @@ export default function DashboardPage() {
           {/* Laboratory Staff: Lab Orders Queue */}
           {role === 'LABORATORY_STAFF' && (
             <>
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-4">
+              <div className="flex items-center justify-between border-b border-slate-200/70 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/40">
                 <div>
-                  <h2 className="text-sm font-bold uppercase text-slate-900 dark:text-white">
+                  <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">
                     {t('dashboard.lab_orders_queue', 'Pending Lab Orders')}
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -769,7 +899,7 @@ export default function DashboardPage() {
                 {dashboardData?.lab_queue?.length > 0 ? (
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-900">
+                      <tr className="bg-slate-50/80 dark:bg-slate-950/60">
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.date', 'Ordered Date')}</th>
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.patient', 'Patient')}</th>
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.ordered_by', 'Doctor')}</th>
@@ -777,9 +907,9 @@ export default function DashboardPage() {
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.action', 'Action')}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {dashboardData.lab_queue.map((order: any) => (
-                        <tr key={order.id} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                        <tr key={order.id} className="transition-colors hover:bg-sky-50/70 dark:hover:bg-slate-800/70">
                           <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400">{new Date(order.created_at).toLocaleDateString()}</td>
                           <td className="px-6 py-4 font-medium text-slate-900 dark:text-white">{order.patient?.full_name}</td>
                           <td className="px-6 py-4 text-slate-600 dark:text-slate-400">Dr. {order.ordered_by?.first_name} {order.ordered_by?.last_name}</td>
@@ -791,7 +921,7 @@ export default function DashboardPage() {
                           <td className="px-6 py-4">
                             <button
                               onClick={() => router.push(`/dashboard/labs`)}
-                              className="text-xs font-semibold text-sky-600 hover:text-sky-800"
+                              className="inline-flex min-h-9 items-center rounded-full bg-sky-50 px-3 text-xs font-bold text-sky-700 hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-200"
                             >
                               {t('dashboard.update_results', 'Upload Results')}
                             </button>
@@ -814,9 +944,9 @@ export default function DashboardPage() {
           {/* Accountant: Invoices Widget */}
           {role === 'ACCOUNTANT' && (
             <>
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-4">
+              <div className="flex items-center justify-between border-b border-slate-200/70 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/40">
                 <div>
-                  <h2 className="text-sm font-bold uppercase text-slate-900 dark:text-white">
+                  <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">
                     {t('dashboard.recent_invoices', 'Recent Invoices')}
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -829,18 +959,18 @@ export default function DashboardPage() {
                 {dashboardData?.recent_invoices?.length > 0 ? (
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-900">
+                      <tr className="bg-slate-50/80 dark:bg-slate-950/60">
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.date', 'Issued Date')}</th>
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.patient', 'Patient')}</th>
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.amount', 'Amount')}</th>
                         <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.status_lbl', 'Status')}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {dashboardData.recent_invoices.map((inv: any) => (
                         <tr
                           key={inv.id}
-                          className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                          className="cursor-pointer transition-colors hover:bg-sky-50/70 dark:hover:bg-slate-800/70"
                           onClick={() => router.push(`/dashboard/billing`)}
                         >
                           <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400">{new Date(inv.created_at).toLocaleDateString()}</td>
@@ -914,7 +1044,7 @@ export default function DashboardPage() {
                           <p className="text-xs text-slate-500 dark:text-slate-400">{new Date(prsc.created_at).toLocaleDateString()}</p>
                           <button
                             onClick={() => router.push(`/dashboard/prescriptions`)}
-                            className="text-xs font-semibold text-violet-600 hover:text-violet-800 mt-1"
+                            className="mt-1 inline-flex min-h-9 items-center rounded-full bg-violet-50 px-3 text-xs font-bold text-violet-700 hover:bg-violet-100 dark:bg-violet-500/10 dark:text-violet-200"
                           >
                             {t('dashboard.view_prescription', 'View Prescription')} &rarr;
                           </button>
@@ -957,48 +1087,95 @@ export default function DashboardPage() {
           )}
         </section>
 
-        {/* Right Side Activity panel */}
+        {/* Right Side Priority and Activity panel */}
         {role !== 'PATIENT' ? (
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm">
-            <div className="border-b border-slate-200 dark:border-slate-700 px-6 py-4 flex items-center justify-between">
-              <h2 className="text-sm font-bold uppercase text-slate-900 dark:text-white">{t('dashboard.recent_activity', 'Recent Activity')}</h2>
-              <button
-                onClick={() => router.push('/dashboard/audit')}
-                className="text-xs font-medium text-sky-600 hover:text-sky-700"
-              >
-                {t('dashboard.view_all', 'View All')}
-              </button>
-            </div>
-            <div className="divide-y divide-slate-100">
-              {recentActivity.length > 0 ? (
-                recentActivity.map((activity: any) => {
-                  const Icon = activityIcon(activity.action, activity.target_table);
-                  return (
-                    <div key={activity.id} className="flex items-center gap-3 px-6 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-                      <div className={`h-8 w-8 rounded-lg ${activityColor(activity.action, activity.target_table)} flex items-center justify-center flex-shrink-0`}>
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
-                          {activity.user_name ? `${activity.user_name} · ` : ''}
-                          {activity.action.replace(/_/g, ' ')}
-                          {activity.target_table ? ` (${activity.target_table})` : ''}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">{timeAgo(activity.created_at, lang)}</p>
-                      </div>
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-                  <Activity className="h-8 w-8 text-slate-300 mb-3" />
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{t('dashboard.no_activity', 'No recent logs.')}</p>
+          <div className="space-y-6">
+            <section className="overflow-hidden rounded-[1.5rem] border border-slate-200/70 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between border-b border-slate-200/70 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/40">
+                <div>
+                  <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">{t('dashboard.priority_queue', 'Priority Queue')}</h2>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.priority_queue_desc', 'Important items that need attention.')}</p>
                 </div>
-              )}
-            </div>
-          </section>
+                <span className={`rounded-full border px-3 py-1 text-xs font-black ${priorityItems.length ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200' : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200'}`}>
+                  {priorityItems.length}
+                </span>
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {priorityItems.length > 0 ? (
+                  priorityItems.map((item: any) => {
+                    const severityClass = item.severity === 'critical'
+                      ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200'
+                      : item.severity === 'warning'
+                        ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200'
+                        : 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200';
+                    return (
+                      <button
+                        key={`${item.type}-${item.id}`}
+                        onClick={() => router.push(item.href || '/dashboard')}
+                        className="group flex w-full items-start gap-3 px-6 py-4 text-left transition-colors hover:bg-sky-50/70 dark:hover:bg-slate-800/70"
+                      >
+                        <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border ${severityClass}`}>
+                          <AlertCircle className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold text-slate-950 dark:text-white">{item.title}</p>
+                          <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500 dark:text-slate-400">{item.detail}</p>
+                        </div>
+                        <ArrowRight className="mt-2 h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-sky-500" />
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
+                    <CheckCircle2 className="mb-3 h-9 w-9 text-emerald-400" />
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">{t('dashboard.priority_empty', 'No urgent items')}</p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.priority_empty_desc', 'Your current queue is clear.')}</p>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <section className="rounded-[1.5rem] border border-slate-200/70 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center justify-between border-b border-slate-200/70 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/40">
+                <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">{t('dashboard.recent_activity', 'Recent Activity')}</h2>
+                <button
+                  onClick={() => router.push('/dashboard/audit')}
+                  className="inline-flex min-h-9 items-center rounded-full border border-sky-200 bg-sky-50 px-3 text-xs font-bold text-sky-700 hover:bg-sky-100 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200"
+                >
+                  {t('dashboard.view_all', 'View All')}
+                </button>
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {recentActivity.length > 0 ? (
+                  recentActivity.map((activity: any) => {
+                    const Icon = activityIcon(activity.action, activity.target_table);
+                    return (
+                      <div key={activity.id} className="flex items-center gap-3 px-6 py-3 transition-colors hover:bg-sky-50/70 dark:hover:bg-slate-800/70">
+                        <div className={`h-8 w-8 rounded-lg ${activityColor(activity.action, activity.target_table)} flex items-center justify-center flex-shrink-0`}>
+                          <Icon className="h-4 w-4" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                            {activity.user_name ? `${activity.user_name} · ` : ''}
+                            {activity.action.replace(/_/g, ' ')}
+                            {activity.target_table ? ` (${activity.target_table})` : ''}
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{timeAgo(activity.created_at, lang)}</p>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+                    <Activity className="h-8 w-8 text-slate-300 mb-3" />
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{t('dashboard.no_activity', 'No recent logs.')}</p>
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
         ) : (
-          <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-sm flex flex-col justify-center items-center text-center">
+          <section className="flex flex-col items-center justify-center rounded-[1.5rem] border border-slate-200/70 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <Stethoscope className="h-12 w-12 text-sky-500/80 mb-3 animate-pulse" />
             <h3 className="font-bold text-slate-800 text-lg">{t('dashboard.patient_help_title', 'Your Health Record')}</h3>
             <p className="text-slate-500 dark:text-slate-400 text-xs mt-2 max-w-xs">
@@ -1010,14 +1187,14 @@ export default function DashboardPage() {
 
       {/* Analytics Chart section */}
       {role !== 'PATIENT' && stats.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-sm">
+        <section className="rounded-[1.5rem] border border-slate-200/70 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-sm font-bold uppercase text-slate-900 dark:text-white">{t('dashboard.analytics_overview', 'Performance Analytics')}</h2>
+              <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">{t('dashboard.analytics_overview', 'Performance Analytics')}</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('dashboard.analytics_subtitle', 'Visual breakdown of metrics and activities')}</p>
             </div>
           </div>
-          <div className="h-64">
+          <div className="min-h-[420px]">
             <StatsChart stats={stats} />
           </div>
         </section>

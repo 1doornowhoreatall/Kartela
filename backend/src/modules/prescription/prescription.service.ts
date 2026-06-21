@@ -154,47 +154,56 @@ export class PrescriptionService {
       });
       newSignature = signatureResult.signature;
 
-      await this.prisma.client.prescriptionItem.deleteMany({ where: { prescription_id: id } });
+      await this.prisma.client.prescriptionItem.deleteMany({
+        where: { prescription_id: id, prescription: { tenant_id: tenantId } },
+      });
     }
 
-    return this.prisma.client.prescription.update({
-      where: { id: prescription.id },
+    await this.prisma.client.prescription.updateMany({
+      where: { id: prescription.id, tenant_id: tenantId },
       data: {
         digital_signature: newSignature || prescription.digital_signature,
         signed_at: newSignature ? timestamp : prescription.signed_at,
-        ...(dto.items ? {
-          items: {
-            create: dto.items.map((item) => ({
-              medication_name: item.medication_name,
-              active_ingredient: item.active_ingredient || null,
-              dosage: item.dosage,
-              frequency: item.frequency,
-              duration_days: item.duration_days,
-              instructions: item.instructions || null,
-            })),
-          },
-        } : {}),
-      },
-      include: {
-        items: true,
-        patient: { select: { full_name: true } },
-        doctor: { select: { first_name: true, last_name: true } },
       },
     });
+
+    if (dto.items) {
+      await this.prisma.client.prescriptionItem.createMany({
+        data: dto.items.map((item) => ({
+          prescription_id: prescription.id,
+          medication_name: item.medication_name,
+          active_ingredient: item.active_ingredient || null,
+          dosage: item.dosage,
+          frequency: item.frequency,
+          duration_days: item.duration_days,
+          instructions: item.instructions || null,
+        })),
+      });
+    }
+
+    return this.findOnePrescription(tenantId, prescription.id);
   }
 
   async deletePrescription(tenantId: string, id: string) {
     await this.findOnePrescription(tenantId, id);
-    await this.prisma.client.prescriptionItem.deleteMany({ where: { prescription_id: id } });
-    return this.prisma.client.prescription.delete({ where: { id } });
+    await this.prisma.client.$transaction([
+      this.prisma.client.prescriptionItem.deleteMany({
+        where: { prescription_id: id, prescription: { tenant_id: tenantId } },
+      }),
+      this.prisma.client.prescription.deleteMany({ where: { id, tenant_id: tenantId } }),
+    ]);
+
+    return { success: true };
   }
 
   async cancelPrescription(tenantId: string, id: string) {
     const prescription = await this.findOnePrescription(tenantId, id);
-    return this.prisma.client.prescription.update({
-      where: { id: prescription.id },
+    await this.prisma.client.prescription.updateMany({
+      where: { id: prescription.id, tenant_id: tenantId },
       data: { is_cancelled: true },
     });
+
+    return this.findOnePrescription(tenantId, prescription.id);
   }
 
   private async ensurePatientBelongsToTenant(tenantId: string, patientId: string) {

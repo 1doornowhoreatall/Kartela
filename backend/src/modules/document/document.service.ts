@@ -154,7 +154,14 @@ export class DocumentService {
       fs.unlinkSync(fullPath);
     }
 
-    await this.prisma.client.document.delete({ where: { id } });
+    const result = await this.prisma.client.document.deleteMany({
+      where: { id, tenant_id: tenantId },
+    });
+
+    if (result.count === 0) {
+      throw new NotFoundException('Document not found');
+    }
+
     return { success: true };
   }
 }

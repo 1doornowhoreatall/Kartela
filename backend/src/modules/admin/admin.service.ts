@@ -6,7 +6,7 @@ import { CreateTenantDto, UpdateTenantDto } from './dto/tenant-admin.dto.js';
 import { UpdateUserAdminDto } from './dto/update-user-admin.dto.js';
 import { CreateUserAdminDto } from './dto/create-user-admin.dto.js';
 import { CreatePlanDto, UpdatePlanDto } from './dto/plan-admin.dto.js';
-import { UserRole } from '@prisma/client';
+import { SubscriptionStatus, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -402,7 +402,7 @@ export class AdminService {
     );
   }
 
-  async updateSubscription(id: string, status: string, adminId: string | null, ip?: string | null, userAgent?: string | null) {
+  async updateSubscription(id: string, status: SubscriptionStatus, adminId: string | null, ip?: string | null, userAgent?: string | null) {
     const subscription = await this.prisma.runWithoutRls((tx) =>
       tx.subscription.findUnique({
         where: { id },
@@ -410,17 +410,21 @@ export class AdminService {
       }),
     );
 
+    if (!subscription) {
+      throw new NotFoundException('Subscription not found');
+    }
+
     const updated = await this.prisma.runWithoutRls((tx) =>
       tx.subscription.update({
         where: { id },
-        data: { status: status as any },
+        data: { status },
       }),
     );
 
     await this.writeAuditLog(
-      subscription?.tenant_id ?? '', adminId, 'ADMIN_UPDATE_SUBSCRIPTION',
+      subscription.tenant_id, adminId, 'ADMIN_UPDATE_SUBSCRIPTION',
       'subscriptions', id,
-      { status: subscription?.status },
+      { status: subscription.status },
       { status },
       ip ?? null, userAgent ?? null,
     );

@@ -124,9 +124,9 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         );
       }
 
-      // Update invoice fields
-      const updatedInvoice = await this.prisma.client.invoice.update({
-        where: { id },
+      // Update invoice fields with tenant scope on the final write.
+      await this.prisma.client.invoice.updateMany({
+        where: { id, tenant_id: tenantId },
         data: {
           status: InvoiceStatus.PAID,
           fiscal_code: fiscalization.nslf,
@@ -134,13 +134,8 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
           invoice_number: fiscalization.invoiceNumber,
           updated_by: userId,
         },
-        include: {
-          items: true,
-          patient: {
-            select: { full_name: true, national_id: true },
-          },
-        },
       });
+      const updatedInvoice = await this.findInvoice(tenantId, id);
 
       // Record payment transaction
       await this.prisma.client.payment.create({
@@ -177,9 +172,9 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         `Invoice will be retried automatically when DPT becomes available.`
       );
 
-      // Update invoice as paid offline (do not specify 'notes')
-      const updatedInvoice = await this.prisma.client.invoice.update({
-        where: { id },
+      // Update invoice as paid offline (do not specify 'notes').
+      await this.prisma.client.invoice.updateMany({
+        where: { id, tenant_id: tenantId },
         data: {
           status: InvoiceStatus.PAID,
           fiscal_code: tempNslf,
@@ -187,13 +182,8 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
           invoice_number: tempInvoiceNumber,
           updated_by: userId,
         },
-        include: {
-          items: true,
-          patient: {
-            select: { full_name: true, national_id: true },
-          },
-        },
       });
+      const updatedInvoice = await this.findInvoice(tenantId, id);
 
       // Record payment transaction
       await this.prisma.client.payment.create({
@@ -262,13 +252,12 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (dto.items) {
-      await this.prisma.client.invoiceItem.deleteMany({ where: { invoice_id: id } });
-
       let subtotal = 0;
       const itemsData = dto.items.map((item) => {
         const total = item.quantity * item.unit_price;
         subtotal += total;
         return {
+          invoice_id: id,
           service_name: item.service_name,
           quantity: item.quantity,
           unit_price: item.unit_price,
@@ -279,18 +268,21 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
 
       const grandTotal = subtotal;
 
-      return this.prisma.client.invoice.update({
-        where: { id },
-        data: {
-          total_amount: subtotal,
-          grand_total: grandTotal,
-          items: { create: itemsData },
-        },
-        include: {
-          items: true,
-          patient: { select: { full_name: true } },
-        },
-      });
+      await this.prisma.client.$transaction([
+        this.prisma.client.invoiceItem.deleteMany({
+          where: { invoice_id: id, invoice: { tenant_id: tenantId } },
+        }),
+        this.prisma.client.invoice.updateMany({
+          where: { id, tenant_id: tenantId },
+          data: {
+            total_amount: subtotal,
+            grand_total: grandTotal,
+          },
+        }),
+        this.prisma.client.invoiceItem.createMany({ data: itemsData }),
+      ]);
+
+      return this.findInvoice(tenantId, id);
     }
 
     return invoice;
@@ -303,9 +295,13 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException('Cannot delete a paid and fiscalized invoice');
     }
 
-    await this.prisma.client.payment.deleteMany({ where: { invoice_id: id } });
-    await this.prisma.client.invoiceItem.deleteMany({ where: { invoice_id: id } });
-    return this.prisma.client.invoice.delete({ where: { id } });
+    await this.prisma.client.$transaction([
+      this.prisma.client.payment.deleteMany({ where: { invoice_id: id, tenant_id: tenantId } }),
+      this.prisma.client.invoiceItem.deleteMany({ where: { invoice_id: id, invoice: { tenant_id: tenantId } } }),
+      this.prisma.client.invoice.deleteMany({ where: { id, tenant_id: tenantId } }),
+    ]);
+
+    return { success: true };
   }
 
   async findInvoice(tenantId: string, id: string, user?: { role: string; patient_id?: string | null }) {
@@ -382,12 +378,14 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
           // Get invoice items using raw SQL
           const items = await this.prisma.$queryRaw`
             SELECT 
-              service_name,
-              quantity,
-              unit_price as "unitPrice",
-              total as "totalPrice"
-            FROM invoice_items
-            WHERE invoice_id = ${invoice.id}
+              ii.service_name,
+              ii.quantity,
+              ii.unit_price as "unitPrice",
+              ii.total as "totalPrice"
+            FROM invoice_items ii
+            JOIN invoices i ON i.id = ii.invoice_id
+            WHERE ii.invoice_id = ${invoice.id}
+              AND i.tenant_id = ${invoice.tenant_id}
           ` as any[];
 
           // Get payment info
@@ -397,6 +395,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
               paid_at
             FROM payments
             WHERE invoice_id = ${invoice.id}
+              AND tenant_id = ${invoice.tenant_id}
             ORDER BY created_at DESC
             LIMIT 1
           ` as any[];
@@ -432,6 +431,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
                 invoice_number = ${fiscalization.invoiceNumber},
                 updated_at = NOW()
             WHERE id = ${invoice.id}
+              AND tenant_id = ${invoice.tenant_id}
           `;
 
           // Update payment transaction reference
@@ -439,6 +439,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
             UPDATE payments 
             SET transaction_ref = ${`FISK-${fiscalization.nivf.slice(0, 8)}`}
             WHERE invoice_id = ${invoice.id}
+              AND tenant_id = ${invoice.tenant_id}
           `;
 
           this.logger.log(`Successfully re-fiscalized offline invoice ${invoice.id}`);
@@ -527,8 +528,8 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         })),
       });
 
-      await this.prisma.client.invoice.update({
-        where: { id: correctionInvoice.id },
+      await this.prisma.client.invoice.updateMany({
+        where: { id: correctionInvoice.id, tenant_id: tenantId },
         data: {
           fiscal_code: fiscalization.nslf,
           fiscal_url: fiscalization.verificationUrl,
@@ -536,8 +537,8 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         },
       });
 
-      await this.prisma.client.payment.update({
-        where: { id: correctionPayment.id },
+      await this.prisma.client.payment.updateMany({
+        where: { id: correctionPayment.id, tenant_id: tenantId },
         data: {
           transaction_ref: `FISK-${fiscalization.nivf.slice(0, 8)}`,
         },
@@ -549,8 +550,8 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
       const tempInvoiceNumber = `OFFLINE_CORR_${invoice.tenant.fiscal_code || 'UNCONFIGURED-NIPT'}/${year}/${random}`;
       const tempNslf = `OFFLINE_VOID_${crypto.randomUUID()}`;
       
-      await this.prisma.client.invoice.update({
-        where: { id: correctionInvoice.id },
+      await this.prisma.client.invoice.updateMany({
+        where: { id: correctionInvoice.id, tenant_id: tenantId },
         data: {
           fiscal_code: tempNslf,
           invoice_number: tempInvoiceNumber,
@@ -558,8 +559,8 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
       });
     }
 
-    await this.prisma.client.invoice.update({
-      where: { id },
+    await this.prisma.client.invoice.updateMany({
+      where: { id, tenant_id: tenantId },
       data: {
         fiscal_code: `VOID_${invoice.fiscal_code}`,
       },

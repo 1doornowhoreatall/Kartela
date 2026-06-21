@@ -6,6 +6,7 @@ import apiClient from '@/lib/api-client';
 import { useSessionStore } from '@/store/use-session-store';
 import { AlertCircle, Building2, CheckCircle, Loader2, PlugZap, Shield, XCircle } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import { AlertBanner, PageHeader, PageShell, SectionCard } from '@/components/dashboard/pro-shell';
 
 export default function SettingsPage() {
  const { t } = useTranslation();
@@ -96,24 +97,24 @@ export default function SettingsPage() {
  }
 
  return (
- <div className="space-y-6">
+ <PageShell>
  <Breadcrumbs items={[{label: 'Settings'}]} />
- <div>
- <h1 className="text-2xl font-bold text-slate-900 dark:text-white ">{t('settings.title')}</h1>
- <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t('settings.subtitle')}</p>
- </div>
+ <PageHeader
+ title={t('settings.title')}
+ description={t('settings.subtitle')}
+ eyebrow={t('settings.workspace_controls', 'Workspace controls')}
+ />
 
  {error && (
- <div className="flex items-center gap-2 rounded-xl border border-red-500 bg-red-50 p-4 text-sm text-red-600">
- <AlertCircle className="h-4 w-4" />
- {error}
- </div>
+ <AlertBanner>
+ <span className="inline-flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</span>
+ </AlertBanner>
  )}
 
  {tenant && (
- <section className="rounded-2xl border border-slate-200/60 bg-white dark:bg-slate-900 p-5 shadow-sm ">
+ <SectionCard>
  <div className="flex items-center gap-3">
- <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-emerald-600">
+ <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
  <Building2 className="h-5 w-5" />
  </div>
  <div>
@@ -121,26 +122,26 @@ export default function SettingsPage() {
  <p className="text-xs text-slate-500 dark:text-slate-400">{tenant.email} · NIPT: {tenant.fiscal_code || t('settings.not_configured')}</p>
  </div>
  </div>
- </section>
+ </SectionCard>
  )}
 
- <section className="rounded-2xl border border-slate-200/60 bg-white dark:bg-slate-900 p-5 shadow-sm ">
+ <SectionCard>
  <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white mb-4">
  <Shield className="h-4 w-4 text-sky-600" />
  {t('settings.security_title')}
  </h2>
  <form onSubmit={handleChangePassword} className="grid gap-3 max-w-md">
- <input type="password" placeholder={t('settings.current_password')} value={passwordForm.oldPassword} onChange={(e) => setPasswordForm({ ...passwordForm, oldPassword: e.target.value })} className="rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm " required />
- <input type="password" placeholder={t('settings.new_password')} minLength={8} value={passwordForm.newPassword} onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })} className="rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm " required />
- <button type="submit" className="w-fit rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white">{t('settings.change_password_btn')}</button>
+ <input type="password" placeholder={t('settings.current_password')} value={passwordForm.oldPassword} onChange={(e) => setPasswordForm({ ...passwordForm, oldPassword: e.target.value })} className="pro-input" required />
+ <input type="password" placeholder={t('settings.new_password')} minLength={8} value={passwordForm.newPassword} onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })} className="pro-input" required />
+ <button type="submit" className="pro-button-primary w-fit">{t('settings.change_password_btn')}</button>
  {passwordMsg && <p className="text-xs text-slate-500 dark:text-slate-400">{passwordMsg}</p>}
  </form>
 
  <div className="mt-6 border-t border-slate-100 pt-4 ">
  <p className="text-sm font-medium text-slate-900 dark:text-white mb-2">{t('settings.mfa_title')}</p>
  <div className="flex flex-wrap gap-2">
- <button onClick={handleMfaSetup} className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-sm ">{t('settings.mfa_setup_btn')}</button>
- <button onClick={handleMfaDisable} className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-sm ">{t('settings.mfa_disable_btn')}</button>
+ <button onClick={handleMfaSetup} className="pro-button-secondary">{t('settings.mfa_setup_btn')}</button>
+ <button onClick={handleMfaDisable} className="pro-button-secondary">{t('settings.mfa_disable_btn')}</button>
  </div>
  {mfaSetup?.secret && (
  <div className="mt-3 space-y-4">
@@ -167,18 +168,18 @@ export default function SettingsPage() {
  </div>
  <div className="space-y-1.5">
    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Verification Code</label>
-   <input value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={t('settings.mfa_code_placeholder')} className="rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm " />
-   <button onClick={handleMfaEnable} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">{t('settings.mfa_enable_btn')}</button>
+   <input value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={t('settings.mfa_code_placeholder')} className="pro-input" />
+   <button onClick={handleMfaEnable} className="pro-button-primary bg-emerald-600 hover:bg-emerald-500">{t('settings.mfa_enable_btn')}</button>
  </div>
  </div>
  )}
  {mfaMsg && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{mfaMsg}</p>}
  {user && <p className="mt-2 text-xs text-slate-400">{t('settings.signed_in_as', { email: user.email, role: user.role })}</p>}
  </div>
- </section>
+ </SectionCard>
 
  {Object.keys(integrations).length > 0 && (
- <section className="rounded-2xl border border-slate-200/60 bg-white dark:bg-slate-900 shadow-sm ">
+ <SectionCard className="p-0">
  <div className="border-b border-slate-100 px-5 py-4 ">
  <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white ">
  <PlugZap className="h-4 w-4 text-sky-600" />
@@ -192,15 +193,15 @@ export default function SettingsPage() {
  <p className="font-semibold capitalize text-slate-900 dark:text-white ">{name}</p>
  <p className="text-xs text-slate-500 dark:text-slate-400">{t('settings.integration_provider') + ': ' + status.provider}</p>
  </div>
- <span className={`inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${status.ready ? 'bg-emerald-500 text-emerald-600' : 'bg-amber-500 text-amber-600'}`}>
+ <span className={`inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${status.ready ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200' : 'bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-200'}`}>
  {status.ready ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
  {status.ready ? t('settings.integration_ready') : t('settings.integration_needs_creds')}
  </span>
  </div>
  ))}
  </div>
- </section>
+ </SectionCard>
  )}
- </div>
+ </PageShell>
  );
 }

@@ -144,8 +144,8 @@ export class UserService {
       passwordHash = await bcrypt.hash(dto.password, 12);
     }
 
-    return this.prisma.client.user.update({
-      where: { id },
+    await this.prisma.client.user.updateMany({
+      where: { id, tenant_id: tenantId },
       data: {
         first_name: dto.first_name,
         last_name: dto.last_name,
@@ -153,26 +153,22 @@ export class UserService {
         role: dto.role,
         password_hash: passwordHash,
       },
-      select: {
-        id: true,
-        email: true,
-        first_name: true,
-        last_name: true,
-        phone: true,
-        role: true,
-        is_active: true,
-        created_at: true,
-      },
     });
+
+    return this.findOne(tenantId, id);
   }
 
   async remove(tenantId: string, id: string) {
     await this.findOne(tenantId, id);
 
     // Deactivate user instead of deleting to keep references
-    return this.prisma.client.user.update({
-      where: { id },
+    await this.prisma.client.user.updateMany({
+      where: { id, tenant_id: tenantId },
       data: { is_active: false },
+    });
+
+    return this.prisma.client.user.findFirst({
+      where: { id, tenant_id: tenantId },
       select: { id: true, is_active: true },
     });
   }

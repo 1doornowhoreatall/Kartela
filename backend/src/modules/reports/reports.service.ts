@@ -1,10 +1,285 @@
 import { Injectable } from '@nestjs/common';
-import { InvoiceStatus, LabOrderStatus, UserRole } from '@prisma/client';
+import { AppointmentStatus, InvoiceStatus, LabOrderStatus, UserRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
+
+
+type DashboardPriorityItem = {
+  id: string;
+  type: string;
+  title: string;
+  detail: string;
+  href: string;
+  severity: 'info' | 'warning' | 'critical';
+  created_at?: Date;
+};
 
 @Injectable()
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private sumMoney(rows: Array<{ amount?: unknown; grand_total?: unknown }>, field: 'amount' | 'grand_total') {
+    return rows.reduce((sum, row) => sum + Number(row[field] ?? 0), 0);
+  }
+
+  private mapAuditActivity(entries: Array<{ id: string; action: string; target_table?: string | null; created_at: Date; user?: { first_name?: string | null; last_name?: string | null } | null }>, fallbackUserName = 'Me') {
+    return entries.map((entry) => ({
+      id: entry.id,
+      action: entry.action,
+      target_table: entry.target_table,
+      created_at: entry.created_at,
+      user_name: entry.user
+        ? [entry.user.first_name, entry.user.last_name].filter(Boolean).join(' ') || null
+        : fallbackUserName,
+    }));
+  }
+
+  private async buildPriorityItems(
+    tenantId: string,
+    user: { id: string; role: UserRole; patient_id?: string | null },
+    todayStart: Date,
+    todayEnd: Date,
+  ): Promise<DashboardPriorityItem[]> {
+    const role = user.role;
+    const userId = user.id;
+    const items: DashboardPriorityItem[] = [];
+
+    if (role === UserRole.CLINIC_OWNER || role === UserRole.SUPER_ADMIN) {
+      const [overdueInvoices, abnormalLabs, noShows] = await Promise.all([
+        this.prisma.client.invoice.findMany({
+          where: { tenant_id: tenantId, status: InvoiceStatus.OVERDUE },
+          include: { patient: { select: { full_name: true } } },
+          orderBy: { payment_due_date: 'asc' },
+          take: 3,
+        }),
+        this.prisma.client.labOrder.findMany({
+          where: { tenant_id: tenantId, results: { some: { is_abnormal: true } } },
+          include: { patient: { select: { full_name: true } }, results: { where: { is_abnormal: true }, take: 1 } },
+          orderBy: { updated_at: 'desc' },
+          take: 3,
+        }),
+        this.prisma.client.appointment.findMany({
+          where: { tenant_id: tenantId, status: AppointmentStatus.NO_SHOW, scheduled_at: { gte: todayStart, lt: todayEnd } },
+          include: { patient: { select: { full_name: true } } },
+          orderBy: { scheduled_at: 'desc' },
+          take: 3,
+        }),
+      ]);
+
+      items.push(...overdueInvoices.map((invoice) => ({
+        id: invoice.id,
+        type: 'OVERDUE_INVOICE',
+        title: 'Overdue invoice',
+        detail: `${invoice.patient?.full_name ?? 'Patient'} - Lek ${Number(invoice.grand_total).toLocaleString()}`,
+        href: '/dashboard/billing',
+        severity: 'warning' as const,
+        created_at: invoice.payment_due_date,
+      })));
+      items.push(...abnormalLabs.map((order) => ({
+        id: order.id,
+        type: 'ABNORMAL_LAB',
+        title: 'Abnormal lab result',
+        detail: `${order.patient?.full_name ?? 'Patient'} - ${order.results[0]?.test_name ?? 'Review lab result'}`,
+        href: '/dashboard/labs',
+        severity: 'critical' as const,
+        created_at: order.updated_at,
+      })));
+      items.push(...noShows.map((appointment) => ({
+        id: appointment.id,
+        type: 'NO_SHOW',
+        title: 'No-show follow-up',
+        detail: appointment.patient?.full_name ?? 'Patient missed appointment',
+        href: '/dashboard/calendar',
+        severity: 'info' as const,
+        created_at: appointment.scheduled_at,
+      })));
+    }
+
+    if (role === UserRole.DOCTOR) {
+      const [unsignedNotes, abnormalLabs, followUps] = await Promise.all([
+        this.prisma.client.appointment.findMany({
+          where: {
+            tenant_id: tenantId,
+            doctor_id: userId,
+            status: { in: [AppointmentStatus.CHECKED_IN, AppointmentStatus.IN_CONSULTATION, AppointmentStatus.COMPLETED] },
+            soap_notes: { none: {} },
+          },
+          include: { patient: { select: { id: true, full_name: true } } },
+          orderBy: { scheduled_at: 'desc' },
+          take: 4,
+        }),
+        this.prisma.client.labOrder.findMany({
+          where: { tenant_id: tenantId, ordered_by_id: userId, results: { some: { is_abnormal: true } } },
+          include: { patient: { select: { id: true, full_name: true } }, results: { where: { is_abnormal: true }, take: 1 } },
+          orderBy: { updated_at: 'desc' },
+          take: 3,
+        }),
+        this.prisma.client.sOAPNote.findMany({
+          where: { tenant_id: tenantId, doctor_id: userId, follow_up_date: { gte: todayStart, lt: todayEnd } },
+          include: { patient: { select: { id: true, full_name: true } } },
+          orderBy: { follow_up_date: 'asc' },
+          take: 3,
+        }),
+      ]);
+
+      items.push(...unsignedNotes.map((appointment) => ({
+        id: appointment.id,
+        type: 'UNSIGNED_NOTE',
+        title: 'SOAP note needed',
+        detail: appointment.patient?.full_name ?? 'Patient encounter needs documentation',
+        href: appointment.patient?.id ? `/dashboard/patients/${appointment.patient.id}/soap` : '/dashboard/patients',
+        severity: 'warning' as const,
+        created_at: appointment.scheduled_at,
+      })));
+      items.push(...abnormalLabs.map((order) => ({
+        id: order.id,
+        type: 'ABNORMAL_LAB',
+        title: 'Abnormal lab result',
+        detail: `${order.patient?.full_name ?? 'Patient'} - ${order.results[0]?.test_name ?? 'Review lab result'}`,
+        href: '/dashboard/labs',
+        severity: 'critical' as const,
+        created_at: order.updated_at,
+      })));
+      items.push(...followUps.map((note) => ({
+        id: note.id,
+        type: 'FOLLOW_UP_DUE',
+        title: 'Follow-up due today',
+        detail: note.patient?.full_name ?? 'Patient follow-up',
+        href: `/dashboard/patients/${note.patient_id}`,
+        severity: 'info' as const,
+        created_at: note.follow_up_date ?? note.updated_at,
+      })));
+    }
+
+    if (role === UserRole.NURSE) {
+      const queue = await this.prisma.client.appointment.findMany({
+        where: { tenant_id: tenantId, status: AppointmentStatus.CHECKED_IN, scheduled_at: { gte: todayStart, lt: todayEnd } },
+        include: { patient: { select: { id: true, full_name: true } } },
+        orderBy: { scheduled_at: 'asc' },
+        take: 5,
+      });
+      items.push(...queue.map((appointment) => ({
+        id: appointment.id,
+        type: 'VITALS_PENDING',
+        title: 'Vitals pending',
+        detail: appointment.patient?.full_name ?? 'Checked-in patient',
+        href: appointment.patient?.id ? `/dashboard/patients/${appointment.patient.id}` : '/dashboard/patients',
+        severity: 'warning' as const,
+        created_at: appointment.scheduled_at,
+      })));
+    }
+
+    if (role === UserRole.RECEPTIONIST) {
+      const [noShows, dueInvoices] = await Promise.all([
+        this.prisma.client.appointment.findMany({
+          where: { tenant_id: tenantId, status: AppointmentStatus.NO_SHOW, scheduled_at: { gte: todayStart, lt: todayEnd } },
+          include: { patient: { select: { full_name: true } } },
+          orderBy: { scheduled_at: 'desc' },
+          take: 4,
+        }),
+        this.prisma.client.invoice.findMany({
+          where: { tenant_id: tenantId, status: { in: [InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE] } },
+          include: { patient: { select: { full_name: true } } },
+          orderBy: { payment_due_date: 'asc' },
+          take: 3,
+        }),
+      ]);
+      items.push(...noShows.map((appointment) => ({
+        id: appointment.id,
+        type: 'NO_SHOW',
+        title: 'Call no-show patient',
+        detail: appointment.patient?.full_name ?? 'Missed appointment',
+        href: '/dashboard/calendar',
+        severity: 'info' as const,
+        created_at: appointment.scheduled_at,
+      })));
+      items.push(...dueInvoices.map((invoice) => ({
+        id: invoice.id,
+        type: 'PAYMENT_DUE',
+        title: 'Payment follow-up',
+        detail: `${invoice.patient?.full_name ?? 'Patient'} - Lek ${Number(invoice.grand_total).toLocaleString()}`,
+        href: '/dashboard/billing',
+        severity: invoice.status === InvoiceStatus.OVERDUE ? 'warning' as const : 'info' as const,
+        created_at: invoice.payment_due_date,
+      })));
+    }
+
+    if (role === UserRole.LABORATORY_STAFF) {
+      const labQueue = await this.prisma.client.labOrder.findMany({
+        where: { tenant_id: tenantId, status: { in: [LabOrderStatus.ORDERED, LabOrderStatus.SAMPLE_COLLECTED, LabOrderStatus.PROCESSING] } },
+        include: { patient: { select: { full_name: true } } },
+        orderBy: { created_at: 'asc' },
+        take: 5,
+      });
+      items.push(...labQueue.map((order) => ({
+        id: order.id,
+        type: 'LAB_PROCESSING',
+        title: order.status === LabOrderStatus.PROCESSING ? 'Result in processing' : 'Sample/order pending',
+        detail: order.patient?.full_name ?? 'Lab order',
+        href: '/dashboard/labs',
+        severity: order.status === LabOrderStatus.PROCESSING ? 'warning' as const : 'info' as const,
+        created_at: order.created_at,
+      })));
+    }
+
+    if (role === UserRole.ACCOUNTANT) {
+      const overdueInvoices = await this.prisma.client.invoice.findMany({
+        where: { tenant_id: tenantId, status: InvoiceStatus.OVERDUE },
+        include: { patient: { select: { full_name: true } } },
+        orderBy: { payment_due_date: 'asc' },
+        take: 5,
+      });
+      items.push(...overdueInvoices.map((invoice) => ({
+        id: invoice.id,
+        type: 'OVERDUE_INVOICE',
+        title: 'Collect overdue invoice',
+        detail: `${invoice.patient?.full_name ?? 'Patient'} - Lek ${Number(invoice.grand_total).toLocaleString()}`,
+        href: '/dashboard/billing',
+        severity: 'warning' as const,
+        created_at: invoice.payment_due_date,
+      })));
+    }
+
+    if (role === UserRole.PATIENT && user.patient_id) {
+      const [appointments, abnormalLabs] = await Promise.all([
+        this.prisma.client.appointment.findMany({
+          where: { tenant_id: tenantId, patient_id: user.patient_id, scheduled_at: { gte: new Date() } },
+          orderBy: { scheduled_at: 'asc' },
+          take: 3,
+        }),
+        this.prisma.client.labOrder.findMany({
+          where: { tenant_id: tenantId, patient_id: user.patient_id, results: { some: { is_abnormal: true } } },
+          include: { results: { where: { is_abnormal: true }, take: 1 } },
+          orderBy: { updated_at: 'desc' },
+          take: 2,
+        }),
+      ]);
+      items.push(...appointments.map((appointment) => ({
+        id: appointment.id,
+        type: 'UPCOMING_VISIT',
+        title: 'Upcoming appointment',
+        detail: appointment.scheduled_at.toLocaleString(),
+        href: '/dashboard/calendar',
+        severity: 'info' as const,
+        created_at: appointment.scheduled_at,
+      })));
+      items.push(...abnormalLabs.map((order) => ({
+        id: order.id,
+        type: 'LAB_REVIEW',
+        title: 'Lab result needs review',
+        detail: order.results[0]?.test_name ?? 'Review your lab result',
+        href: '/dashboard/labs',
+        severity: 'warning' as const,
+        created_at: order.updated_at,
+      })));
+    }
+
+    return items.sort((a, b) => {
+      const severityRank = { critical: 0, warning: 1, info: 2 } as const;
+      const severityDiff = severityRank[a.severity] - severityRank[b.severity];
+      if (severityDiff !== 0) return severityDiff;
+      return (b.created_at?.getTime() ?? 0) - (a.created_at?.getTime() ?? 0);
+    }).slice(0, 6);
+  }
 
   async dashboard(tenantId: string, user: { id: string; role: UserRole; patient_id?: string | null }) {
     const todayStart = new Date();
@@ -14,6 +289,7 @@ export class ReportsService {
 
     const role = user.role;
     const userId = user.id;
+    const priorityItems = await this.buildPriorityItems(tenantId, user, todayStart, todayEnd);
 
     // 1. SUPER_ADMIN or CLINIC_OWNER (Full access)
     if (role === UserRole.CLINIC_OWNER || role === UserRole.SUPER_ADMIN) {
@@ -65,10 +341,11 @@ export class ReportsService {
 
       return {
         role,
+        priority_items: priorityItems,
         active_patients: activePatients,
         appointments_today: appointmentsToday,
         completed_appointments_today: completedAppointmentsToday,
-        open_invoices_amount: openInvoices.reduce((sum, invoice) => sum + Number(invoice.grand_total), 0),
+        open_invoices_amount: this.sumMoney(openInvoices, 'grand_total'),
         pending_labs: pendingLabs,
         today_appointments: recentAppointments,
         recent_activity: recentActivity.map((entry) => ({
@@ -138,6 +415,7 @@ export class ReportsService {
 
       return {
         role,
+        priority_items: priorityItems,
         appointments_today: appointmentsToday,
         completed_appointments_today: completedAppointmentsToday,
         my_patients: myPatientsCount,
@@ -231,6 +509,7 @@ export class ReportsService {
 
       return {
         role,
+        priority_items: priorityItems,
         appointments_today: appointmentsToday,
         completed_appointments_today: completedAppointmentsToday,
         vitals_pending: vitalsPendingCount,
@@ -292,6 +571,7 @@ export class ReportsService {
 
       return {
         role,
+        priority_items: priorityItems,
         appointments_today: appointmentsToday,
         completed_appointments_today: completedAppointmentsToday,
         check_ins: checkInsToday,
@@ -356,6 +636,7 @@ export class ReportsService {
 
       return {
         role,
+        priority_items: priorityItems,
         pending_labs: pendingLabs,
         processing_labs: processingLabs,
         completed_today: completedToday,
@@ -420,9 +701,10 @@ export class ReportsService {
 
       return {
         role,
-        open_invoices_amount: openInvoices.reduce((sum, invoice) => sum + Number(invoice.grand_total), 0),
-        paid_today_amount: paymentsToday.reduce((sum, p) => sum + Number(p.amount), 0),
-        monthly_revenue: paymentsThisMonth.reduce((sum, p) => sum + Number(p.amount), 0),
+        priority_items: priorityItems,
+        open_invoices_amount: this.sumMoney(openInvoices, 'grand_total'),
+        paid_today_amount: this.sumMoney(paymentsToday, 'amount'),
+        monthly_revenue: this.sumMoney(paymentsThisMonth, 'amount'),
         overdue_invoices_count: overdueCount,
         recent_invoices: recentInvoices,
         recent_activity: recentActivity.map((entry) => ({
@@ -439,7 +721,7 @@ export class ReportsService {
     if (role === UserRole.PATIENT) {
       const patientId = user.patient_id;
       if (!patientId) {
-        return { role, error: 'No associated patient profile found' };
+        return { role, priority_items: priorityItems, error: 'No associated patient profile found' };
       }
 
       const [
@@ -488,6 +770,7 @@ export class ReportsService {
 
       return {
         role,
+        priority_items: priorityItems,
         my_upcoming_appointments: upcomingAppointments,
         my_prescriptions: prescriptions,
         my_lab_results: labOrders,
@@ -497,7 +780,7 @@ export class ReportsService {
       };
     }
 
-    return { role, error: 'Dashboard not defined for this role' };
+    return { role, priority_items: priorityItems, error: 'Dashboard not defined for this role' };
   }
 
   async clinic(tenantId: string) {

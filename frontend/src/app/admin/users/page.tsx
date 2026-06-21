@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { Users, Loader2, Search, Plus, Pencil, ChevronLeft, ChevronRight } from 'lucide-react';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import adminApiClient from '@/lib/admin-api-client';
 import { toast } from '@/store/use-toast-store';
 
@@ -26,6 +27,8 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [userToToggle, setUserToToggle] = useState<User | null>(null);
+  const [updatingUser, setUpdatingUser] = useState(false);
 
   const loadUsers = async (q?: string) => {
     setLoading(true);
@@ -55,29 +58,35 @@ export default function AdminUsersPage() {
     return users.slice(start, start + PAGE_SIZE);
   }, [users, page]);
 
-  const toggleActive = async (id: string, current: boolean) => {
-    const user = users.find((u) => u.id === id);
-    const action = current ? 'disable' : 'enable';
-    const confirmed = window.confirm(
-      `${current ? t('admin.users.confirm_disable') : t('admin.users.confirm_enable')} "${user?.first_name} ${user?.last_name}" (${user?.email})?\n\n${
-        current
-          ? t('admin.users.will_lose_access')
-          : t('admin.users.will_regain_access')
-      }`
-    );
-    if (!confirmed) return;
-
+  const toggleActive = async () => {
+    if (!userToToggle) return;
+    const { id, is_active: current } = userToToggle;
+    setUpdatingUser(true);
     try {
       await adminApiClient.patch(`/admin/users/${id}`, { is_active: !current });
-      setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, is_active: !current } : u)));
+      setUsers((prev) => prev.map((user) => (user.id === id ? { ...user, is_active: !current } : user)));
       toast.success(current ? t('admin.users.user_disabled') : t('admin.users.user_enabled'));
+      setUserToToggle(null);
     } catch {
       toast.error(current ? t('admin.users.failed_disable') : t('admin.users.failed_enable'));
+    } finally {
+      setUpdatingUser(false);
     }
   };
 
   return (
     <div>
+      <ConfirmDialog
+        isOpen={Boolean(userToToggle)}
+        onClose={() => setUserToToggle(null)}
+        onConfirm={toggleActive}
+        title={userToToggle?.is_active ? t('admin.users.disable', 'Disable user') : t('admin.users.enable', 'Enable user')}
+        message={`${userToToggle?.is_active ? t('admin.users.confirm_disable') : t('admin.users.confirm_enable')} "${userToToggle ? `${userToToggle.first_name} ${userToToggle.last_name}` : ''}" (${userToToggle?.email ?? ''})?\n\n${userToToggle?.is_active ? t('admin.users.will_lose_access') : t('admin.users.will_regain_access')}`}
+        confirmLabel={userToToggle?.is_active ? t('admin.users.disable', 'Disable') : t('admin.users.enable', 'Enable')}
+        cancelLabel={t('common.cancel', 'Cancel')}
+        variant={userToToggle?.is_active ? 'danger' : 'warning'}
+        loading={updatingUser}
+      />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <h1 className="text-2xl font-bold text-white">{t('admin.users.users')}</h1>
         <div className="flex items-center gap-3">
@@ -158,7 +167,7 @@ export default function AdminUsersPage() {
                           <Pencil className="h-3.5 w-3.5" /> {t('admin.users.edit')}
                         </Link>
                         <button
-                          onClick={() => toggleActive(user.id, user.is_active)}
+                          onClick={() => setUserToToggle(user)}
                           className="text-xs font-medium text-sky-400 hover:text-sky-300 transition"
                         >
                           {user.is_active ? t('admin.users.disable') : t('admin.users.enable')}
