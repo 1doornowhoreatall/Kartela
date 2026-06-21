@@ -180,8 +180,8 @@ export class GoogleAuthService {
 
     const refreshHash = await bcrypt.hash(refreshToken, 12);
     await this.prisma.runWithoutRls((tx) =>
-      tx.user.update({
-        where: { id: userId },
+      tx.user.updateMany({
+        where: { id: userId, tenant_id: tenantId },
         data: { refresh_token_hash: refreshHash },
       }),
     );

@@ -81,9 +81,13 @@ export class NotificationService {
         throw new NotFoundException(`Notification with ID ${notificationId} not found`);
       }
 
-      return this.prisma.client.notification.update({
-        where: { id: notificationId },
+      await this.prisma.client.notification.updateMany({
+        where: { id: notificationId, tenant_id: tenantId },
         data: { is_read: true },
+      });
+
+      return this.prisma.client.notification.findFirst({
+        where: { id: notificationId, tenant_id: tenantId },
       });
     } catch (error) {
       if (error instanceof NotFoundException) throw error;

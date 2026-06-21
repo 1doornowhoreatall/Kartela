@@ -122,8 +122,8 @@ export class ImagingService {
   async updateOrder(tenantId: string, orderId: string, dto: UpdateImagingOrderDto, updatedById: string) {
     await this.findOrder(tenantId, orderId);
 
-    return this.prisma.client.imagingOrder.update({
-      where: { id: orderId },
+    await this.prisma.client.imagingOrder.updateMany({
+      where: { id: orderId, tenant_id: tenantId },
       data: {
         status: dto.status,
         pacs_study_uid: dto.pacs_study_uid,
@@ -131,15 +131,9 @@ export class ImagingService {
         notes: dto.notes,
         updated_by: updatedById,
       },
-      include: {
-        patient: {
-          select: { id: true, full_name: true },
-        },
-        ordered_by: {
-          select: { id: true, first_name: true, last_name: true },
-        },
-      },
     });
+
+    return this.findOrder(tenantId, orderId);
   }
 
   async completeOrder(tenantId: string, orderId: string, pacsStudyUid: string, pacsUrl: string, updatedById: string) {
@@ -153,23 +147,17 @@ export class ImagingService {
       throw new BadRequestException('Cannot complete a cancelled imaging order');
     }
 
-    return this.prisma.client.imagingOrder.update({
-      where: { id: orderId },
+    await this.prisma.client.imagingOrder.updateMany({
+      where: { id: orderId, tenant_id: tenantId },
       data: {
         status: 'COMPLETED',
         pacs_study_uid: pacsStudyUid,
         pacs_url: pacsUrl,
         updated_by: updatedById,
       },
-      include: {
-        patient: {
-          select: { id: true, full_name: true },
-        },
-        ordered_by: {
-          select: { id: true, first_name: true, last_name: true },
-        },
-      },
     });
+
+    return this.findOrder(tenantId, orderId);
   }
 
   async cancelOrder(tenantId: string, orderId: string, updatedById: string) {
@@ -183,21 +171,15 @@ export class ImagingService {
       throw new BadRequestException('Imaging order is already cancelled');
     }
 
-    return this.prisma.client.imagingOrder.update({
-      where: { id: orderId },
+    await this.prisma.client.imagingOrder.updateMany({
+      where: { id: orderId, tenant_id: tenantId },
       data: {
         status: 'CANCELLED',
         updated_by: updatedById,
       },
-      include: {
-        patient: {
-          select: { id: true, full_name: true },
-        },
-        ordered_by: {
-          select: { id: true, first_name: true, last_name: true },
-        },
-      },
     });
+
+    return this.findOrder(tenantId, orderId);
   }
 
   async deleteOrder(tenantId: string, orderId: string) {
@@ -207,8 +189,8 @@ export class ImagingService {
       throw new BadRequestException('Only orders with ORDERED status can be deleted');
     }
 
-    await this.prisma.client.imagingOrder.delete({
-      where: { id: orderId },
+    await this.prisma.client.imagingOrder.deleteMany({
+      where: { id: orderId, tenant_id: tenantId },
     });
 
     return { success: true };

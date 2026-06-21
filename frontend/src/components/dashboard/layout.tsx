@@ -255,7 +255,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  }
 
   return (
-  <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950">
+  <div className="flex h-screen overflow-hidden bg-[radial-gradient(circle_at_top_left,rgba(99,102,241,0.10),transparent_32%),linear-gradient(180deg,#f8fafc_0%,#eef2ff_100%)] text-slate-900 dark:bg-[radial-gradient(circle_at_top_left,rgba(113,112,255,0.16),transparent_34%),linear-gradient(180deg,#08090a_0%,#0f1011_100%)] dark:text-slate-100">
   {/* Mobile overlay */}
   {sidebarOpen && !isFullScreen && (
   <div
@@ -268,7 +268,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   {!isFullScreen && (
   <aside
   className={`
-  fixed inset-y-0 left-0 z-50 flex flex-col bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-white/5
+  fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200/70 bg-white/90 shadow-xl shadow-slate-200/40 backdrop-blur-2xl dark:border-white/10 dark:bg-[#0f1011]/92 dark:shadow-black/30
   transition-all duration-300 ease-in-out
   lg:relative lg:translate-x-0
   ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
@@ -278,7 +278,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  {/* Sidebar header */}
   <div
   className={`
-  flex items-center border-b border-slate-200 dark:border-white/5
+  flex items-center border-b border-slate-200/70 dark:border-white/10
   ${sidebarCollapsed && !sidebarOpen ? 'justify-center px-2 py-4' : 'justify-between px-4 py-4'}
   `}
   >
@@ -290,7 +290,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  </Link>
  <button
  onClick={() => setSidebarOpen(false)}
- className="min-h-11 min-w-11 rounded-md p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white lg:hidden"
+ className="min-h-11 min-w-11 rounded-md p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#0f1011] lg:hidden"
  aria-label="Close navigation"
  >
  <X className="h-5 w-5" />
@@ -315,20 +315,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  aria-label={t(`nav.${item.key}`)}
  title={sidebarCollapsed && !sidebarOpen ? t(`nav.${item.key}`) : undefined}
   className={`
-  group flex min-h-11 items-center gap-3 px-4 py-2.5 rounded-r-lg text-sm font-medium transition-colors
-  focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white
+  group flex min-h-11 items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all
+  focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#0f1011]
   ${sidebarCollapsed && !sidebarOpen ? 'justify-center px-2 rounded-lg' : ''}
   ${
   isActive
-  ? 'bg-sky-50 dark:bg-sky-950/20 text-sky-700 dark:text-sky-400 border-r-2 border-sky-500'
-  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/40 hover:text-slate-900 dark:hover:text-slate-200 border-r-2 border-transparent'
+  ? 'bg-indigo-50 text-indigo-700 shadow-sm ring-1 ring-indigo-200/70 dark:bg-indigo-400/10 dark:text-indigo-200 dark:ring-indigo-400/20'
+  : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/[0.05] dark:hover:text-slate-100'
   }
   `}
  >
  <Icon
  className={`
  h-5 w-5 flex-shrink-0 transition-colors
- ${isActive ? 'text-sky-600' : 'text-slate-400 group-hover:text-slate-500'}
+ ${isActive ? 'text-indigo-600 dark:text-indigo-300' : 'text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300'}
  `}
  />
  {(!sidebarCollapsed || sidebarOpen) && (
@@ -351,7 +351,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
    router.push('/dashboard/patients/new');
    setSidebarOpen(false);
    }}
-   className="group flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200 focus:outline-none"
+   className="group flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100/80 hover:text-slate-950 focus:outline-none dark:text-slate-400 dark:hover:bg-white/[0.05] dark:hover:text-slate-100"
    >
    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 group-hover:bg-emerald-100">
    <Plus className="h-3.5 w-3.5" />
@@ -363,7 +363,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
    router.push('/dashboard/appointments/new');
    setSidebarOpen(false);
    }}
-   className="group flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200 focus:outline-none"
+   className="group flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100/80 hover:text-slate-950 focus:outline-none dark:text-slate-400 dark:hover:bg-white/[0.05] dark:hover:text-slate-100"
    >
    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 group-hover:bg-sky-100">
    <Plus className="h-3.5 w-3.5" />
@@ -376,14 +376,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  </div>
 
  {/* Sidebar footer */}
- <div className="border-t border-slate-200 dark:border-white/5 px-3 py-4">
+ <div className="border-t border-slate-200/70 px-3 py-4 dark:border-white/10">
   <div
   className={`
-  flex items-center gap-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 p-2
+  flex items-center gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/90 p-2 dark:border-white/10 dark:bg-white/[0.04]
   ${sidebarCollapsed && !sidebarOpen ? 'flex-col gap-2' : ''}
   `}
   >
- <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-sky-50 border border-sky-200 text-xs font-bold text-sky-700">
+ <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-xs font-bold text-indigo-700 dark:border-indigo-400/20 dark:bg-indigo-400/10 dark:text-indigo-200">
  {initials || 'U'}
  </div>
  {(!sidebarCollapsed || sidebarOpen) && (
@@ -413,7 +413,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  {/* Collapse toggle (desktop only) */}
  <button
  onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
- className="absolute -right-4 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-sm transition hover:text-slate-600 lg:flex"
+ className="absolute -right-4 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-sm transition hover:text-slate-600 dark:border-white/10 dark:bg-[#191a1b] dark:text-slate-400 dark:hover:text-slate-100 lg:flex"
  aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
  >
  {sidebarCollapsed ? (
@@ -441,7 +441,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   {/* Main content area */}
   <div className="flex min-w-0 flex-1 flex-col">
   {/* Header / Topbar */}
-  <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 dark:border-white/5 bg-white dark:bg-slate-900 px-4 sm:px-6">
+  <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/70 bg-white/80 px-4 shadow-sm shadow-slate-200/30 backdrop-blur-2xl dark:border-white/10 dark:bg-[#0f1011]/85 dark:shadow-black/20 sm:px-6">
   <div className="flex flex-1 items-center gap-3">
   {!isFullScreen && (
   <button
@@ -472,7 +472,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  {mounted && (
     <button
       onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-      className="min-h-11 min-w-11 rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+      className="min-h-11 min-w-11 rounded-xl p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-slate-100"
       aria-label="Toggle theme"
     >
       {theme === 'dark' ? (
@@ -490,7 +490,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  <div className="relative" ref={langRef}>
  <button
  onClick={() => setLangOpen(!langOpen)}
- className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-200"
+ className="flex min-h-11 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-slate-100"
  aria-label={t('common.toggle_language', 'Toggle language')}
  >
  <Globe className="h-3.5 w-3.5 text-slate-400" />
@@ -500,7 +500,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  />
  </button>
  {langOpen && (
- <div className="absolute right-0 z-50 mt-1 w-36 rounded-lg border border-slate-200 dark:border-white/5 bg-white dark:bg-slate-900 py-1 shadow-lg">
+ <div className="absolute right-0 z-50 mt-1 w-36 rounded-xl border border-slate-200/70 bg-white/95 py-1 shadow-lg backdrop-blur-xl dark:border-white/10 dark:bg-[#191a1b]/95">
  <button
  onClick={() => {
  i18n.changeLanguage('sq');
@@ -532,7 +532,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  </div>
 
  {/* User avatar */}
- <div className="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-sky-50 border border-sky-200 text-xs font-bold text-sky-700">
+ <div className="ml-1 flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-xs font-bold text-indigo-700 dark:border-indigo-400/20 dark:bg-indigo-400/10 dark:text-indigo-200">
  {initials || 'U'}
  </div>
  </div>
@@ -547,7 +547,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </a>
 
       {/* Main content */}
-  <main id="main-content" className={`flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-950 ${isFullScreen ? 'p-0' : 'p-4 sm:p-6 lg:p-8'}`}>
+  <main id="main-content" className={`flex-1 overflow-y-auto ${isFullScreen ? 'p-0' : 'p-4 sm:p-6 lg:p-8'}`}>
   <div className={isFullScreen ? '' : 'mx-auto max-w-7xl animate-kartela-fade-up'}>{children}</div>
   </main>
  </div>

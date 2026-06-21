@@ -118,16 +118,15 @@ export class LabService {
   async updateOrder(tenantId: string, id: string, dto: UpdateLabOrderDto) {
     await this.findOrder(tenantId, id);
 
-    return this.prisma.client.labOrder.update({
-      where: { id },
+    await this.prisma.client.labOrder.updateMany({
+      where: { id, tenant_id: tenantId },
       data: {
         status: dto.status,
         notes: dto.notes,
       },
-      include: {
-        results: true,
-      },
     });
+
+    return this.findOrder(tenantId, id);
   }
 
   async createResult(tenantId: string, orderId: string, dto: CreateLabResultDto) {
@@ -148,8 +147,8 @@ export class LabService {
 
     // If this is not a pending result and order is still ORDERED, move to PROCESSING
     if (dto.value !== 'PENDING' && order.status === 'ORDERED') {
-      await this.prisma.client.labOrder.update({
-        where: { id: orderId },
+      await this.prisma.client.labOrder.updateMany({
+        where: { id: orderId, tenant_id: tenantId },
         data: { status: 'PROCESSING' },
       });
     }
@@ -170,8 +169,8 @@ export class LabService {
     }
 
     // Update result
-    const updatedResult = await this.prisma.client.labResult.update({
-      where: { id: resultId },
+    await this.prisma.client.labResult.updateMany({
+      where: { id: resultId, lab_order_id: orderId, tenant_id: tenantId },
       data: {
         value: dto.value,
         unit: dto.unit ?? null,
@@ -179,6 +178,9 @@ export class LabService {
         is_abnormal: dto.is_abnormal ?? false,
         pdf_url: dto.pdf_url ?? null,
       },
+    });
+    const updatedResult = await this.prisma.client.labResult.findFirstOrThrow({
+      where: { id: resultId, lab_order_id: orderId, tenant_id: tenantId },
     });
 
     // Check if there are other pending results for this order
@@ -193,8 +195,8 @@ export class LabService {
 
     // Update order status: completed if all results are entered, otherwise processing
     const isOrderCompleted = remainingPending === 0 && dto.value !== 'PENDING';
-    await this.prisma.client.labOrder.update({
-      where: { id: orderId },
+    await this.prisma.client.labOrder.updateMany({
+      where: { id: orderId, tenant_id: tenantId },
       data: {
         status: isOrderCompleted ? 'COMPLETED' : 'PROCESSING',
       },
@@ -205,8 +207,12 @@ export class LabService {
 
   async deleteOrder(tenantId: string, id: string) {
     await this.findOrder(tenantId, id);
-    await this.prisma.client.labResult.deleteMany({ where: { lab_order_id: id } });
-    return this.prisma.client.labOrder.delete({ where: { id } });
+    await this.prisma.client.$transaction([
+      this.prisma.client.labResult.deleteMany({ where: { lab_order_id: id, tenant_id: tenantId } }),
+      this.prisma.client.labOrder.deleteMany({ where: { id, tenant_id: tenantId } }),
+    ]);
+
+    return { success: true };
   }
 
   private async ensurePatientBelongsToTenant(tenantId: string, patientId: string) {

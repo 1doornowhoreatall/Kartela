@@ -123,8 +123,8 @@ export class AppointmentService {
       await this.ensureDoctorBelongsToTenant(tenantId, dto.doctor_id);
     }
 
-    return this.prisma.client.appointment.update({
-      where: { id },
+    await this.prisma.client.appointment.updateMany({
+      where: { id, tenant_id: tenantId },
       data: {
         patient_id: dto.patient_id,
         doctor_id: dto.doctor_id,
@@ -135,24 +135,22 @@ export class AppointmentService {
         status: dto.status,
         updated_by: updatedById,
       },
-      include: {
-        patient: {
-          select: { full_name: true },
-        },
-        doctor: {
-          select: { first_name: true, last_name: true },
-        },
-      },
     });
+
+    return this.findOne(tenantId, id);
   }
 
   async remove(tenantId: string, id: string) {
-    // Check if appointment exists
+    // Keep tenant scope on the destructive write, not only the pre-check.
     await this.findOne(tenantId, id);
 
-    await this.prisma.client.appointment.delete({
-      where: { id },
+    const result = await this.prisma.client.appointment.deleteMany({
+      where: { id, tenant_id: tenantId },
     });
+
+    if (result.count === 0) {
+      throw new NotFoundException(`Appointment with ID ${id} not found`);
+    }
 
     return { success: true };
   }

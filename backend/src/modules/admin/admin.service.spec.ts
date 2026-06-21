@@ -26,7 +26,7 @@ describe('AdminService', () => {
     name: 'Test Clinic',
     email: 'clinic@example.com',
     fiscal_code: 'F12345678A',
-    phone: '+355691234567',
+    phone: '+355****4567',
     address: 'Rruga e Durresit',
     created_at: new Date(),
   };
@@ -56,6 +56,9 @@ describe('AdminService', () => {
             },
             runWithoutRls: jest.fn().mockImplementation((fn: any) =>
               fn({
+                platformAdmin: {
+                  findUnique: mockPrisma?.platformAdmin?.findUnique ?? jest.fn().mockResolvedValue(mockAdmin),
+                },
                 user: {
                   count: jest.fn().mockResolvedValue(10),
                   findMany: jest.fn().mockResolvedValue([]),
@@ -65,14 +68,19 @@ describe('AdminService', () => {
                 },
                 subscription: {
                   count: jest.fn().mockResolvedValue(3),
+                  groupBy: jest.fn().mockResolvedValue([{ plan_id: 'plan-uuid-1', _count: { id: 3 } }]),
                   findUnique: jest.fn().mockResolvedValue({ id: 'sub-uuid-1', status: 'TRIAL', tenant_id: 'tenant-uuid-1' }),
                   update: jest.fn().mockResolvedValue({ id: 'sub-uuid-1', status: 'ACTIVE' }),
                 },
                 auditLog: {
                   create: jest.fn().mockResolvedValue({}),
+                  findMany: jest.fn().mockResolvedValue([]),
                 },
               }),
             ),
+            plan: {
+              findMany: jest.fn().mockResolvedValue([{ id: 'plan-uuid-1', name: 'BASIC' }]),
+            },
             $queryRaw: jest.fn().mockResolvedValue([{ failed_login_attempts: 0, lockout_until: null }]),
             $executeRaw: jest.fn().mockResolvedValue(undefined),
           },
@@ -204,10 +212,27 @@ describe('AdminService', () => {
 
   describe('updateSubscription', () => {
     it('should update subscription status', async () => {
-      const result = await service.updateSubscription('sub-uuid-1', 'ACTIVE', 'admin-uuid-1');
+      const result = await service.updateSubscription('sub-uuid-1', 'ACTIVE' as any, 'admin-uuid-1');
 
       expect(mockPrisma.runWithoutRls).toHaveBeenCalled();
       expect(result.status).toBe('ACTIVE');
+    });
+
+    it('should throw NotFoundException when subscription is missing', async () => {
+      const tx = {
+        subscription: {
+          findUnique: jest.fn().mockResolvedValue(null),
+          update: jest.fn(),
+        },
+        auditLog: {
+          create: jest.fn(),
+        },
+      };
+      mockPrisma.runWithoutRls.mockImplementation((fn: any) => fn(tx));
+
+      await expect(service.updateSubscription('missing-sub', 'ACTIVE' as any, 'admin-uuid-1')).rejects.toThrow(NotFoundException);
+      expect(tx.subscription.update).not.toHaveBeenCalled();
+      expect(tx.auditLog.create).not.toHaveBeenCalled();
     });
   });
 });

@@ -189,8 +189,8 @@ export class AuthService {
       const lockoutUntil = newFailedAttempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
 
       await this.prisma.runWithoutRls((tx) =>
-        tx.user.update({
-          where: { id: user.id },
+        tx.user.updateMany({
+          where: { id: user.id, tenant_id: user.tenant_id },
           data: {
             failed_login_attempts: newFailedAttempts,
             lockout_until: lockoutUntil,
@@ -217,8 +217,8 @@ export class AuthService {
 
     if (user.failed_login_attempts > 0 || user.lockout_until) {
       await this.prisma.runWithoutRls((tx) =>
-        tx.user.update({
-          where: { id: user.id },
+        tx.user.updateMany({
+          where: { id: user.id, tenant_id: user.tenant_id },
           data: {
             failed_login_attempts: 0,
             lockout_until: null,
@@ -310,8 +310,8 @@ export class AuthService {
       // Remove used recovery code
       const updatedCodes = hashedCodes.filter((_, i) => i !== matchIndex);
       await this.prisma.runWithoutRls((tx) =>
-        tx.user.update({
-          where: { id: user.id },
+        tx.user.updateMany({
+          where: { id: user.id, tenant_id: user.tenant_id },
           data: { mfa_recovery_codes: updatedCodes },
         }),
       );
@@ -351,8 +351,8 @@ export class AuthService {
     const expires = new Date(Date.now() + 60 * 60 * 1000);
 
     await this.prisma.runWithoutRls((tx) =>
-      tx.user.update({
-        where: { id: user.id },
+      tx.user.updateMany({
+        where: { id: user.id, tenant_id: user.tenant_id },
         data: {
           password_reset_token: resetHash,
           password_reset_expires: expires,
@@ -386,8 +386,8 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(dto.password, 12);
 
     await this.prisma.runWithoutRls((tx) =>
-      tx.user.update({
-        where: { id: user.id },
+      tx.user.updateMany({
+        where: { id: user.id, tenant_id: user.tenant_id },
         data: {
           password_hash: passwordHash,
           password_reset_token: null,
@@ -419,8 +419,8 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(dto.newPassword, 12);
 
     await this.prisma.runWithoutRls((tx) =>
-      tx.user.update({
-        where: { id: userId },
+      tx.user.updateMany({
+        where: { id: userId, tenant_id: user.tenant_id },
         data: {
           password_hash: passwordHash,
           refresh_token_hash: null,
@@ -449,8 +449,8 @@ export class AuthService {
     const encryptedSecret = encryptMfaSecret(secret, mfaEncryptionKey);
 
     await this.prisma.runWithoutRls((tx) =>
-      tx.user.update({
-        where: { id: userId },
+      tx.user.updateMany({
+        where: { id: userId, tenant_id: user.tenant_id },
         data: { mfa_secret: encryptedSecret },
       }),
     );
@@ -482,8 +482,8 @@ export class AuthService {
     const hashedCodes = await Promise.all(recoveryCodes.map((c) => bcrypt.hash(c, 12)));
 
     await this.prisma.runWithoutRls((tx) =>
-      tx.user.update({
-        where: { id: userId },
+      tx.user.updateMany({
+        where: { id: userId, tenant_id: user.tenant_id },
         data: { mfa_enabled: true, mfa_recovery_codes: hashedCodes },
       }),
     );
@@ -532,8 +532,8 @@ export class AuthService {
     }
 
     await this.prisma.runWithoutRls((tx) =>
-      tx.user.update({
-        where: { id: userId },
+      tx.user.updateMany({
+        where: { id: userId, tenant_id: user.tenant_id },
         data: { mfa_enabled: false, mfa_secret: null, mfa_recovery_codes: [] },
       }),
     );
@@ -585,12 +585,14 @@ export class AuthService {
       }),
     );
 
-    await this.prisma.runWithoutRls((tx) =>
-      tx.user.update({
-        where: { id: userId },
-        data: { refresh_token_hash: null },
-      }),
-    );
+    if (user) {
+      await this.prisma.runWithoutRls((tx) =>
+        tx.user.updateMany({
+          where: { id: userId, tenant_id: user.tenant_id },
+          data: { refresh_token_hash: null },
+        }),
+      );
+    }
 
     // Audit log: logout
     if (user) {
@@ -624,8 +626,8 @@ export class AuthService {
 
     const refreshHash = await bcrypt.hash(refreshToken, 12);
     await this.prisma.runWithoutRls((tx) =>
-      tx.user.update({
-        where: { id: userId },
+      tx.user.updateMany({
+        where: { id: userId, tenant_id: tenantId },
         data: { refresh_token_hash: refreshHash },
       }),
     );

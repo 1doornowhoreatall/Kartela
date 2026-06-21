@@ -202,7 +202,7 @@ export class EmrService {
     if (dto.follow_up_date !== undefined) data.follow_up_date = dto.follow_up_date ? new Date(dto.follow_up_date) : null;
 
     if (dto.diagnoses) {
-      await this.prisma.client.diagnosis.deleteMany({ where: { soap_note_id: id } });
+      await this.prisma.client.diagnosis.deleteMany({ where: { soap_note_id: note.id, tenant_id: tenantId } });
       data.diagnoses = {
         create: dto.diagnoses.map((diag) => ({
           tenant_id: tenantId,
@@ -214,17 +214,22 @@ export class EmrService {
       };
     }
 
-    return this.prisma.client.sOAPNote.update({
-      where: { id: note.id },
+    await this.prisma.client.sOAPNote.updateMany({
+      where: { id: note.id, tenant_id: tenantId },
       data,
-      include: { diagnoses: true },
     });
+
+    return this.findSoapNote(tenantId, note.id);
   }
 
   async deleteSoap(tenantId: string, id: string) {
     await this.findSoapNote(tenantId, id);
-    await this.prisma.client.diagnosis.deleteMany({ where: { soap_note_id: id } });
-    return this.prisma.client.sOAPNote.delete({ where: { id } });
+    await this.prisma.client.$transaction([
+      this.prisma.client.diagnosis.deleteMany({ where: { soap_note_id: id, tenant_id: tenantId } }),
+      this.prisma.client.sOAPNote.deleteMany({ where: { id, tenant_id: tenantId } }),
+    ]);
+
+    return { success: true };
   }
 
   async findAppointments(tenantId: string) {

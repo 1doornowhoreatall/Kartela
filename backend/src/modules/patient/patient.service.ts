@@ -142,26 +142,32 @@ export class PatientService {
     // Check patient exists
     await this.findOne(tenantId, id);
 
-    return this.prisma.client.patient.update({
-      where: { id },
+    await this.prisma.client.patient.updateMany({
+      where: { id, tenant_id: tenantId },
       data: {
         ...dto,
         date_of_birth: dto.date_of_birth ? new Date(dto.date_of_birth) : undefined,
         updated_by: userId,
       },
     });
+
+    return this.findOne(tenantId, id);
   }
 
   async updateMedicalInfo(tenantId: string, patientId: string, dto: UpdateMedicalInfoDto, userId: string) {
     // Verify patient exists
     await this.findOne(tenantId, patientId);
 
-    return this.prisma.client.medicalInfo.update({
-      where: { patient_id: patientId },
+    await this.prisma.client.medicalInfo.updateMany({
+      where: { patient_id: patientId, tenant_id: tenantId },
       data: {
         ...dto,
         updated_by: userId,
       },
+    });
+
+    return this.prisma.client.medicalInfo.findFirst({
+      where: { patient_id: patientId, tenant_id: tenantId },
     });
   }
 

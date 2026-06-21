@@ -37,7 +37,8 @@ describe('AppointmentService', () => {
           findMany: jest.fn(),
           count: jest.fn(),
           update: jest.fn(),
-          delete: jest.fn(),
+          updateMany: jest.fn(),
+          deleteMany: jest.fn(),
         },
         patient: {
           findFirst: jest.fn(),
@@ -152,15 +153,41 @@ describe('AppointmentService', () => {
     });
   });
 
+  describe('update', () => {
+    it('updates appointment with tenant scope and returns the reloaded appointment', async () => {
+      mockPrisma.client.appointment.findFirst
+        .mockResolvedValueOnce(mockAppointment)
+        .mockResolvedValueOnce({ ...mockAppointment, notes: 'Updated note' });
+      mockPrisma.client.appointment.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.update(tenantId, appointmentId, { notes: 'Updated note' }, 'user-uuid-1');
+
+      expect(mockPrisma.client.appointment.updateMany).toHaveBeenCalledWith({
+        where: { id: appointmentId, tenant_id: tenantId },
+        data: expect.objectContaining({ notes: 'Updated note', updated_by: 'user-uuid-1' }),
+      });
+      expect(result).toEqual({ ...mockAppointment, notes: 'Updated note' });
+    });
+  });
+
   describe('remove', () => {
-    it('should delete appointment', async () => {
+    it('should delete appointment with tenant scope', async () => {
       mockPrisma.client.appointment.findFirst.mockResolvedValue(mockAppointment);
-      mockPrisma.client.appointment.delete.mockResolvedValue(mockAppointment);
+      mockPrisma.client.appointment.deleteMany.mockResolvedValue({ count: 1 });
 
       const result = await service.remove(tenantId, appointmentId);
 
       expect(result).toEqual({ success: true });
-      expect(mockPrisma.client.appointment.delete).toHaveBeenCalledWith({ where: { id: appointmentId } });
+      expect(mockPrisma.client.appointment.deleteMany).toHaveBeenCalledWith({
+        where: { id: appointmentId, tenant_id: tenantId },
+      });
+    });
+
+    it('should throw NotFoundException if tenant-scoped delete misses after pre-check', async () => {
+      mockPrisma.client.appointment.findFirst.mockResolvedValue(mockAppointment);
+      mockPrisma.client.appointment.deleteMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.remove(tenantId, appointmentId)).rejects.toThrow(NotFoundException);
     });
 
     it('should throw NotFoundException for invalid id', async () => {

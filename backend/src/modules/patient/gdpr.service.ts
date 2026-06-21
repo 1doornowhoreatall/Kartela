@@ -114,8 +114,14 @@ export class GdprService {
 
     const deletedAt = new Date();
 
-    // Delete patient directly - FK cascades handle related data
-    await this.prisma.client.patient.delete({ where: { id: patientId } });
+    // Keep the tenant predicate on the destructive write so a stale ID cannot cross scopes.
+    const result = await this.prisma.client.patient.deleteMany({
+      where: { tenant_id: tenantId, id: patientId },
+    });
+
+    if (result.count === 0) {
+      return null;
+    }
 
     return {
       deleted_at: deletedAt.toISOString(),

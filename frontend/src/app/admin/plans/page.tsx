@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Layers, Plus, Pencil, CheckCircle2, XCircle } from 'lucide-react';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import adminApiClient from '@/lib/admin-api-client';
 import { toast } from '@/store/use-toast-store';
 
@@ -24,6 +25,8 @@ export default function AdminPlansPage() {
   const { t } = useTranslation();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
+  const [planToDeactivate, setPlanToDeactivate] = useState<Plan | null>(null);
+  const [deactivating, setDeactivating] = useState(false);
 
   const loadPlans = async () => {
     setLoading(true);
@@ -42,19 +45,34 @@ export default function AdminPlansPage() {
     loadPlans();
   }, []);
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm(t('admin.plans.deactivate_plan'))) return;
+  const handleDelete = async () => {
+    if (!planToDeactivate) return;
+    setDeactivating(true);
     try {
-      await adminApiClient.delete(`/admin/plans/${id}`);
+      await adminApiClient.delete(`/admin/plans/${planToDeactivate.id}`);
       toast.success(t('admin.plans.plan_deactivated'));
+      setPlanToDeactivate(null);
       loadPlans();
     } catch (err: any) {
       toast.error(err.response?.data?.message || t('admin.plans.failed_deactivate'));
+    } finally {
+      setDeactivating(false);
     }
   };
 
   return (
     <div>
+      <ConfirmDialog
+        isOpen={Boolean(planToDeactivate)}
+        onClose={() => setPlanToDeactivate(null)}
+        onConfirm={handleDelete}
+        title={t('admin.plans.deactivate', 'Deactivate plan')}
+        message={`${t('admin.plans.deactivate_plan')} ${planToDeactivate?.name ?? ''}`}
+        confirmLabel={t('admin.plans.deactivate', 'Deactivate')}
+        cancelLabel={t('common.cancel', 'Cancel')}
+        variant="warning"
+        loading={deactivating}
+      />
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-white">{t('admin.plans.subscription_plans')}</h1>
         <div className="flex items-center gap-3">
@@ -125,7 +143,7 @@ export default function AdminPlansPage() {
                       </Link>
                       {plan.is_active && (
                         <button
-                          onClick={() => handleDelete(plan.id)}
+                          onClick={() => setPlanToDeactivate(plan)}
                           className="text-xs font-medium text-red-400 hover:text-red-300 transition"
                         >
                           {t('admin.plans.deactivate')}

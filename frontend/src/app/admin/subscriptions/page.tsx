@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CreditCard, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import adminApiClient from '@/lib/admin-api-client';
 import { toast } from '@/store/use-toast-store';
 
@@ -23,6 +24,8 @@ export default function AdminSubscriptionsPage() {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  const [pendingStatusChange, setPendingStatusChange] = useState<{ subscription: Subscription; status: string } | null>(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
   useEffect(() => {
     adminApiClient
@@ -38,37 +41,37 @@ export default function AdminSubscriptionsPage() {
     return subscriptions.slice(start, start + PAGE_SIZE);
   }, [subscriptions, page]);
 
-  const updateStatus = async (id: string, status: string) => {
-    const sub = subscriptions.find((s) => s.id === id);
-    const confirmed = window.confirm(
-      `${t('admin.subscriptions.confirm_change')} "${sub?.tenant.name ?? ''}" ${t('admin.subscriptions.subscription_to')} ${status}?\n\n${
-        status === 'CANCELLED' || status === 'EXPIRED'
-          ? t('admin.subscriptions.this_will_revoke')
-          : status === 'ACTIVE'
-            ? t('admin.subscriptions.this_will_grant')
-            : ''
-      }`
-    );
-    if (!confirmed) {
-      setSubscriptions((prev) =>
-        prev.map((s) => (s.id === id ? { ...s } : s)),
-      );
-      return;
-    }
-
+  const updateStatus = async () => {
+    if (!pendingStatusChange) return;
+    const { subscription, status } = pendingStatusChange;
+    setUpdatingStatus(true);
     try {
-      await adminApiClient.patch(`/admin/subscriptions/${id}`, { status });
+      await adminApiClient.patch(`/admin/subscriptions/${subscription.id}`, { status });
       setSubscriptions((prev) =>
-        prev.map((s) => (s.id === id ? { ...s, status } : s)),
+        prev.map((item) => (item.id === subscription.id ? { ...item, status } : item)),
       );
       toast.success(t('admin.subscriptions.subscription_updated'));
+      setPendingStatusChange(null);
     } catch {
       toast.error(t('admin.subscriptions.failed_update'));
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
   return (
     <div>
+      <ConfirmDialog
+        isOpen={Boolean(pendingStatusChange)}
+        onClose={() => setPendingStatusChange(null)}
+        onConfirm={updateStatus}
+        title={t('admin.subscriptions.status', 'Status')}
+        message={`${t('admin.subscriptions.confirm_change')} "${pendingStatusChange?.subscription.tenant.name ?? ''}" ${t('admin.subscriptions.subscription_to')} ${pendingStatusChange?.status ?? ''}?\n\n${pendingStatusChange?.status === 'CANCELLED' || pendingStatusChange?.status === 'EXPIRED' ? t('admin.subscriptions.this_will_revoke') : pendingStatusChange?.status === 'ACTIVE' ? t('admin.subscriptions.this_will_grant') : ''}`}
+        confirmLabel={t('common.confirm', 'Confirm')}
+        cancelLabel={t('common.cancel', 'Cancel')}
+        variant={pendingStatusChange?.status === 'CANCELLED' || pendingStatusChange?.status === 'EXPIRED' ? 'danger' : 'warning'}
+        loading={updatingStatus}
+      />
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-white">{t('admin.subscriptions.subscriptions')}</h1>
         <span className="text-sm text-slate-400">{subscriptions.length} {t('admin.subscriptions.total')}</span>
@@ -125,7 +128,7 @@ export default function AdminSubscriptionsPage() {
                     <td className="px-4 py-3">
                       <select
                         value={sub.status}
-                        onChange={(e) => updateStatus(sub.id, e.target.value)}
+                        onChange={(e) => setPendingStatusChange({ subscription: sub, status: e.target.value })}
                         className="rounded-md border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-white focus:border-sky-500 focus:outline-none"
                       >
                         <option value="TRIAL">TRIAL</option>

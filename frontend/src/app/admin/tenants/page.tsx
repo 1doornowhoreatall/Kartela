@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { Building2, Loader2, CheckCircle2, XCircle, Plus, Pencil, ChevronLeft, ChevronRight } from 'lucide-react';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import adminApiClient from '@/lib/admin-api-client';
 import { toast } from '@/store/use-toast-store';
 
@@ -26,6 +27,8 @@ export default function AdminTenantsPage() {
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
+  const [tenantToToggle, setTenantToToggle] = useState<Tenant | null>(null);
+  const [updatingTenant, setUpdatingTenant] = useState(false);
 
   useEffect(() => {
     adminApiClient
@@ -41,31 +44,37 @@ export default function AdminTenantsPage() {
     return tenants.slice(start, start + PAGE_SIZE);
   }, [tenants, page]);
 
-  const toggleActive = async (id: string, current: boolean) => {
-    const tenant = tenants.find((t) => t.id === id);
-    const action = current ? 'suspend' : 'activate';
-    const confirmed = window.confirm(
-      `${current ? t('admin.tenants.confirm_suspend') : t('admin.tenants.confirm_activate')} "${tenant?.name ?? ''}"?\n\n${
-        current
-          ? t('admin.tenants.this_will_disable')
-          : t('admin.tenants.this_will_restore')
-      }`
-    );
-    if (!confirmed) return;
-
+  const toggleActive = async () => {
+    if (!tenantToToggle) return;
+    const { id, is_active: current } = tenantToToggle;
+    setUpdatingTenant(true);
     try {
       await adminApiClient.patch(`/admin/tenants/${id}`, { is_active: !current });
       setTenants((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, is_active: !current } : t)),
+        prev.map((tenant) => (tenant.id === id ? { ...tenant, is_active: !current } : tenant)),
       );
       toast.success(current ? t('admin.tenants.clinic_suspended') : t('admin.tenants.clinic_activated'));
+      setTenantToToggle(null);
     } catch {
       toast.error(current ? t('admin.tenants.failed_suspend') : t('admin.tenants.failed_activate'));
+    } finally {
+      setUpdatingTenant(false);
     }
   };
 
   return (
     <div>
+      <ConfirmDialog
+        isOpen={Boolean(tenantToToggle)}
+        onClose={() => setTenantToToggle(null)}
+        onConfirm={toggleActive}
+        title={tenantToToggle?.is_active ? t('admin.tenants.suspend', 'Suspend clinic') : t('admin.tenants.activate', 'Activate clinic')}
+        message={`${tenantToToggle?.is_active ? t('admin.tenants.confirm_suspend') : t('admin.tenants.confirm_activate')} "${tenantToToggle?.name ?? ''}"?\n\n${tenantToToggle?.is_active ? t('admin.tenants.this_will_disable') : t('admin.tenants.this_will_restore')}`}
+        confirmLabel={tenantToToggle?.is_active ? t('admin.tenants.suspend', 'Suspend') : t('admin.tenants.activate', 'Activate')}
+        cancelLabel={t('common.cancel', 'Cancel')}
+        variant={tenantToToggle?.is_active ? 'danger' : 'warning'}
+        loading={updatingTenant}
+      />
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-white">{t('admin.tenants.clinics')}</h1>
         <div className="flex items-center gap-3">
@@ -135,7 +144,7 @@ export default function AdminTenantsPage() {
                           <Pencil className="h-3.5 w-3.5" /> {t('admin.tenants.edit')}
                         </Link>
                         <button
-                          onClick={() => toggleActive(tenant.id, tenant.is_active)}
+                          onClick={() => setTenantToToggle(tenant)}
                           className="text-xs font-medium text-sky-400 hover:text-sky-300 transition"
                         >
                           {tenant.is_active ? t('admin.tenants.suspend') : t('admin.tenants.activate')}

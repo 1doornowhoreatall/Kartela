@@ -54,6 +54,7 @@
     "sanitize-html": "^2.17.5"
   },
   "devDependencies": {
+    "@nestjs/cli": "^11.0.23",
     "@nestjs/schematics": "^11.1.0",
     "@nestjs/testing": "^11.1.27",
     "@types/bcrypt": "^5.0.2",
@@ -77,8 +78,7 @@
     "ts-loader": "^9.5.0",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
-    "typescript": "^5.5.0",
-    "@nestjs/cli": "^11.0.23"
+    "typescript": "^5.5.0"
   },
   "jest": {
     "moduleFileExtensions": [
@@ -109,6 +109,7 @@
     "multer": "2.2.0",
     "qs": "6.15.2",
     "js-yaml": "4.2.0",
-    "@hono/node-server": "2.0.5"
+    "@hono/node-server": "2.0.5",
+    "lodash": "4.18.1"
   }
 }
