@@ -4,6 +4,33 @@ import path from 'node:path';
 const root = process.cwd();
 const checks = [
   {
+    file: 'frontend/src/components/dashboard/soap-page.tsx',
+    pattern: /Failed to generate SOAP note|Failed to translate EMR note|Error occurred while saving EMR data|placeholder="p\.sh\./,
+    message: 'SOAP workflow errors and medication placeholders must use i18n t() keys.',
+  },
+
+
+  {
+    file: 'frontend/src/app/admin/subscriptions/page.tsx',
+    pattern: /\bwindow\.confirm\s*\(/,
+    message: 'Admin subscriptions must use ConfirmDialog instead of native confirm().',
+  },
+  {
+    file: 'frontend/src/app/admin/plans/page.tsx',
+    pattern: /\bwindow\.confirm\s*\(/,
+    message: 'Admin plans must use ConfirmDialog instead of native confirm().',
+  },
+  {
+    file: 'frontend/src/app/admin/tenants/page.tsx',
+    pattern: /\bwindow\.confirm\s*\(/,
+    message: 'Admin tenants must use ConfirmDialog instead of native confirm().',
+  },
+  {
+    file: 'frontend/src/app/admin/users/page.tsx',
+    pattern: /\bwindow\.confirm\s*\(/,
+    message: 'Admin users must use ConfirmDialog instead of native confirm().',
+  },
+  {
     file: 'frontend/src/components/dashboard/billing-page.tsx',
     pattern: /\b(?:window\.)?confirm\s*\(/,
     message: 'Billing must use the shared ConfirmDialog instead of native confirm().',
@@ -32,6 +59,11 @@ const checks = [
     file: 'frontend/src/app/dashboard/labs/[id]/page.tsx',
     pattern: /toast\.(?:success|error|info|warning)\('\w/,
     message: 'Lab detail toast messages must use i18n t() keys.',
+  },
+  {
+    file: 'frontend/src/app/dashboard/prescriptions/page.tsx',
+    pattern: /Repeating prescription from|previous visit|Prescription repeated|Repeat Prescription|>Repeat</,
+    message: 'Repeat prescription workflow copy must use i18n t() keys.',
   },
 ];
 
