@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsEmail } from 'class-validator';
+import { IsString, IsOptional, IsEmail, IsObject } from 'class-validator';
 
 export class UpdateTenantDto {
   @IsOptional()
@@ -24,4 +24,17 @@ export class UpdateTenantDto {
   @IsOptional()
   @IsString()
   preferred_paper?: string;
+
+  @IsOptional()
+  @IsObject()
+  branding_config?: {
+    primary_color?: string;
+    secondary_color?: string;
+    tagline?: string;
+    footer_text?: string;
+  };
+
+  @IsOptional()
+  @IsString()
+  logo_data?: string;
 }

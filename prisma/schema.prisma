@@ -93,6 +93,24 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum NotificationType {
+  APPOINTMENT_REMINDER
+  APPOINTMENT_CONFIRMED
+  APPOINTMENT_CANCELLED
+  LAB_RESULT_READY
+  PRESCRIPTION_READY
+  PRESCRIPTION_SIGNED
+  INVOICE_ISSUED
+  PAYMENT_RECEIVED
+  SYSTEM_ANNOUNCEMENT
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+}
+
 model PlatformAdmin {
   id                   String    @id @default(uuid())
   email                String    @unique
@@ -167,12 +185,23 @@ model Tenant {
   subscriptions     Subscription[]
   subscription_payments SubscriptionPayment[]
   notifications     Notification[]
+  notification_preferences NotificationPreference[]
   sms_logs          SmsLog[]
   inventory_categories InventoryCategory[]
   inventory_items   InventoryItem[]
   inventory_movements InventoryMovement[]
 
-  preferred_paper  String             @default("A4") // "A4" | "A5" | "THERMAL_80MM" — per-clinic print preference
+  // Per-tenant PDF branding (logo_url, primary_color, secondary_color, tagline, footer_text)
+  pdf_branding      Json?             @default("{}")
+
+  // Clinic contact info for PDFs and branding
+  clinic_phone      String?
+  clinic_email      String?
+  clinic_website    String?
+  clinic_address    String?
+  clinic_logo_url   String?           @db.Text
+
+  preferred_paper   String            @default("A4") // "A4" | "A5" | "THERMAL_80MM"
 
   @@map("tenants")
 }
@@ -210,6 +239,7 @@ model User {
   ordered_images     ImagingOrder[]     @relation("ImagingOrdersCreated")
   appointments       Appointment[]      @relation("DoctorAppointments")
   notifications      Notification[]
+  notification_preferences NotificationPreference[]
   inventory_movements InventoryMovement[]
 
   @@unique([tenant_id, username])
@@ -821,21 +851,42 @@ enum SmsStatus {
 }
 
 model Notification {
-  id         String   @id @default(uuid())
+  id         String           @id @default(uuid())
   tenant_id  String
   user_id    String
-  type       String   // APPOINTMENT_REMINDER, LAB_RESULT, PRESCRIPTION_READY, SYSTEM
+  type       NotificationType @default(SYSTEM_ANNOUNCEMENT)
   title      String
   message    String
-  is_read    Boolean  @default(false)
+  is_read    Boolean          @default(false)
   metadata   Json?
-  created_at DateTime @default(now())
+  created_at DateTime         @default(now())
 
-  tenant     Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  tenant Tenant      @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([user_id])
   @@index([user_id, is_read])
   @@map("notifications")
+}
+
+model NotificationPreference {
+  id              String             @id @default(uuid())
+  tenant_id       String
+  user_id         String             @unique
+  channel         NotificationChannel @default(IN_APP)
+  enabled         Boolean            @default(true)
+  appointment_reminder Boolean       @default(true)
+  lab_results       Boolean          @default(true)
+  prescriptions     Boolean          @default(true)
+  billing          Boolean           @default(true)
+  system           Boolean           @default(true)
+  created_at       DateTime          @default(now())
+  updated_at       DateTime          @updatedAt
+
+  tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([tenant_id])
+  @@map("notification_preferences")
 }

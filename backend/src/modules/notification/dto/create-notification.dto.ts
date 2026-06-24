@@ -1,4 +1,5 @@
-import { IsNotEmpty, IsString, IsOptional, IsObject, IsUUID } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsObject, IsUUID, IsEnum } from 'class-validator';
+import { NotificationType } from '@prisma/client';
 
 export class CreateNotificationDto {
   @IsNotEmpty({ message: 'User ID is required' })
@@ -6,8 +7,8 @@ export class CreateNotificationDto {
   user_id!: string;
 
   @IsNotEmpty({ message: 'Notification type is required' })
-  @IsString()
-  type!: string;
+  @IsEnum(NotificationType)
+  type!: NotificationType;
 
   @IsNotEmpty({ message: 'Title is required' })
   @IsString()

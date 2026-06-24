@@ -12,7 +12,7 @@ i18n
       en: { common: enCommon },
       sq: { common: sqCommon },
     },
-    fallbackLng: 'en',
+    fallbackLng: 'sq',
     supportedLngs: ['en', 'sq'],
     ns: ['common'],
     defaultNS: 'common',

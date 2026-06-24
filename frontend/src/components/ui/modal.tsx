@@ -16,6 +16,24 @@ export default function Modal({ isOpen, onClose, title, children, maxWidth = 'ma
   const contentRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
+  // Body scroll lock on mobile when modal opens
+  useEffect(() => {
+    if (isOpen) {
+      const scrollY = window.scrollY;
+      document.body.style.overflow = 'hidden';
+      document.body.style.position = 'fixed';
+      document.body.style.top = `-${scrollY}px`;
+      document.body.style.width = '100%';
+      return () => {
+        document.body.style.overflow = '';
+        document.body.style.position = '';
+        document.body.style.top = '';
+        document.body.style.width = '';
+        window.scrollTo(0, scrollY);
+      };
+    }
+  }, [isOpen]);
+
   useEffect(() => {
     if (isOpen) {
       previousFocusRef.current = document.activeElement as HTMLElement;
@@ -64,20 +82,24 @@ export default function Modal({ isOpen, onClose, title, children, maxWidth = 'ma
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={title ? 'modal-title' : undefined}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
     >
       <div
         ref={contentRef}
         tabIndex={-1}
-        className={`w-full ${maxWidth} rounded-2xl bg-white dark:bg-slate-900 shadow-2xl outline-none max-h-[90vh] overflow-y-auto`}
+        className={`w-full ${maxWidth} rounded-2xl bg-white dark:bg-slate-900 shadow-2xl outline-none max-h-[90vh] sm:max-h-[85vh] overflow-y-auto`}
       >
         {title && (
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-4">
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h3>
+          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-4 shrink-0">
+            <h3 id="modal-title" className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h3>
             <button
               onClick={onClose}
               className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors"
+              aria-label="Mbyll modalin"
             >
               <X className="h-5 w-5" />
             </button>
