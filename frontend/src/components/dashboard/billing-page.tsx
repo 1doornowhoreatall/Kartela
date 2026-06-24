@@ -6,6 +6,7 @@ import apiClient from '@/lib/api-client';
 import { toast } from '@/store/use-toast-store';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import ShareButton from '@/components/ui/share-button';
 import {
   Receipt,
   Plus,
@@ -56,7 +57,9 @@ export default function BillingPage() {
  const [errorMsg, setErrorMsg] = useState('');
  const [draftSuccess, setDraftSuccess] = useState(false);
  const [downloadingPdf, setDownloadingPdf] = useState(false);
-  const [downloadingThermal, setDownloadingThermal] = useState(false);
+ const [downloadingThermal, setDownloadingThermal] = useState(false);
+ const [shareBlob, setShareBlob] = useState<Blob | null>(null);
+ const [shareInvoiceId, setShareInvoiceId] = useState<string | null>(null);
  const [voidingId, setVoidingId] = useState<string | null>(null);
  const [voidConfirmId, setVoidConfirmId] = useState<string | null>(null);
 
@@ -142,6 +145,9 @@ export default function BillingPage() {
        responseType: 'blob',
      });
      const blob = new Blob([response.data], { type: 'application/pdf' });
+     // Cache for sharing
+     setShareBlob(blob);
+     setShareInvoiceId(invoiceId);
      const url = window.URL.createObjectURL(blob);
      // Use programmatic anchor download instead of window.open to avoid
      // popup blockers and ensure the file is downloaded rather than previewed.
@@ -615,6 +621,14 @@ export default function BillingPage() {
      )}
      PDF
     </button>
+
+    <ShareButton
+     pdfBlob={shareInvoiceId === inv.id ? shareBlob : null}
+     filename={`invoice-${inv.id}.pdf`}
+     shareTitle={`Invoice ${inv.invoice_number || inv.id.slice(0, 8)}`}
+     label="Share"
+     disabled={downloadingPdf}
+    />
 
     {inv.fiscal_code && !inv.fiscal_code.startsWith('VOID_') && (
      <button
