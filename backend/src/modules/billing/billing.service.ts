@@ -4,7 +4,7 @@ import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import { UpdateInvoiceDto } from './dto/update-invoice.dto.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { InvoiceStatus, PaymentMethod } from '@prisma/client';
-import { FISCALIZATION_PROVIDER, FiscalizationProvider } from './providers/fiscalization.provider.js';
+import { FISCALIZATION_PROVIDER, FiscalizationProvider, FiscalizationResult } from './providers/fiscalization.provider.js';
 import * as crypto from 'crypto';
 
 @Injectable()
@@ -101,7 +101,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     }
 
     const issuedAt = new Date();
-    let fiscalization: Awaited<ReturnType<typeof this.fiscalizationProvider.fiscalize>> | null = null;
+    let fiscalization: FiscalizationResult | null = null;
     let fiscalizationError: Error | null = null;
 
     // ── Attempt fiscalization with exponential-backoff retries ─────────────────
