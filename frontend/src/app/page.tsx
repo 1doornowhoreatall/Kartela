@@ -209,7 +209,7 @@ export default function LandingPage() {
     <div className="min-h-screen bg-white overflow-x-hidden">
       {/* Navigation */}
       <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 max-w-[100vw] ${
           scrolled
             ? 'bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm'
             : 'bg-transparent'
@@ -218,7 +218,8 @@ export default function LandingPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between">
             <Link href="/" className="flex-shrink-0">
-              <Logo size="md" showText />
+              <Logo size="md" showText className="hidden sm:flex" />
+              <Logo size="sm" showText className="sm:hidden" />
             </Link>
             <nav className="hidden md:flex items-center gap-8">
               {navLinks.map((link) => (
@@ -358,8 +359,8 @@ export default function LandingPage() {
           </motion.div>
         </div>
 
-        <motion.div style={{ y: heroY, opacity: heroOpacity }} className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-32 lg:py-0">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
+        <motion.div style={{ y: heroY, opacity: heroOpacity }} className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 lg:py-0">
+          <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
             {/* Left Content */}
             <motion.div
               initial={{ opacity: 0, x: -30 }}
@@ -438,7 +439,7 @@ export default function LandingPage() {
               initial={{ opacity: 0, x: 30 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.6, delay: 0.3 }}
-              className="relative"
+              className="relative overflow-hidden"
             >
               {/* Dashboard Preview Card */}
               <div className="relative rounded-2xl bg-white border border-slate-200 shadow-2xl shadow-sky-500/10 p-6 overflow-hidden">
