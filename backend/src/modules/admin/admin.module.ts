@@ -18,6 +18,6 @@ if (!adminSecret) throw new Error('ADMIN_JWT_SECRET or JWT_SECRET must be set');
   ],
   controllers: [AdminController],
   providers: [AdminService, PlatformAdminGuard, PrismaService, ConfigService],
-  exports: [PlatformAdminGuard],
+  exports: [PlatformAdminGuard, JwtModule],
 })
 export class AdminModule {}
