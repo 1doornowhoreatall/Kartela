@@ -58,6 +58,7 @@
     "patients": "Pacientët",
     "calendar": "Kalendari",
     "billing": "Faturimi",
+    "inventory": "Inventari",
     "prescriptions": "Recetat",
     "laboratories": "Laboratorët",
     "imaging": "Imazheria",
@@ -66,7 +67,8 @@
     "audit_trail": "Audit Trail",
     "users": "Menaxhimi i Stafit",
     "subscription": "Abonimi",
-    "telemedicine": "Telemedicina"
+    "telemedicine": "Telemedicina",
+    "sms": "SMS"
   },
   "login": {
     "signin": "Hyni në llogari",

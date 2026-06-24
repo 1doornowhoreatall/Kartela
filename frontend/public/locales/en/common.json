@@ -58,6 +58,7 @@
     "patients": "Patients",
     "calendar": "Calendar",
     "billing": "Billing",
+    "inventory": "Inventory",
     "prescriptions": "Prescriptions",
     "laboratories": "Laboratories",
     "imaging": "Imaging",
@@ -66,7 +67,8 @@
     "audit_trail": "Audit Trail",
     "users": "Staff Management",
     "subscription": "Subscription",
-    "telemedicine": "Telemedicine"
+    "telemedicine": "Telemedicine",
+    "sms": "SMS"
   },
   "login": {
     "signin": "Sign In to Account",

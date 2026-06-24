@@ -27,6 +27,7 @@ import {
   ChevronDown,
   Plus,
   ScanLine,
+  Package,
   Video,
   Sun,
   Moon,
@@ -94,6 +95,12 @@ const NAV_ITEMS = [
  href: '/dashboard/billing',
  icon: CreditCard,
  roles: ['CLINIC_OWNER', 'DOCTOR', 'RECEPTIONIST', 'ACCOUNTANT', 'SUPER_ADMIN', 'PATIENT'],
+ },
+ {
+ key: 'inventory',
+ href: '/dashboard/inventory',
+ icon: Package,
+ roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'ACCOUNTANT', 'SUPER_ADMIN'],
  },
  {
   key: 'laboratories',
