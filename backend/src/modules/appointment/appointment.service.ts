@@ -1,16 +1,20 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { AppointmentStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { AvailabilityService } from '../availability/availability.service.js';
+import { NotificationService } from '../notification/notification.service.js';
 
 @Injectable()
 export class AppointmentService {
+  private readonly logger = new Logger(AppointmentService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly availability: AvailabilityService,
+    private readonly notifications: NotificationService,
   ) {}
 
   async create(tenantId: string, dto: CreateAppointmentDto, createdById: string) {
@@ -28,7 +32,7 @@ export class AppointmentService {
 
     await this.ensureNoOverlap(tenantId, dto.doctor_id, scheduledAt, duration);
 
-    return this.prisma.client.appointment.create({
+    const appointment = await this.prisma.client.appointment.create({
       data: {
         tenant_id: tenantId,
         patient_id: dto.patient_id,
@@ -48,6 +52,19 @@ export class AppointmentService {
         },
       },
     });
+
+    // Fire notifications (fire-and-forget)
+    void this.notifyDoctorAndPatient(
+      tenantId,
+      appointment.doctor_id,
+      dto.patient_id,
+      'APPOINTMENT_BOOKED',
+      'New Appointment',
+      `Appointment booked for ${appointment.patient.full_name} on ${appointment.scheduled_at.toLocaleString()}`,
+      { appointment_id: appointment.id },
+    );
+
+    return appointment;
   }
 
   async findAll(tenantId: string, startDate?: string, endDate?: string, doctorId?: string, pagination?: PaginationDto, user?: { role: string; patient_id?: string | null }): Promise<PaginatedResponse<any>> {
@@ -161,7 +178,22 @@ export class AppointmentService {
       },
     });
 
-    return this.findOne(tenantId, id);
+    const updated = await this.findOne(tenantId, id);
+
+    // Fire notification if appointment was cancelled
+    if (dto.status === AppointmentStatus.CANCELLED && existing.status !== AppointmentStatus.CANCELLED) {
+      void this.notifyDoctorAndPatient(
+        tenantId,
+        existing.doctor_id,
+        existing.patient_id,
+        'APPOINTMENT_CANCELLED',
+        'Appointment Cancelled',
+        `Appointment on ${new Date(existing.scheduled_at).toLocaleString()} has been cancelled`,
+        { appointment_id: id },
+      );
+    }
+
+    return updated;
   }
 
   async remove(tenantId: string, id: string) {
@@ -219,7 +251,20 @@ export class AppointmentService {
       },
     });
 
-    return this.findOne(tenantId, id);
+    const updated = await this.findOne(tenantId, id);
+
+    // Fire notification for reschedule
+    void this.notifyDoctorAndPatient(
+      tenantId,
+      newDoctorId,
+      appointment.patient_id,
+      'APPOINTMENT_RESCHEDULED',
+      'Appointment Rescheduled',
+      `Appointment rescheduled to ${updated.scheduled_at.toLocaleString()}`,
+      { appointment_id: id },
+    );
+
+    return updated;
   }
 
   private async ensureNoOverlap(
@@ -265,6 +310,48 @@ export class AppointmentService {
     });
     if (!doctor) {
       throw new BadRequestException('Selected doctor is not active in this clinic');
+    }
+  }
+
+  /**
+   * Fire-and-forget: notify both doctor and patient.
+   * Patient notifications go to the patient's linked user account if one exists.
+   */
+  private async notifyDoctorAndPatient(
+    tenantId: string,
+    doctorId: string,
+    patientId: string,
+    type: string,
+    title: string,
+    message: string,
+    metadata?: Record<string, any>,
+  ) {
+    try {
+      // Notify doctor
+      await this.notifications.create(tenantId, {
+        user_id: doctorId,
+        type,
+        title,
+        message,
+        metadata,
+      });
+
+      // Find patient's linked user account (via User.patient_id) and notify them too
+      const linkedUser = await this.prisma.client.user.findFirst({
+        where: { patient_id: patientId, tenant_id: tenantId, is_active: true },
+        select: { id: true },
+      });
+      if (linkedUser?.id && linkedUser.id !== doctorId) {
+        await this.notifications.create(tenantId, {
+          user_id: linkedUser.id,
+          type,
+          title,
+          message,
+          metadata,
+        });
+      }
+    } catch (error) {
+      this.logger.error(`Failed to send notification (type=${type})`, error);
     }
   }
 }
