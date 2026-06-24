@@ -9,16 +9,7 @@ import { Users, Plus, Loader2, X, AlertCircle, ShieldCheck, Trash2, Mail, Phone,
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
 
-const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: 'Super Admin',
-  CLINIC_OWNER: 'Clinic Owner',
-  DOCTOR: 'Doctor',
-  NURSE: 'Nurse',
-  RECEPTIONIST: 'Receptionist',
-  LABORATORY_STAFF: 'Lab Staff',
-  ACCOUNTANT: 'Accountant',
-  PATIENT: 'Patient',
-};
+const ROLE_KEYS = ['SUPER_ADMIN', 'CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'LABORATORY_STAFF', 'ACCOUNTANT', 'PATIENT'] as const;
 
 const ROLE_COLORS: Record<string, string> = {
   SUPER_ADMIN: 'bg-purple-500 text-purple-600',
@@ -224,7 +215,7 @@ export default function UsersPage() {
                     <td className="px-6 py-4">
                       <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${ROLE_COLORS[user.role] || 'bg-slate-500 text-slate-600'}`}>
                         <ShieldCheck className="w-3 h-3" />
-                        {ROLE_LABELS[user.role] || user.role}
+                        {String(t(`users.roles.${user.role}`, user.role))}
                       </span>
                     </td>
                     <td className="px-6 py-4">
@@ -341,8 +332,8 @@ export default function UsersPage() {
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                   className="w-full rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                 >
-                  {Object.entries(ROLE_LABELS).map(([key, label]) => (
-                    <option key={key} value={key}>{label}</option>
+                  {ROLE_KEYS.map((key) => (
+                    <option key={key} value={key}>{t(`users.roles.${key}`, key)}</option>
                   ))}
                 </select>
               </div>
@@ -440,8 +431,8 @@ export default function UsersPage() {
                   onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
                   className="w-full rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                 >
-                  {Object.entries(ROLE_LABELS).map(([key, label]) => (
-                    <option key={key} value={key}>{label}</option>
+                  {ROLE_KEYS.map((key) => (
+                    <option key={key} value={key}>{t(`users.roles.${key}`, key)}</option>
                   ))}
                 </select>
               </div>

@@ -977,7 +977,17 @@
     "th_status": "Status",
     "th_actions": "Actions",
     "add_user": "Add Staff Member",
-    "add_user_subtitle": "Add a new team member to your clinic"
+    "add_user_subtitle": "Add a new team member to your clinic",
+    "roles": {
+      "SUPER_ADMIN": "Super Admin",
+      "CLINIC_OWNER": "Clinic Owner",
+      "DOCTOR": "Doctor",
+      "NURSE": "Nurse",
+      "RECEPTIONIST": "Receptionist",
+      "LABORATORY_STAFF": "Lab Staff",
+      "ACCOUNTANT": "Accountant",
+      "PATIENT": "Patient"
+    }
   },
   "subscription": {
     "title": "Subscription",
