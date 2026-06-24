@@ -78,7 +78,7 @@ export class GoogleAuthService {
             name: payload.name ? `${payload.name} Clinic` : 'Google Clinic',
             email,
             fiscal_code: `G${Date.now().toString(36).toUpperCase()}`,
-            subscription_plan: 'FREE',
+            subscription_plan: 'PRO',
             email_verified: true,
             email_verified_at: new Date(),
             terms_accepted: true,
@@ -98,17 +98,17 @@ export class GoogleAuthService {
           },
         });
 
-        const freePlan = await tx.plan.findFirst({
-          where: { name: 'FREE' },
+        const plan = await tx.plan.findFirst({
+          where: { name: 'PRO' },
         });
-        if (freePlan) {
+        if (plan) {
           const now = new Date();
           const periodEnd = new Date();
           periodEnd.setMonth(now.getMonth() + 1);
           await tx.subscription.create({
             data: {
               tenant_id: newTenant.id,
-              plan_id: freePlan.id,
+              plan_id: plan.id,
               status: 'ACTIVE',
               amount: 0,
               currency: 'ALL',

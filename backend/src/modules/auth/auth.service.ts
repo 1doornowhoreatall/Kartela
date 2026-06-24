@@ -71,7 +71,7 @@ export class AuthService {
           name: dto.clinic_name,
           fiscal_code: dto.fiscal_code,
           email: dto.email,
-          subscription_plan: 'FREE',
+          subscription_plan: 'PRO',
           verification_token: verificationToken,
           verification_token_expires: verificationTokenExpires,
           terms_accepted: dto.accept_terms || false,

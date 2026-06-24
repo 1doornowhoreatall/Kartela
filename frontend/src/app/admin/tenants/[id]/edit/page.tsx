@@ -8,7 +8,7 @@ import { ArrowLeft, Building2, Loader2 } from 'lucide-react';
 import adminApiClient from '@/lib/admin-api-client';
 import { toast } from '@/store/use-toast-store';
 
-const SUBSCRIPTION_PLANS = ['FREE', 'BASIC', 'PREMIUM', 'ENTERPRISE'];
+const SUBSCRIPTION_PLANS = ['PRO', 'FREE', 'BASIC', 'PREMIUM', 'ENTERPRISE'];
 
 export default function AdminEditTenantPage() {
   const { t } = useTranslation();
@@ -24,7 +24,7 @@ export default function AdminEditTenantPage() {
     fiscal_code: '',
     phone: '',
     address: '',
-    subscription_plan: 'FREE',
+    subscription_plan: 'PRO',
     is_active: true,
   });
 
@@ -40,7 +40,7 @@ export default function AdminEditTenantPage() {
             fiscal_code: tenant.fiscal_code || '',
             phone: tenant.phone || '',
             address: tenant.address || '',
-            subscription_plan: tenant.subscription_plan || 'FREE',
+            subscription_plan: tenant.subscription_plan || 'PRO',
             is_active: tenant.is_active ?? true,
           });
         } else {
