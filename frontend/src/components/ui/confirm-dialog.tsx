@@ -9,6 +9,7 @@ interface ConfirmDialogProps {
   open?: boolean;
   onClose: () => void;
   onCancel?: () => void;
+  onConfirm: () => void;
   title: string;
   message?: string;
   confirmLabel?: string;
@@ -23,6 +24,7 @@ export default function ConfirmDialog({
   open,
   onClose,
   onCancel,
+  onConfirm,
   title,
   message,
   confirmLabel = 'Confirm',
@@ -62,7 +64,7 @@ export default function ConfirmDialog({
             {cancelLabel}
           </button>
           <button
-            onClick={onClose}
+            onClick={onConfirm}
             disabled={loading}
             className={`min-h-[44px] px-4 py-2 text-sm font-medium rounded-xl text-white transition-colors disabled:opacity-50 ${
               resolvedVariant === 'danger'
