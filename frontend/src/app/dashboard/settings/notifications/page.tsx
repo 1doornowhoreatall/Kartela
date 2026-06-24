@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Bell, Mail, Smartphone, MessageSquare, Save, Loader2 } from 'lucide-react';
 import apiClient from '@/lib/api-client';
 import { useSessionStore } from '@/store/use-session-store';
-import { Breadcrumbs } from '@/components/ui/breadcrumbs';
+import Breadcrumbs from '@/components/ui/breadcrumbs';
 import { PageHeader, PageShell, SectionCard } from '@/components/dashboard/pro-shell';
 
 interface NotificationPrefs {

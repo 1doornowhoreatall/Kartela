@@ -579,7 +579,7 @@ export default function PatientsPage() {
               {t('common.cancel')}
             </button>
             <button
-              onClick={() => handleDelete(deleteConfirm)}
+              onClick={() => deleteConfirm && handleDelete(deleteConfirm)}
               className="px-4 py-2 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition-colors"
             >
               {t('common.delete')}

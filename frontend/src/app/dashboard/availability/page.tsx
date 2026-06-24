@@ -652,15 +652,14 @@ export default function AvailabilityPage() {
 
       {/* ── Delete confirm ─────────────────────────────────────────────────── */}
       <ConfirmDialog
-        open={!!deleteTarget}
-        onCancel={() => setDeleteTarget(null)}
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
         onConfirm={confirmDelete}
         title={t('availability.timeoff.delete')}
         message={t('availability.timeoff.confirm_delete')}
         confirmLabel={t('availability.timeoff.delete')}
         cancelLabel={t('common.cancel')}
-        destructive
-        loading={deleting}
+        variant="danger"
       />
     </div>
   );
