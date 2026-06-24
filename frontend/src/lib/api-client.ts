@@ -31,10 +31,17 @@ apiClient.interceptors.request.use(
 );
 
 // Response interceptor: unwrap success envelope
+// Handles both single and double-wrapped responses from NestJS interceptors
 apiClient.interceptors.response.use(
   (response) => {
     if (response.data?.success && response.data?.data !== undefined) {
-      response.data = response.data.data;
+      const inner = response.data.data;
+      // Double-wrapped: { success, data: { success, data: [...] } }
+      if (inner?.success === true && inner?.data !== undefined) {
+        response.data = inner.data;
+      } else {
+        response.data = inner;
+      }
     }
     return response;
   },
