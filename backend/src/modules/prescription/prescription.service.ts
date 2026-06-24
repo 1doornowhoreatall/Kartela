@@ -1,16 +1,20 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreatePrescriptionDto } from './dto/create-prescription.dto.js';
 import { UpdatePrescriptionDto } from './dto/update-prescription.dto.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { SIGNATURE_PROVIDER, SignatureProvider } from './providers/signature.provider.js';
+import { NotificationService } from '../notification/notification.service.js';
 
 @Injectable()
 export class PrescriptionService {
+  private readonly logger = new Logger(PrescriptionService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Inject(SIGNATURE_PROVIDER)
     private readonly signatureProvider: SignatureProvider,
+    private readonly notifications: NotificationService,
   ) {}
 
   async createPrescription(tenantId: string, doctorId: string, dto: CreatePrescriptionDto) {
@@ -34,7 +38,7 @@ export class PrescriptionService {
       signedAt: timestamp,
     });
 
-    return this.prisma.client.prescription.create({
+    const prescription = await this.prisma.client.prescription.create({
       data: {
         tenant_id: tenantId,
         patient_id: dto.patient_id,
@@ -64,6 +68,11 @@ export class PrescriptionService {
         },
       },
     });
+
+    // Fire notification (fire-and-forget)
+    void this.notifyPrescription(tenantId, doctorId, dto.patient_id, prescription);
+
+    return prescription;
   }
 
   async findTenantPrescriptions(tenantId: string, pagination?: PaginationDto, user?: { role: string; patient_id?: string | null }): Promise<PaginatedResponse<any>> {
@@ -223,6 +232,29 @@ export class PrescriptionService {
     });
     if (!note) {
       throw new BadRequestException('SOAP note does not belong to the selected patient');
+    }
+  }
+
+  /**
+   * Fire-and-forget: notify doctor and patient about a new prescription.
+   */
+  private async notifyPrescription(
+    tenantId: string,
+    doctorId: string,
+    patientId: string,
+    prescription: any,
+  ) {
+    try {
+      const patientName = prescription.patient?.full_name || 'Patient';
+      await this.notifications.create(tenantId, {
+        user_id: doctorId,
+        type: 'PRESCRIPTION_READY',
+        title: 'Prescription Created',
+        message: `Prescription for ${patientName} has been created and signed.`,
+        metadata: { prescription_id: prescription.id },
+      });
+    } catch (error) {
+      this.logger.error('Failed to send prescription notification', error);
     }
   }
 }

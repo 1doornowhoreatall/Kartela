@@ -1,13 +1,19 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateLabOrderDto } from './dto/create-lab-order.dto.js';
 import { UpdateLabOrderDto } from './dto/update-lab-order.dto.js';
 import { CreateLabResultDto } from './dto/create-lab-result.dto.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
+import { NotificationService } from '../notification/notification.service.js';
 
 @Injectable()
 export class LabService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(LabService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationService,
+  ) {}
 
   async createOrder(tenantId: string, doctorId: string, dto: CreateLabOrderDto) {
     await this.ensurePatientBelongsToTenant(tenantId, dto.patient_id);
@@ -153,6 +159,9 @@ export class LabService {
       });
     }
 
+    // Fire notification for the ordering doctor
+    void this.notifyLabResult(tenantId, order.ordered_by_id, order, dto.test_name);
+
     return result;
   }
 
@@ -232,6 +241,29 @@ export class LabService {
     });
     if (!appointment) {
       throw new BadRequestException('Appointment does not belong to the selected patient');
+    }
+  }
+
+  /**
+   * Fire-and-forget: notify the ordering doctor when a lab result comes in.
+   */
+  private async notifyLabResult(
+    tenantId: string,
+    doctorId: string,
+    order: any,
+    testName: string,
+  ) {
+    try {
+      const patientName = order.patient?.full_name || 'Patient';
+      await this.notifications.create(tenantId, {
+        user_id: doctorId,
+        type: 'LAB_RESULT_READY',
+        title: 'Lab Result Available',
+        message: `${testName} result for ${patientName} is now available.`,
+        metadata: { lab_order_id: order.id, test_name: testName },
+      });
+    } catch (error) {
+      this.logger.error('Failed to send lab result notification', error);
     }
   }
 }

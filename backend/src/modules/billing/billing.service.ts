@@ -6,6 +6,7 @@ import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dt
 import { InvoiceStatus, PaymentMethod } from '@prisma/client';
 import { FISCALIZATION_PROVIDER, FiscalizationProvider } from './providers/fiscalization.provider.js';
 import type { FiscalizationResult } from './providers/fiscalization.provider.js';
+import { NotificationService } from '../notification/notification.service.js';
 import * as crypto from 'crypto';
 
 @Injectable()
@@ -17,6 +18,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     @Inject(FISCALIZATION_PROVIDER)
     private readonly fiscalizationProvider: FiscalizationProvider,
+    private readonly notifications: NotificationService,
   ) {}
 
   onModuleInit() {
@@ -56,7 +58,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     const dueDate = new Date();
     dueDate.setDate(dueDate.getDate() + 30); // 30 days default payment term
 
-    return this.prisma.client.invoice.create({
+    const invoice = await this.prisma.client.invoice.create({
       data: {
         tenant_id: tenantId,
         patient_id: dto.patient_id,
@@ -78,6 +80,11 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         },
       },
     });
+
+    // Fire notification (fire-and-forget)
+    void this.notifyInvoice(tenantId, userId, invoice);
+
+    return invoice;
   }
 
   async fiscalizeInvoice(tenantId: string, id: string, paymentMethod: PaymentMethod, userId: string, user?: { role: string; patient_id?: string | null }) {
@@ -626,5 +633,24 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     });
 
     return correctionInvoice;
+  }
+
+  /**
+   * Fire-and-forget: notify about a new invoice.
+   */
+  private async notifyInvoice(tenantId: string, userId: string, invoice: any) {
+    try {
+      const patientName = invoice.patient?.full_name || 'Patient';
+      const amount = Number(invoice.grand_total || 0).toLocaleString();
+      await this.notifications.create(tenantId, {
+        user_id: userId,
+        type: 'INVOICE_GENERATED',
+        title: 'Invoice Generated',
+        message: `Invoice for ${patientName} (${amount} ALL) has been created.`,
+        metadata: { invoice_id: invoice.id, amount: String(invoice.grand_total) },
+      });
+    } catch (error) {
+      this.logger.error('Failed to send invoice notification', error);
+    }
   }
 }
