@@ -7,7 +7,9 @@ interface ConfirmDialogProps {
   /** Matches the Modal/availability page convention (isOpen alias) */
   isOpen?: boolean;
   open?: boolean;
-  onClose: () => void;
+  onClose?: () => void;
+  /** Alias for onClose — used by admin pages */
+  onConfirm?: () => void;
   onCancel?: () => void;
   title: string;
   message?: string;
@@ -22,6 +24,7 @@ export default function ConfirmDialog({
   isOpen,
   open,
   onClose,
+  onConfirm,
   onCancel,
   title,
   message,
@@ -32,19 +35,25 @@ export default function ConfirmDialog({
   destructive,
 }: ConfirmDialogProps) {
   const shown = !!(isOpen ?? open);
-  const handleClose = onCancel ?? onClose;
+  const handleClose = onCancel ?? onClose ?? onConfirm;
 
   if (!shown) return null;
 
   const resolvedVariant = destructive ? 'danger' : variant;
+  const isWarning = resolvedVariant === 'warning';
+  const iconColor = isWarning ? 'text-amber-500' : 'text-red-500';
+  const iconBg = isWarning ? 'bg-amber-50 dark:bg-amber-950/20' : 'bg-red-50 dark:bg-red-950/20';
+  const buttonVariant = isWarning
+    ? 'bg-amber-500 hover:bg-amber-600 text-white'
+    : 'bg-red-500 hover:bg-red-600 text-white';
 
   return (
-    <Modal isOpen={shown} onClose={handleClose} title={title} maxWidth="max-w-md">
+    <Modal isOpen={shown} onClose={() => { handleClose?.(); }} title={title} maxWidth="max-w-md">
       <div className="p-6">
         {message && (
           <div className="flex items-start gap-4">
-            <div className="shrink-0">
-              <AlertTriangle className="h-5 w-5 text-amber-500" />
+            <div className={`shrink-0 w-10 h-10 rounded-xl flex items-center justify-center ${iconBg}`}>
+              <AlertTriangle className={`w-5 h-5 ${iconColor}`} />
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-300">{message}</p>
           </div>
@@ -60,11 +69,7 @@ export default function ConfirmDialog({
           <button
             onClick={onClose}
             disabled={loading}
-            className={`min-h-[44px] px-4 py-2 text-sm font-medium rounded-xl text-white transition-colors disabled:opacity-50 ${
-              resolvedVariant === 'danger'
-                ? 'bg-red-600 hover:bg-red-700'
-                : 'bg-amber-600 hover:bg-amber-700'
-            }`}
+            className={`min-h-[44px] px-4 py-2 text-sm font-semibold rounded-xl transition-colors disabled:opacity-50 ${buttonVariant}`}
           >
             {loading ? 'Processing...' : confirmLabel}
           </button>
