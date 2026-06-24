@@ -8,6 +8,7 @@ import { toast } from '@/store/use-toast-store';
 import { Users, Plus, Loader2, X, AlertCircle, ShieldCheck, Trash2, Mail, Phone, Pencil, UserCheck, UserX } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import Modal from '@/components/ui/modal';
 
 const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: 'Super Admin',
@@ -278,17 +279,13 @@ export default function UsersPage() {
       )}
 
       {/* Add User Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-xl shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
-              <h2 className="text-lg font-bold text-slate-900">{t('users.add_staff_member')}</h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={t('users.add_staff_member')}
+        maxWidth="max-w-xl"
+      >
+        <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-500">{t('users.first_name')}</label>
@@ -378,24 +375,16 @@ export default function UsersPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* Edit User Modal */}
-      {isEditOpen && editUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-xl shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
-              <h2 className="text-lg font-bold text-slate-900">
-                {t('users.edit_staff', 'Edit Staff Member')}
-              </h2>
-              <button onClick={() => setIsEditOpen(false)} className="text-slate-400 hover:text-slate-600 transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
+      <Modal
+        isOpen={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        title={t('users.edit_staff', 'Edit Staff Member')}
+        maxWidth="max-w-xl"
+      >
+        <form onSubmit={handleEditSubmit} className="space-y-4">
               <p className="text-sm text-slate-500">
                 {t('users.editing', 'Editing')}: <strong>{editUser.email}</strong>
               </p>
@@ -490,9 +479,7 @@ export default function UsersPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       <ConfirmDialog
         isOpen={confirmOpen}

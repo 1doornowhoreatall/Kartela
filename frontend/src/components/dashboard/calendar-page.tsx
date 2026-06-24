@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import Modal from '@/components/ui/modal';
 
 export default function CalendarPage() {
   const { t, i18n } = useTranslation();
@@ -588,21 +589,14 @@ export default function CalendarPage() {
 
       {/* Book Appointment Modal */}
       {isBookModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-xl shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
-              <h2
-                className="text-lg font-bold text-slate-900"
-                style={{ fontFamily: 'var(--font-heading)' }}
-              >
-                {t('calendar.book_title')}
-              </h2>
-              <button onClick={() => setIsBookModalOpen(false)} className="text-slate-400 hover:text-slate-700">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleBookSubmit} className="p-6 space-y-4">
+        <Modal
+          isOpen={isBookModalOpen}
+          onClose={() => setIsBookModalOpen(false)}
+          title={t('calendar.book_title')}
+          maxWidth="max-w-xl"
+        >
+          <div aria-modal="true" className="space-y-4">
+            <form onSubmit={handleBookSubmit} className="space-y-4">
               {submitError && (
                 <div className="bg-red-50 border border-red-500 text-red-600 p-4 rounded-xl text-sm font-medium">
                   {submitError}
@@ -722,38 +716,30 @@ export default function CalendarPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Appointment Detail Modal */}
       {selectedAppt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-md shadow-2xl overflow-hidden">
-            <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
-              <h2
-                className="text-md font-bold text-slate-900"
-                style={{ fontFamily: 'var(--font-heading)' }}
-              >
-                {t('calendar.details_title')}
-              </h2>
-              <button onClick={() => setSelectedAppt(null)} className="text-slate-400 hover:text-slate-700">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-6">
-              {/* Patient and Status */}
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">{selectedAppt.patient?.full_name}</h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    NID: {selectedAppt.patient?.national_id || '-'} &middot; DOB: {formatDate(selectedAppt.patient?.date_of_birth)}
-                  </p>
-                </div>
-                <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusColor(selectedAppt.status)}`}>
-                  {selectedAppt.status}
-                </span>
+        <Modal
+          isOpen={!!selectedAppt}
+          onClose={() => setSelectedAppt(null)}
+          title={t('calendar.details_title')}
+          maxWidth="max-w-md"
+        >
+          <div aria-modal="true" className="space-y-6">
+            {/* Patient and Status */}
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">{selectedAppt.patient?.full_name}</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  NID: {selectedAppt.patient?.national_id || '-'} &middot; DOB: {formatDate(selectedAppt.patient?.date_of_birth)}
+                </p>
               </div>
+              <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusColor(selectedAppt.status)}`}>
+                {selectedAppt.status}
+              </span>
+            </div>
 
               {/* Time and Doctor */}
               <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
@@ -864,8 +850,7 @@ export default function CalendarPage() {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {/* Reschedule Modal */}

@@ -6,6 +6,7 @@ import apiClient from '@/lib/api-client';
 import { useSessionStore } from '@/store/use-session-store';
 import { toast } from '@/store/use-toast-store';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import Modal from '@/components/ui/modal';
 import {
   AlertCircle,
   Loader2,
@@ -412,19 +413,14 @@ export default function ImagingPage() {
       )}
 
       {/* Create Order Modal */}
-      {isCreateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-lg shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
-                {t('imaging.new_order', 'New Imaging Order')}
-              </h2>
-              <button onClick={() => setIsCreateOpen(false)} className="text-slate-400 hover:text-slate-600 transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreate} className="p-6 space-y-5">
+      <Modal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        title={t('imaging.new_order', 'New Imaging Order')}
+        maxWidth="max-w-lg"
+        aria-modal="true"
+      >
+        <form onSubmit={handleCreate} className="space-y-5">
               {submitError && (
                 <div className="bg-red-50 border border-red-500 text-red-600 p-4 rounded-xl text-sm font-medium">
                   {submitError}
@@ -523,29 +519,23 @@ export default function ImagingPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* Detail View Modal */}
-      {selectedOrder && !isCompleteOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-lg shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
-                {t('imaging.order_detail', 'Imaging Order Detail')}
-              </h2>
-              <button onClick={() => setSelectedOrder(null)} className="text-slate-400 hover:text-slate-600 transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {detailLoading ? (
-              <div className="flex h-48 items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin text-sky-600" />
-              </div>
-            ) : (
-              <div className="p-6 space-y-5">
+      <Modal
+        isOpen={!!selectedOrder && !isCompleteOpen}
+        onClose={() => setSelectedOrder(null)}
+        title={t('imaging.order_detail', 'Imaging Order Detail')}
+        maxWidth="max-w-lg"
+        aria-modal="true"
+      >
+        {detailLoading ? (
+          <div className="flex h-48 items-center justify-center">
+            <Loader2 className="h-6 w-6 animate-spin text-sky-600" />
+          </div>
+        ) : (
+          <div>
+            <div className="space-y-5">
                 {/* Patient & Status */}
                 <div className="flex items-center justify-between">
                   <div>
@@ -667,26 +657,18 @@ export default function ImagingPage() {
                     </button>
                   )}
                 </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
       {/* Complete Order Modal */}
-      {isCompleteOpen && selectedOrder && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-md shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
-                {t('imaging.complete_order', 'Complete Imaging Order')}
-              </h2>
-              <button onClick={() => setIsCompleteOpen(false)} className="text-slate-400 hover:text-slate-600 transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleComplete} className="p-6 space-y-4">
+      <Modal
+        isOpen={isCompleteOpen && !!selectedOrder}
+        onClose={() => setIsCompleteOpen(false)}
+        title={t('imaging.complete_order', 'Complete Imaging Order')}
+        maxWidth="max-w-md"
+        aria-modal="true"
+      >
+        <form onSubmit={handleComplete} className="space-y-4">
               {submitError && (
                 <div className="bg-red-50 border border-red-500 text-red-600 p-4 rounded-xl text-sm font-medium">
                   {submitError}
@@ -743,35 +725,36 @@ export default function ImagingPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* Delete Confirmation Modal */}
-      {deleteConfirm && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 w-full max-w-sm shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{t('imaging.delete_title', 'Delete Imaging Order')}</h3>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mb-6">
-              {t('imaging.delete_confirm', 'Are you sure you want to delete this imaging order? This action cannot be undone.')}
-            </p>
-            <div className="flex gap-3 justify-end">
-              <button
-                onClick={() => setDeleteConfirm(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={() => handleDelete(deleteConfirm)}
-                className="px-4 py-2 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition-colors"
-              >
-                {t('common.delete')}
-              </button>
-            </div>
+      <Modal
+        isOpen={!!deleteConfirm}
+        onClose={() => setDeleteConfirm(null)}
+        title={t('imaging.delete_title', 'Delete Imaging Order')}
+        maxWidth="max-w-sm"
+        aria-modal="true"
+      >
+        <div>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mb-6">
+            {t('imaging.delete_confirm', 'Are you sure you want to delete this imaging order? This action cannot be undone.')}
+          </p>
+          <div className="flex gap-3 justify-end">
+            <button
+              onClick={() => setDeleteConfirm(null)}
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              onClick={() => handleDelete(deleteConfirm)}
+              className="px-4 py-2 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition-colors"
+            >
+              {t('common.delete')}
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* DICOM Viewer Modal */}
       {dicomUrl && (
@@ -1285,9 +1268,15 @@ const DicomViewerModal = ({ onClose, order }: { onClose: () => void; order: any 
     : '—';
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-      <div className="bg-slate-950 rounded-3xl border border-slate-800 w-full max-w-5xl h-[85vh] flex flex-col shadow-2xl overflow-hidden text-slate-200">
-        <div className="flex items-center justify-between px-6 py-4 bg-slate-900 border-b border-slate-800">
+    <Modal
+      isOpen={true}
+      onClose={onClose}
+      title={null}
+      maxWidth="max-w-5xl"
+      aria-modal="true"
+    >
+      <div className="bg-slate-950 rounded-3xl border border-slate-800 w-full h-[85vh] flex flex-col shadow-2xl overflow-hidden text-slate-200 -m-6">
+        <div className="flex items-center justify-between px-6 py-4 bg-slate-900 border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-3">
             <ScanLine className="w-5 h-5 text-sky-500 animate-pulse" />
             <div>
@@ -1543,6 +1532,6 @@ const DicomViewerModal = ({ onClose, order }: { onClose: () => void; order: any 
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

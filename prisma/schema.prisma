@@ -186,6 +186,14 @@ model Tenant {
 
   preferred_paper  String             @default("A4") // "A4" | "A5" | "THERMAL_80MM" — per-clinic print preference
 
+  // PDF Branding
+  logo_url          String?
+  clinic_stamp_url  String?
+  primary_color     String            @default("#2563eb")
+  secondary_color   String            @default("#ffffff")
+  pdf_header_text   String?
+  pdf_footer_text   String?
+
   @@map("tenants")
 }
 
@@ -211,6 +219,18 @@ model User {
   patient_id            String?
   created_at            DateTime  @default(now())
   updated_at            DateTime  @updatedAt
+
+  // Notification preferences
+  email_notifications   Boolean            @default(true)
+  push_notifications    Boolean            @default(true)
+  sms_notifications     Boolean            @default(false)
+  notify_appointments   Boolean            @default(true)
+  notify_prescriptions  Boolean            @default(true)
+  notify_lab_results    Boolean            @default(true)
+  notify_imaging        Boolean            @default(true)
+  notify_billing        Boolean            @default(false)
+  notify_inventory      Boolean            @default(false)
+  notify_messages       Boolean            @default(true)
 
   tenant             Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   patient            Patient?           @relation(fields: [patient_id], references: [id])

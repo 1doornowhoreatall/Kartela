@@ -27,6 +27,7 @@ import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { TelemedicineModule } from './modules/telemedicine/telemedicine.module.js';
 import { SmsModule } from './modules/sms/sms.module.js';
 import { AvailabilityModule } from './modules/availability/availability.module.js';
+import { PdfBrandingModule } from './modules/pdf-branding/pdf-branding.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/rbac.guard.js';
@@ -75,6 +76,7 @@ import configuration from './config/configuration.js';
     TelemedicineModule,
     ImagingModule,
     InventoryModule,
+    PdfBrandingModule,
   ],
   providers: [
     EnvValidationService,

@@ -8,6 +8,7 @@ import apiClient from '@/lib/api-client';
 import { formatDate } from '@/lib/date-format';
 import { Search, Plus, UserCircle, Phone, Shield, Loader2, X, Pencil, Trash2 } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import Modal from '@/components/ui/modal';
 
 export default function PatientsPage() {
  const { t, i18n } = useTranslation();
@@ -315,290 +316,279 @@ export default function PatientsPage() {
  )}
 
  {/* Add Patient Modal */}
- {isModalOpen && (
- <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black backdrop-blur-sm overflow-y-auto">
- <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl">
- {/* Modal Header */}
- <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 sticky top-0 bg-white dark:bg-slate-900 z-10">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
-            {editingPatient ? t('patients.edit_patient') : t('patients.register_title')}
-          </h2>
-          <button
-            onClick={closeModal}
-            className="text-slate-400 hover:text-slate-600 transition-colors"
-          >
- <X className="w-5 h-5" />
- </button>
- </div>
-
- {/* Modal Form */}
- <form onSubmit={handleSubmit} className="p-6 space-y-6">
- {submitError && (
- <div className="bg-red-50 border border-red-500 text-red-600 p-4 rounded-xl text-sm font-medium">
- {submitError}
- </div>
- )}
-
- {/* Section 1: Demographics */}
- <div>
- <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
- {t('patients.personal_details')}
- </h3>
- <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
- <div className="space-y-1.5">
- <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
- {t('patients.full_name')}
- </label>
- <input
- type="text"
- name="full_name"
- required
- value={formData.full_name}
- onChange={handleChange}
- placeholder={t('patients.full_name_placeholder')}
- className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
- />
- </div>
-
- <div className="space-y-1.5">
- <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
- {t('patients.date_of_birth')}
- </label>
- <input
- type="date"
- name="date_of_birth"
- required
- value={formData.date_of_birth}
- onChange={handleChange}
- className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
- />
- </div>
-
- <div className="space-y-1.5">
- <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
- {t('patients.gender')}
- </label>
- <select
- name="gender"
- required
- value={formData.gender}
- onChange={handleChange}
- className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+ <Modal
+   isOpen={isModalOpen}
+   onClose={closeModal}
+   title={editingPatient ? t('patients.edit_patient') : t('patients.register_title')}
+   maxWidth="max-w-3xl"
+   footer={
+     <div className="flex items-center justify-end gap-3">
+       <button
+         type="button"
+         onClick={closeModal}
+         className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+       >
+         {t('common.cancel')}
+       </button>
+       <button
+         type="submit"
+         disabled={submitting}
+         className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 hover:from-sky-600 hover:to-teal-600 text-white text-sm font-semibold disabled:opacity-50 transition-all shadow-md"
+       >
+         {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+         {editingPatient ? t('common.save') : t('patients.register_patient')}
+       </button>
+     </div>
+   }
  >
- <option value="Male">{t('patients.gender_male')}</option>
- <option value="Female">{t('patients.gender_female')}</option>
- <option value="Other">{t('patients.gender_other')}</option>
- </select>
- </div>
- </div>
- </div>
+   <form onSubmit={handleSubmit} aria-modal="true" className="space-y-6">
+     {submitError && (
+       <div className="bg-red-50 border border-red-500 text-red-600 p-4 rounded-xl text-sm font-medium">
+         {submitError}
+       </div>
+     )}
 
- {/* Section 2: Contact & Identification */}
- <div>
- <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
- {t('patients.identification_contact')}
- </h3>
- <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
- <div className="space-y-1.5">
- <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
- {t('patients.national_id')}
- </label>
- <input
- type="text"
- name="national_id"
- value={formData.national_id}
- onChange={handleChange}
- placeholder={t('patients.national_id_placeholder')}
- className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
- />
- </div>
+     {/* Section 1: Demographics */}
+     <div>
+       <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+         {t('patients.personal_details')}
+       </h3>
+       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+         <div className="space-y-1.5">
+           <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+             {t('patients.full_name')}
+           </label>
+           <input
+             type="text"
+             name="full_name"
+             required
+             value={formData.full_name}
+             onChange={handleChange}
+             placeholder={t('patients.full_name_placeholder')}
+             className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+           />
+         </div>
 
- <div className="space-y-1.5">
- <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
- {t('patients.passport_number')}
- </label>
- <input
- type="text"
- name="passport_number"
- value={formData.passport_number}
- onChange={handleChange}
- className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
- />
- </div>
+         <div className="space-y-1.5">
+           <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+             {t('patients.date_of_birth')}
+           </label>
+           <input
+             type="date"
+             name="date_of_birth"
+             required
+             value={formData.date_of_birth}
+             onChange={handleChange}
+             className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+           />
+         </div>
 
- <div className="space-y-1.5">
- <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
- {t('patients.phone')}
- </label>
- <input
- type="text"
- name="phone"
- value={formData.phone}
- onChange={handleChange}
- placeholder="+355..."
- className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
- />
- </div>
+         <div className="space-y-1.5">
+           <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+             {t('patients.gender')}
+           </label>
+           <select
+             name="gender"
+             required
+             value={formData.gender}
+             onChange={handleChange}
+             className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+           >
+             <option value="Male">{t('patients.gender_male')}</option>
+             <option value="Female">{t('patients.gender_female')}</option>
+             <option value="Other">{t('patients.gender_other')}</option>
+           </select>
+         </div>
+       </div>
+     </div>
 
- <div className="space-y-1.5">
- <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
- {t('patients.email')}
- </label>
- <input
- type="email"
- name="email"
- value={formData.email}
- onChange={handleChange}
- placeholder={t('patients.email_placeholder')}
- className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
- />
- </div>
- </div>
+     {/* Section 2: Contact & Identification */}
+     <div>
+       <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+         {t('patients.identification_contact')}
+       </h3>
+       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+         <div className="space-y-1.5">
+           <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+             {t('patients.national_id')}
+           </label>
+           <input
+             type="text"
+             name="national_id"
+             value={formData.national_id}
+             onChange={handleChange}
+             placeholder={t('patients.national_id_placeholder')}
+             className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+           />
+         </div>
 
- <div className="mt-4 space-y-1.5">
- <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
- {t('patients.address')}
- </label>
- <textarea
- name="address"
- rows={2}
- value={formData.address}
- onChange={handleChange}
- className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none"
- />
- </div>
- </div>
+         <div className="space-y-1.5">
+           <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+             {t('patients.passport_number')}
+           </label>
+           <input
+             type="text"
+             name="passport_number"
+             value={formData.passport_number}
+             onChange={handleChange}
+             className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+           />
+         </div>
 
- {/* Section 3: Insurance & Emergency */}
- <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
- <div>
- <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
- {t('patients.health_insurance')}
- </h3>
- <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
- <div className="space-y-1.5">
- <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
- {t('patients.insurance_provider')}
- </label>
- <input
- type="text"
- name="insurance_provider"
- value={formData.insurance_provider}
- onChange={handleChange}
- placeholder={t('patients.insurance_provider_placeholder')}
- className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
- />
- </div>
+         <div className="space-y-1.5">
+           <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+             {t('patients.phone')}
+           </label>
+           <input
+             type="text"
+             name="phone"
+             value={formData.phone}
+             onChange={handleChange}
+             placeholder="+355..."
+             className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+           />
+         </div>
 
- <div className="space-y-1.5">
- <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
- {t('patients.insurance_policy')}
- </label>
- <input
- type="text"
- name="insurance_policy_number"
- value={formData.insurance_policy_number}
- onChange={handleChange}
- className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
- />
- </div>
- </div>
- </div>
+         <div className="space-y-1.5">
+           <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+             {t('patients.email')}
+           </label>
+           <input
+             type="email"
+             name="email"
+             value={formData.email}
+             onChange={handleChange}
+             placeholder={t('patients.email_placeholder')}
+             className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+           />
+         </div>
+       </div>
 
- <div>
- <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
- {t('patients.emergency_contact')}
- </h3>
- <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
- <div className="space-y-1.5">
- <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
- {t('patients.emergency_name')}
- </label>
- <input
- type="text"
- name="emergency_name"
- value={formData.emergency_name}
- onChange={handleChange}
- className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
- />
- </div>
+       <div className="mt-4 space-y-1.5">
+         <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+           {t('patients.address')}
+         </label>
+         <textarea
+           name="address"
+           rows={2}
+           value={formData.address}
+           onChange={handleChange}
+           className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none"
+         />
+       </div>
+     </div>
 
- <div className="space-y-1.5">
- <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
- {t('patients.emergency_relation')}
- </label>
- <input
- type="text"
- name="emergency_relation"
- value={formData.emergency_relation}
- onChange={handleChange}
- placeholder={t('patients.emergency_relation_placeholder')}
- className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
- />
- </div>
+     {/* Section 3: Insurance & Emergency */}
+     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+       <div>
+         <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+           {t('patients.health_insurance')}
+         </h3>
+         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+           <div className="space-y-1.5">
+             <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+               {t('patients.insurance_provider')}
+             </label>
+             <input
+               type="text"
+               name="insurance_provider"
+               value={formData.insurance_provider}
+               onChange={handleChange}
+               placeholder={t('patients.insurance_provider_placeholder')}
+               className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+             />
+           </div>
 
- <div className="space-y-1.5">
- <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
- {t('patients.emergency_phone')}
- </label>
- <input
- type="text"
- name="emergency_phone"
- value={formData.emergency_phone}
- onChange={handleChange}
- className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
- />
- </div>
- </div>
- </div>
- </div>
+           <div className="space-y-1.5">
+             <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+               {t('patients.insurance_policy')}
+             </label>
+             <input
+               type="text"
+               name="insurance_policy_number"
+               value={formData.insurance_policy_number}
+               onChange={handleChange}
+               className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+             />
+           </div>
+         </div>
+       </div>
 
- {/* Modal Actions */}
- <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 ">
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 hover:from-sky-600 hover:to-teal-600 text-white text-sm font-semibold disabled:opacity-50 transition-all shadow-md"
-                >
-                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {editingPatient ? t('common.save') : t('patients.register_patient')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+       <div>
+         <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+           {t('patients.emergency_contact')}
+         </h3>
+         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+           <div className="space-y-1.5">
+             <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+               {t('patients.emergency_name')}
+             </label>
+             <input
+               type="text"
+               name="emergency_name"
+               value={formData.emergency_name}
+               onChange={handleChange}
+               className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+             />
+           </div>
+
+           <div className="space-y-1.5">
+             <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+               {t('patients.emergency_relation')}
+             </label>
+             <input
+               type="text"
+               name="emergency_relation"
+               value={formData.emergency_relation}
+               onChange={handleChange}
+               placeholder={t('patients.emergency_relation_placeholder')}
+               className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+             />
+           </div>
+
+           <div className="space-y-1.5">
+             <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
+               {t('patients.emergency_phone')}
+             </label>
+             <input
+               type="text"
+               name="emergency_phone"
+               value={formData.emergency_phone}
+               onChange={handleChange}
+               className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+             />
+           </div>
+         </div>
+       </div>
+     </div>
+   </form>
+ </Modal>
 
       {/* Delete Confirmation Modal */}
-      {deleteConfirm && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 w-full max-w-sm shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{t('patients.delete_patient')}</h3>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mb-6">{t('patients.delete_confirm')}</p>
-            <div className="flex gap-3 justify-end">
-              <button
-                onClick={() => setDeleteConfirm(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={() => handleDelete(deleteConfirm)}
-                className="px-4 py-2 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition-colors"
-              >
-                {t('common.delete')}
-              </button>
-            </div>
+      <Modal
+        isOpen={!!deleteConfirm}
+        onClose={() => setDeleteConfirm(null)}
+        title={t('patients.delete_patient')}
+        maxWidth="max-w-sm"
+        footer={
+          <div className="flex gap-3 justify-end">
+            <button
+              onClick={() => setDeleteConfirm(null)}
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              onClick={() => handleDelete(deleteConfirm)}
+              className="px-4 py-2 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition-colors"
+            >
+              {t('common.delete')}
+            </button>
           </div>
-        </div>
-      )}
+        }
+      >
+        <p className="text-sm text-slate-600 dark:text-slate-400">{t('patients.delete_confirm')}</p>
+      </Modal>
  </div>
  );
 }

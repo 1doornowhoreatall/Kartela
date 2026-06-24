@@ -1,10 +1,11 @@
-import { Controller, Get, Patch, Param, Query, UseInterceptors, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Patch, Param, Query, Body, UseInterceptors, ParseUUIDPipe } from '@nestjs/common';
 import { NotificationService } from './notification.service.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { UserRole } from '@prisma/client';
 import { PaginationDto } from '../../common/dto/pagination.dto.js';
+import { NotificationPreferencesDto } from './dto/notification-preferences.dto.js';
 
 @UseInterceptors(TenantInterceptor)
 @Controller('notifications')
@@ -48,5 +49,21 @@ export class NotificationController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     return this.notificationService.markAsRead(tenantId, id);
+  }
+
+  // --- Notification preferences ---
+  @Get('preferences')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  async getPreferences(@CurrentUser('id') userId: string) {
+    return this.notificationService.getPreferences(userId);
+  }
+
+  @Patch('preferences')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  async updatePreferences(
+    @CurrentUser('id') userId: string,
+    @Body() dto: NotificationPreferencesDto,
+  ) {
+    return this.notificationService.updatePreferences(userId, dto);
   }
 }

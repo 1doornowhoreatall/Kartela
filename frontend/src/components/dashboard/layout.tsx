@@ -34,6 +34,7 @@ import {
   CalendarClock,
   Palette,
   Building2,
+  Bell,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
  import { Logo } from '@/components/brand/logo';
@@ -175,6 +176,12 @@ const NAV_ITEMS = [
     href: '/dashboard/settings/clinic',
     icon: Building2,
     roles: ['CLINIC_OWNER', 'SUPER_ADMIN'],
+  },
+  {
+    key: 'notifications_settings',
+    href: '/dashboard/settings/notifications',
+    icon: Bell,
+    roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'PATIENT', 'SUPER_ADMIN'],
   },
   {
     key: 'sms',
