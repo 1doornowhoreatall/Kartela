@@ -195,7 +195,7 @@ export function NotificationPanel() {
           <div className="min-w-0 flex-1">
            <p
             className={`text-sm ${
-             !notification.read
+             !notification.is_read
               ? 'font-semibold text-slate-800'
               : 'font-medium text-slate-600'
             }`}
