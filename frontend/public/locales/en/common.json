@@ -945,7 +945,19 @@
     "footer_privacy": "Privacy Policy",
     "footer_gdpr": "GDPR Compliance",
     "footer_rights": "All rights reserved.",
-    "footer_compliant": "ISO 27001 & GDPR Compliant"
+    "footer_compliant": "ISO 27001 & GDPR Compliant",
+    "trial_tag": "Free 14-day trial",
+    "no_card_tag": "No credit card",
+    "gdpr_tag": "GDPR compliant",
+    "trusted_by": "Trusted by leading healthcare providers across Albania",
+    "testimonials_badge": "Testimonials",
+    "testimonials_title": "Trusted by healthcare professionals",
+    "testimonials_subtitle": "See what clinic owners and doctors are saying about Kartela",
+    "footer_company": "Company",
+    "footer_about_us": "About Us",
+    "footer_blog": "Blog",
+    "footer_help_center": "Help Center",
+    "footer_contact": "Contact"
   },
   "users": {
     "title": "Staff Management",

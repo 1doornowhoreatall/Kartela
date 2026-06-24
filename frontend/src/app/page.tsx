@@ -415,19 +415,19 @@ export default function LandingPage() {
                   <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100">
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                   </div>
-                  <span>Free 14-day trial</span>
+                  <span>{t('landing.trial_tag', 'Free 14-day trial')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100">
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                   </div>
-                  <span>No credit card</span>
+                  <span>{t('landing.no_card_tag', 'No credit card')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100">
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                   </div>
-                  <span>GDPR compliant</span>
+                  <span>{t('landing.gdpr_tag', 'GDPR compliant')}</span>
                 </div>
               </div>
             </motion.div>
@@ -553,7 +553,7 @@ export default function LandingPage() {
       <section className="py-12 bg-white border-y border-slate-100">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <p className="text-center text-sm text-slate-500 mb-8">
-            Trusted by leading healthcare providers across Albania
+            {t('landing.trusted_by', 'Trusted by leading healthcare providers across Albania')}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-8 md:gap-12 opacity-60">
             {CLIENT_LOGOS.map((logo) => (
@@ -652,13 +652,13 @@ export default function LandingPage() {
             className="text-center mb-16"
           >
             <span className="text-sky-600 font-semibold text-sm uppercase tracking-wider">
-              Testimonials
+              {t('landing.testimonials_badge', 'Testimonials')}
             </span>
             <h2 className="text-3xl sm:text-4xl font-bold text-slate-900 mt-2 mb-4">
-              Trusted by healthcare professionals
+              {t('landing.testimonials_title', 'Trusted by healthcare professionals')}
             </h2>
             <p className="text-slate-600 max-w-2xl mx-auto text-base leading-relaxed">
-              See what clinic owners and doctors are saying about Kartela
+              {t('landing.testimonials_subtitle', 'See what clinic owners and doctors are saying about Kartela')}
             </p>
           </motion.div>
 
@@ -923,26 +923,26 @@ export default function LandingPage() {
               </ul>
             </div>
             <div>
-              <h4 className="text-sm font-semibold text-white mb-4">Company</h4>
+              <h4 className="text-sm font-semibold text-white mb-4">{t('landing.footer_company', 'Company')}</h4>
               <ul className="space-y-2 text-sm text-slate-400">
                 <li>
                   <Link href="/about" className="hover:text-sky-400 transition-colors">
-                    About Us
+                    {t('landing.footer_about_us', 'About Us')}
                   </Link>
                 </li>
                 <li>
                   <Link href="/blog" className="hover:text-sky-400 transition-colors">
-                    Blog
+                    {t('landing.footer_blog', 'Blog')}
                   </Link>
                 </li>
                 <li>
                   <Link href="/help" className="hover:text-sky-400 transition-colors">
-                    Help Center
+                    {t('landing.footer_help_center', 'Help Center')}
                   </Link>
                 </li>
                 <li>
                   <Link href="/contact" className="hover:text-sky-400 transition-colors">
-                    Contact
+                    {t('landing.footer_contact', 'Contact')}
                   </Link>
                 </li>
               </ul>

@@ -945,7 +945,19 @@
     "footer_privacy": "Politika e Privatësisë",
     "footer_gdpr": "Pajtueshmëria me GDPR",
     "footer_rights": "Të gjitha të drejtat e rezervuara.",
-    "footer_compliant": "ISO 27001 & GDPR"
+    "footer_compliant": "ISO 27001 & GDPR",
+    "trial_tag": "Provë 14-ditore falas",
+    "no_card_tag": "Pa kartë krediti",
+    "gdpr_tag": "Në përputhje me GDPR",
+    "trusted_by": "Të besuar nga ofruesit kryesorë të shëndetësisë në Shqipëri",
+    "testimonials_badge": "Dëshmi",
+    "testimonials_title": "Të besuar nga profesionistët e shëndetësisë",
+    "testimonials_subtitle": "Shihni çfarë thonë pronarët e klinikave dhe mjekët për Kartela",
+    "footer_company": "Kompania",
+    "footer_about_us": "Rreth Nesh",
+    "footer_blog": "Blog",
+    "footer_help_center": "Qendra e Ndihmës",
+    "footer_contact": "Kontakt"
   },
   "users": {
     "title": "Menaxhimi i Stafit",
