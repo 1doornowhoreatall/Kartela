@@ -92,10 +92,23 @@ export class AuthService {
       });
 
       // Create subscription if plan_id is provided
+      // SECURITY: Only accept plans that are self-service (FREE plans).
+      // Premium/paid plans require admin approval or payment flow.
       let subscription = null;
       if (dto.plan_id) {
         const plan = await tx.plan.findUnique({ where: { id: dto.plan_id } });
         if (plan) {
+          const amount = dto.interval === 'yearly' ? plan.price_yearly : plan.price_monthly;
+          // Block self-registration with paid plans — must go through payment flow
+          if (amount > 0) {
+            this.logger.warn(
+              `Registration attempted with paid plan ${plan.name} (amount=${amount}). Blocked — paid plans require payment flow.`
+            );
+            throw new BadRequestException(
+              'Paid plans require the payment checkout flow. Please use the subscription page to upgrade.'
+            );
+          }
+
           const now = new Date();
           const periodEnd = new Date();
           if (dto.interval === 'yearly') {
@@ -103,13 +116,12 @@ export class AuthService {
           } else {
             periodEnd.setMonth(now.getMonth() + 1);
           }
-          const amount = dto.interval === 'yearly' ? plan.price_yearly : plan.price_monthly;
 
           subscription = await tx.subscription.create({
             data: {
               tenant_id: tenant.id,
               plan_id: plan.id,
-              status: amount > 0 ? 'TRIAL' : 'ACTIVE',
+              status: 'ACTIVE',
               amount,
               currency: 'ALL',
               interval: dto.interval || 'monthly',

@@ -21,10 +21,11 @@ export class PlatformAdminGuard implements CanActivate {
     }
 
     // Verify with admin-specific secret
-    const secret = this.configService.get<string>('ADMIN_JWT_SECRET')
-      || this.configService.get<string>('JWT_SECRET');
+    const secret = this.configService.get<string>('ADMIN_JWT_SECRET');
     if (!secret) {
-      throw new UnauthorizedException('Admin JWT secret not configured');
+      throw new UnauthorizedException(
+        'ADMIN_JWT_SECRET is not configured. Admin authentication requires a separate secret from regular user JWT for security isolation.'
+      );
     }
 
     let payload: any;

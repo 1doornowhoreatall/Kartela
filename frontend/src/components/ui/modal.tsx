@@ -16,6 +16,19 @@ export default function Modal({ isOpen, onClose, title, children, maxWidth = 'ma
   const contentRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
+  // Body scroll lock when modal is open (WCAG 2.1 AA 2.4.3)
+  useEffect(() => {
+    if (isOpen) {
+      const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+      document.body.style.overflow = 'hidden';
+      document.body.style.paddingRight = `${scrollbarWidth}px`;
+      return () => {
+        document.body.style.overflow = '';
+        document.body.style.paddingRight = '';
+      };
+    }
+  }, [isOpen]);
+
   useEffect(() => {
     if (isOpen) {
       previousFocusRef.current = document.activeElement as HTMLElement;
@@ -70,11 +83,14 @@ export default function Modal({ isOpen, onClose, title, children, maxWidth = 'ma
       <div
         ref={contentRef}
         tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? 'modal-title' : undefined}
         className={`w-full ${maxWidth} rounded-2xl bg-white dark:bg-slate-900 shadow-2xl outline-none max-h-[90vh] overflow-y-auto`}
       >
         {title && (
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-4">
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h3>
+            <h3 id="modal-title" className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h3>
             <button
               onClick={onClose}
               className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors"

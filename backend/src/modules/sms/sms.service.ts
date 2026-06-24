@@ -96,7 +96,8 @@ export class SmsService {
 
       const result = await this.sendSms(tenantId, { phone, message });
 
-      await this.prisma.runWithoutRls((tx) =>
+      // Use runWithTenant for proper RLS scoping instead of runWithoutRls
+      await this.prisma.runWithTenant(tenantId, (tx) =>
         tx.appointment.update({
           where: { id: appointmentId },
           data: { sms_sent: true },

@@ -61,6 +61,10 @@ apiClient.interceptors.response.use(
         return apiClient(originalRequest);
       } catch (refreshError) {
         if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+          // NOTE: window.location.href is used intentionally here (not router.push).
+          // This axios interceptor runs outside the React component tree, so Next.js
+          // router is not available. A full page reload on auth failure is correct
+          // behavior — it resets all client state and ensures clean re-auth.
           window.location.href = '/login';
         }
         return Promise.reject(refreshError);

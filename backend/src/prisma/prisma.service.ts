@@ -11,7 +11,26 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   get client(): Omit<PrismaClient, '$connect' | '$disconnect' | '$use' | '$on'> {
     const store = TenantContext.getStore();
-    return store?.tx || this;
+    if (!store?.tx) {
+      // In production, throw a hard error — never silently bypass RLS
+      if (process.env.NODE_ENV === 'production') {
+        this.logger.error(
+          'TenantContext.getStore() returned undefined — RLS bypass prevented. ' +
+          'Ensure TenantInterceptor is applied to this controller or use prisma.runWithoutRls() for cross-tenant operations.'
+        );
+        throw new Error(
+          'Tenant context not available. This is a server configuration error — the controller is missing TenantInterceptor. ' +
+          'If this is an intentional cross-tenant operation, use prisma.runWithoutRls().'
+        );
+      }
+      // In development, log a warning but allow the fallback for testing
+      this.logger.warn(
+        'TenantContext.getStore() returned undefined — falling back to raw PrismaClient. ' +
+        'This bypasses RLS. Ensure TenantInterceptor is applied.'
+      );
+      return this;
+    }
+    return store.tx;
   }
 
   constructor() {
