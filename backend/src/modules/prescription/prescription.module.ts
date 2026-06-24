@@ -4,9 +4,10 @@ import { PrescriptionService } from './prescription.service.js';
 import { PrescriptionController } from './prescription.controller.js';
 import { PrescriptionPdfService } from './prescription-pdf.service.js';
 import { SIGNATURE_PROVIDER, createSignatureProvider } from './providers/signature.provider.js';
+import { PdfBrandingModule } from '../pdf-branding/pdf-branding.module.js';
 
 @Module({
-  imports: [ConfigModule],
+  imports: [ConfigModule, PdfBrandingModule],
   controllers: [PrescriptionController],
   providers: [
     PrescriptionService,

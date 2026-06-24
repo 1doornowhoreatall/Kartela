@@ -5,9 +5,10 @@ import { BillingController } from './billing.controller.js';
 import { InvoicePdfService } from './invoice-pdf.service.js';
 import { ThermalReceiptService } from './thermal-receipt.service.js';
 import { FISCALIZATION_PROVIDER, createFiscalizationProvider } from './providers/fiscalization.provider.js';
+import { PdfBrandingModule } from '../pdf-branding/pdf-branding.module.js';
 
 @Module({
-  imports: [ConfigModule],
+  imports: [ConfigModule, PdfBrandingModule],
   controllers: [BillingController],
   providers: [
     BillingService,

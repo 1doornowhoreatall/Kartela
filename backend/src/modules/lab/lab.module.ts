@@ -3,9 +3,10 @@ import { PrismaModule } from '../../prisma/prisma.module.js';
 import { LabService } from './lab.service.js';
 import { LabController } from './lab.controller.js';
 import { LabPdfService } from './lab-pdf.service.js';
+import { PdfBrandingModule } from '../pdf-branding/pdf-branding.module.js';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, PdfBrandingModule],
   controllers: [LabController],
   providers: [LabService, LabPdfService],
   exports: [LabService, LabPdfService],
