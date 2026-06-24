@@ -117,12 +117,20 @@ export class AppointmentService {
 
   async update(tenantId: string, id: string, dto: UpdateAppointmentDto, updatedById: string) {
     // Check if appointment exists
-    await this.findOne(tenantId, id);
+    const existing = await this.findOne(tenantId, id);
     if (dto.patient_id) {
       await this.ensurePatientBelongsToTenant(tenantId, dto.patient_id);
     }
     if (dto.doctor_id) {
       await this.ensureDoctorBelongsToTenant(tenantId, dto.doctor_id);
+    }
+
+    // Check overlap if date, time, or doctor is changing
+    if (dto.scheduled_at || dto.duration_minutes || dto.doctor_id) {
+      const doctorId = dto.doctor_id ?? existing.doctor_id;
+      const scheduledAt = dto.scheduled_at ? new Date(dto.scheduled_at) : new Date((existing as any).scheduled_at);
+      const duration = dto.duration_minutes ?? (existing as any).duration_minutes ?? 30;
+      await this.ensureNoOverlap(tenantId, doctorId, scheduledAt, duration, id);
     }
 
     await this.prisma.client.appointment.updateMany({

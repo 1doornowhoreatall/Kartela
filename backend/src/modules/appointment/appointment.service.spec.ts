@@ -196,6 +196,7 @@ describe('AppointmentService', () => {
         .mockResolvedValueOnce(mockAppointment)
         .mockResolvedValueOnce({ ...mockAppointment, notes: 'Updated note' });
       mockPrisma.client.appointment.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.client.appointment.findMany.mockResolvedValue([]);
 
       const result = await service.update(tenantId, appointmentId, { notes: 'Updated note' }, 'user-uuid-1');
 
@@ -204,6 +205,28 @@ describe('AppointmentService', () => {
         data: expect.objectContaining({ notes: 'Updated note', updated_by: 'user-uuid-1' }),
       });
       expect(result).toEqual({ ...mockAppointment, notes: 'Updated note' });
+    });
+
+    it('blocks update when new scheduled_at overlaps another appointment for same doctor', async () => {
+      mockPrisma.client.appointment.findFirst.mockResolvedValue(mockAppointment);
+      mockPrisma.client.appointment.findMany.mockResolvedValue([
+        { id: 'other-appt', doctor_id: doctorId, scheduled_at: new Date('2026-07-02T11:00:00Z'), duration_minutes: 30 },
+      ]);
+
+      await expect(
+        service.update(tenantId, appointmentId, { scheduled_at: '2026-07-02T11:00:00Z' }, 'user-uuid-1'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('allows update when only notes change (no overlap check needed)', async () => {
+      mockPrisma.client.appointment.findFirst
+        .mockResolvedValueOnce(mockAppointment)
+        .mockResolvedValueOnce({ ...mockAppointment, notes: 'Updated note' });
+      mockPrisma.client.appointment.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.update(tenantId, appointmentId, { notes: 'Updated note' }, 'user-uuid-1');
+      expect(result).toEqual({ ...mockAppointment, notes: 'Updated note' });
+      expect(mockPrisma.client.appointment.findMany).not.toHaveBeenCalled();
     });
   });
 
