@@ -13,6 +13,10 @@ export class CreateLabOrderDto {
   patient_id!: string;
 
   @IsOptional()
+  @IsUUID('4', { message: 'Invalid doctor ID format' })
+  doctor_id?: string;
+
+  @IsOptional()
   @IsUUID('4', { message: 'Invalid appointment ID format' })
   appointment_id?: string;
 

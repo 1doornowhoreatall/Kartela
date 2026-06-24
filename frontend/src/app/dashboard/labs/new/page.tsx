@@ -66,7 +66,7 @@ export default function NewLabOrderPage() {
         patient_id: selectedPatient,
         doctor_id: selectedDoctor,
         notes: notes || undefined,
-        tests: validTests,
+        tests: validTests.map((name) => ({ test_name: name })),
       });
       toast.success(t('labs.create_success'), t('labs.create_success_title'));
       router.push('/dashboard/labs');
