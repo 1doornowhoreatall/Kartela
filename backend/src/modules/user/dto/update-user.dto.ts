@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsEnum, Matches, MinLength } from 'class-validator';
+import { IsOptional, IsString, IsEnum, Matches, MinLength, IsBoolean } from 'class-validator';
 import { UserRole } from '@prisma/client';
 
 export class UpdateUserDto {
@@ -17,6 +17,10 @@ export class UpdateUserDto {
   @IsOptional()
   @IsEnum(UserRole, { message: 'Invalid staff role' })
   role?: UserRole;
+
+  @IsOptional()
+  @IsBoolean()
+  is_active?: boolean;
 
   @IsOptional()
   @MinLength(8, { message: 'Password must be at least 8 characters' })

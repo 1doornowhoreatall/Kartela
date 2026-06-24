@@ -151,6 +151,7 @@ export class UserService {
         last_name: dto.last_name,
         phone: dto.phone,
         role: dto.role,
+        is_active: dto.is_active,
         password_hash: passwordHash,
       },
     });
