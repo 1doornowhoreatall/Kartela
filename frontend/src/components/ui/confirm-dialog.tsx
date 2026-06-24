@@ -7,8 +7,12 @@ interface ConfirmDialogProps {
   /** Matches the Modal/availability page convention (isOpen alias) */
   isOpen?: boolean;
   open?: boolean;
-  onClose: () => void;
+  /** Close handler — called by Cancel button and Modal backdrop click */
+  onClose?: () => void;
+  /** Alias for onClose — used by availability page */
   onCancel?: () => void;
+  /** Action callback — called ONLY by the Confirm button. Parent closes dialog on success. */
+  onConfirm?: () => void;
   title: string;
   message?: string;
   confirmLabel?: string;
@@ -23,6 +27,7 @@ export default function ConfirmDialog({
   open,
   onClose,
   onCancel,
+  onConfirm,
   title,
   message,
   confirmLabel = 'Confirm',
@@ -32,7 +37,7 @@ export default function ConfirmDialog({
   destructive,
 }: ConfirmDialogProps) {
   const shown = !!(isOpen ?? open);
-  const handleClose = onCancel ?? onClose;
+  const handleClose = onCancel ?? onClose ?? (() => {});
 
   if (!shown) return null;
 
@@ -58,7 +63,7 @@ export default function ConfirmDialog({
             {cancelLabel}
           </button>
           <button
-            onClick={onClose}
+            onClick={() => onConfirm?.()}
             disabled={loading}
             className={`min-h-[44px] px-4 py-2 text-sm font-medium rounded-xl text-white transition-colors disabled:opacity-50 ${
               resolvedVariant === 'danger'
