@@ -169,6 +169,7 @@ export class ThermalReceiptService {
       y += 2;
 
       // === TABLE HEADER ===
+      const priceColX = PAGE_WIDTH - MARGIN - 50; // fixed right column for prices
       doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text('Sherbimi', MARGIN, y);
       doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text('Cmimi', priceColX, y, {
         width: PAGE_WIDTH - MARGIN - priceColX, align: 'right',
@@ -180,7 +181,6 @@ export class ThermalReceiptService {
 
       // === LINE ITEMS ===
       const items = invoice.items || [];
-      const priceColX = PAGE_WIDTH - MARGIN - 50; // fixed right column
       if (items.length === 0) {
         doc.font('Helvetica').fontSize(7).fillColor('#666666').text('-', MARGIN, y);
         y += 9;
