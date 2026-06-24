@@ -4,7 +4,7 @@ import { useEffect, useState, FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import apiClient from '@/lib/api-client';
 import { useSessionStore } from '@/store/use-session-store';
-import { AlertCircle, Building2, CheckCircle, Loader2, PlugZap, Shield, XCircle } from 'lucide-react';
+import { AlertCircle, Building2, CheckCircle, Loader2, PlugZap, Printer, Shield, XCircle } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
 import { AlertBanner, PageHeader, PageShell, SectionCard } from '@/components/dashboard/pro-shell';
 
@@ -112,17 +112,69 @@ export default function SettingsPage() {
  )}
 
  {tenant && (
- <SectionCard>
- <div className="flex items-center gap-3">
- <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
- <Building2 className="h-5 w-5" />
- </div>
- <div>
- <h2 className="font-bold text-slate-900 dark:text-white ">{tenant.name}</h2>
- <p className="text-xs text-slate-500 dark:text-slate-400">{tenant.email} · NIPT: {tenant.fiscal_code || t('settings.not_configured')}</p>
- </div>
- </div>
- </SectionCard>
+   <>
+   <SectionCard>
+    <div className="flex items-center gap-3">
+     <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
+      <Building2 className="h-5 w-5" />
+     </div>
+     <div>
+      <h2 className="font-bold text-slate-900 dark:text-white ">{tenant.name}</h2>
+      <p className="text-xs text-slate-500 dark:text-slate-400">{tenant.email} · NIPT: {tenant.fiscal_code || t('settings.not_configured')}</p>
+     </div>
+    </div>
+   </SectionCard>
+
+   {/* Printer & Paper Settings */}
+   <SectionCard>
+    <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white mb-1">
+     <Printer className="h-4 w-4 text-sky-600" />
+     {t('settings.printer_title', 'Printer Settings')}
+    </h2>
+    <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+     {t('settings.printer_subtitle', 'Select the default paper format for receipts and invoices')}
+    </p>
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+     {[
+      { key: 'A4', label: 'A4', description: t('settings.paper_a4_desc', 'Full-size invoice (default)') },
+      { key: 'A5', label: 'A5', description: t('settings.paper_a5_desc', 'Compact format for smaller printers') },
+      { key: 'THERMAL_80MM', label: 'Thermal 80mm', description: t('settings.paper_thermal_desc', 'Receipt-style for thermal printers') },
+     ].map((option) => {
+      const isSelected = tenant.preferred_paper === option.key;
+      return (
+       <button
+        key={option.key}
+        onClick={async () => {
+         try {
+          const res = await apiClient.patch('/tenant', { preferred_paper: option.key });
+          setTenant((prev: any) => ({ ...prev, preferred_paper: option.key }));
+         } catch (err: any) {
+          // silent fail
+         }
+        }}
+        className={`
+         p-4 rounded-xl border-2 text-left transition-all duration-200
+         ${isSelected
+           ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/20 shadow-sm'
+           : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
+         }
+        `}
+       >
+        <div className="flex items-center justify-between mb-1">
+         <span className={`text-sm font-bold ${isSelected ? 'text-sky-600 dark:text-sky-400' : 'text-slate-700 dark:text-slate-200'}`}>
+          {option.label}
+         </span>
+         {isSelected && <CheckCircle className="w-4 h-4 text-sky-500" />}
+        </div>
+        <p className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight">
+         {option.description}
+        </p>
+       </button>
+      );
+     })}
+    </div>
+   </SectionCard>
+   </>
  )}
 
  <SectionCard>

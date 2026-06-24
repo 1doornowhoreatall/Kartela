@@ -20,6 +20,7 @@ import {
   DollarSign,
   AlertCircle,
   Download,
+  Printer,
 } from 'lucide-react';
 
 export default function BillingPage() {
@@ -55,6 +56,7 @@ export default function BillingPage() {
  const [errorMsg, setErrorMsg] = useState('');
  const [draftSuccess, setDraftSuccess] = useState(false);
  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [downloadingThermal, setDownloadingThermal] = useState(false);
  const [voidingId, setVoidingId] = useState<string | null>(null);
  const [voidConfirmId, setVoidConfirmId] = useState<string | null>(null);
 
@@ -148,6 +150,24 @@ export default function BillingPage() {
    setErrorMsg(err.response?.data?.message || t('billing_desk.failed_download_pdf'));
   } finally {
    setDownloadingPdf(false);
+  }
+ };
+
+ // Download Thermal Receipt (80mm)
+ const handleDownloadThermal = async (invoiceId: string) => {
+  setDownloadingThermal(true);
+  try {
+   const response = await apiClient.get(`/billing/invoices/${invoiceId}/receipt?format=thermal`, {
+    responseType: 'blob',
+   });
+   const blob = new Blob([response.data], { type: 'application/pdf' });
+   const url = window.URL.createObjectURL(blob);
+   window.open(url, '_blank');
+   setTimeout(() => window.URL.revokeObjectURL(url), 5000);
+  } catch (err: any) {
+   setErrorMsg(err.response?.data?.message || t('billing_desk.failed_download_pdf'));
+  } finally {
+   setDownloadingThermal(false);
   }
  };
 
@@ -583,6 +603,21 @@ export default function BillingPage() {
      )}
      PDF
     </button>
+
+    {inv.fiscal_code && !inv.fiscal_code.startsWith('VOID_') && (
+     <button
+      onClick={() => handleDownloadThermal(inv.id)}
+      disabled={downloadingThermal}
+      className="flex-1 flex items-center justify-center gap-1 px-2.5 py-1.5 bg-sky-50 dark:bg-sky-950/20 hover:bg-sky-100 dark:hover:bg-sky-900/30 text-sky-600 dark:text-sky-400 border border-sky-100 dark:border-sky-900/30 rounded-xl text-[10px] font-semibold transition-all disabled:opacity-50"
+     >
+      {downloadingThermal ? (
+       <Loader2 className="w-3 h-3 animate-spin" />
+      ) : (
+       <Printer className="w-3 h-3" />
+      )}
+      80mm
+     </button>
+    )}
 
     {inv.status === 'PAID' && inv.grand_total > 0 && (!inv.fiscal_code || !inv.fiscal_code.startsWith('VOID_')) && (
       <button
