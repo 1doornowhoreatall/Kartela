@@ -1,9 +1,13 @@
-import { IsNotEmpty, IsInt, Min, Max, Matches, IsBoolean, IsOptional } from 'class-validator';
+import { IsNotEmpty, IsInt, Min, Max, Matches, IsBoolean, IsOptional, IsArray, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class SetAvailabilityDto {
   @IsNotEmpty({ message: 'Doctor ID is required' })
   doctor_id!: string;
 
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => WeeklyScheduleDto)
   schedules!: WeeklyScheduleDto[];
 }
 
