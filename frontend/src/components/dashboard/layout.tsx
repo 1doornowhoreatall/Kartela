@@ -455,12 +455,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   {/* Main content area */}
   <div className="flex min-w-0 flex-1 flex-col">
   {/* Header / Topbar */}
-  <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/70 bg-white/80 px-4 shadow-sm shadow-slate-200/30 backdrop-blur-2xl dark:border-white/10 dark:bg-[#0f1011]/85 dark:shadow-black/20 sm:px-6">
-  <div className="flex flex-1 items-center gap-3">
+  <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/70 bg-white/80 px-3 shadow-sm shadow-slate-200/30 backdrop-blur-2xl dark:border-white/10 dark:bg-[#0f1011]/85 dark:shadow-black/20 sm:px-6">
+  <div className="flex flex-1 items-center gap-1 sm:gap-3 min-w-0">
   {!isFullScreen && (
   <button
   onClick={() => setSidebarOpen(true)}
-  className="min-h-11 min-w-11 rounded-md p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 lg:hidden"
+  className="min-h-11 min-w-11 rounded-md p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 lg:hidden flex-shrink-0"
   aria-label="Open navigation"
   >
   <Menu className="h-5 w-5" />
@@ -469,7 +469,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   {isFullScreen && (
   <button
   onClick={() => router.back()}
-  className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+  className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 flex-shrink-0"
   aria-label="Go back"
   >
   <ChevronLeft className="h-4 w-4" />
@@ -478,10 +478,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   )}
 
   {!isFullScreen && <CommandPalette />}
-  <PatientContextHeader />
+  <div className="hidden sm:block min-w-0 flex-1">
+    <PatientContextHeader />
+  </div>
   </div>
 
- <div className="flex items-center gap-1">
+ <div className="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
  {/* Theme Switcher */}
  {mounted && (
     <button
@@ -504,13 +506,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
  <div className="relative" ref={langRef}>
  <button
  onClick={() => setLangOpen(!langOpen)}
- className="flex min-h-11 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-slate-100"
+ className="flex min-h-11 items-center gap-1.5 rounded-xl px-2 sm:px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-slate-100"
  aria-label={t('common.toggle_language', 'Toggle language')}
  >
  <Globe className="h-3.5 w-3.5 text-slate-400" />
- <span>{currentLang.toUpperCase()}</span>
+ <span className="hidden sm:inline">{currentLang.toUpperCase()}</span>
  <ChevronDown
- className={`h-3 w-3 text-slate-400 transition-transform ${langOpen ? 'rotate-180' : ''}`}
+ className={`h-3 w-3 text-slate-400 transition-transform hidden sm:block ${langOpen ? 'rotate-180' : ''}`}
  />
  </button>
  {langOpen && (
