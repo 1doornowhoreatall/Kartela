@@ -257,20 +257,21 @@ export class AvailabilityService {
     }
 
     // Check slot falls within working hours
-    // Compare local time components to avoid server timezone mismatch:
-    // The appointment scheduledAt is in the user's local time, and schedule
-    // start_time/end_time are HH:MM strings without timezone — compare them directly.
-    const localHours = scheduledAt.getHours();
-    const localMinutes = scheduledAt.getMinutes();
-    const slotLocalStart = localHours * 60 + localMinutes;
-    const slotLocalEnd = slotLocalStart + durationMinutes;
+    // Use Europe/Tirane timezone since schedule times are in Albanian local time
+    const localTimeStr = scheduledAt.toLocaleTimeString('en-GB', {
+      timeZone: 'Europe/Tirane',
+      hour12: false,
+    }); // "HH:MM:SS"
+    const [localH, localM] = localTimeStr.split(':').map(Number);
+    const slotLocalStartMin = localH * 60 + localM;
+    const slotLocalEndMin = slotLocalStartMin + durationMinutes;
 
     const [workStartH, workStartM] = schedule.start_time.split(':').map(Number);
     const [workEndH, workEndM] = schedule.end_time.split(':').map(Number);
     const workStartMin = workStartH * 60 + workStartM;
     const workEndMin = workEndH * 60 + workEndM;
 
-    if (slotLocalStart < workStartMin || slotLocalEnd > workEndMin) {
+    if (slotLocalStartMin < workStartMin || slotLocalEndMin > workEndMin) {
       return { available: false, reason: 'Requested time is outside working hours' };
     }
 
