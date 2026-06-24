@@ -15,6 +15,11 @@ export class UpdateUserDto {
   phone?: string;
 
   @IsOptional()
+  @IsString()
+  @Matches(/^[a-zA-Z0-9._-]+$/, { message: 'Username can only contain letters, numbers, dots, hyphens, and underscores' })
+  username?: string;
+
+  @IsOptional()
   @IsEnum(UserRole, { message: 'Invalid staff role' })
   role?: UserRole;
 

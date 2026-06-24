@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import apiClient from '@/lib/api-client';
+import { formatDate } from '@/lib/date-format';
 import { Search, Plus, UserCircle, Phone, Shield, Loader2, X, Pencil, Trash2 } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
 
@@ -208,13 +209,37 @@ export default function PatientsPage() {
  )}
 
  {loading ? (
- <div className="flex h-64 items-center justify-center">
- <Loader2 className="w-8 h-8 text-sky-600 animate-spin" />
- </div>
+   <div className="flex h-64 items-center justify-center">
+     <Loader2 className="w-8 h-8 text-sky-600 animate-spin" />
+   </div>
  ) : patients.length === 0 ? (
- <div className="bg-white dark:bg-slate-900 border border-slate-200/60 rounded-2xl p-12 text-center text-slate-400 shadow-sm">
- {t('patients.no_patients')}
- </div>
+   <div className="bg-white dark:bg-slate-900 border border-slate-200/60 rounded-2xl p-12 text-center shadow-sm">
+     <UserCircle className="w-12 h-12 mx-auto mb-4 text-slate-300" />
+     {search ? (
+       <>
+         <p className="text-sm font-medium text-slate-500">
+           {t('patients.no_results_for', { query: search, defaultValue: 'No patients found for "' + search + '"' })}
+         </p>
+         <button
+           onClick={() => {
+             setFormData(prev => ({ ...prev, full_name: search }));
+             setEditingPatient(null);
+             setSubmitError('');
+             setIsModalOpen(true);
+           }}
+           className="mt-4 inline-flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-600 transition-colors"
+         >
+           <Plus className="w-4 h-4" />
+           {t('patients.add_new_for', { query: search, defaultValue: 'Add patient "' + search + '"' })}
+         </button>
+       </>
+     ) : (
+       <>
+         <p className="text-sm font-medium text-slate-500">{t('patients.no_patients')}</p>
+         <p className="text-xs text-slate-400 mt-1">{t('patients.add_first_patient', { defaultValue: 'Add your first patient to get started' })}</p>
+       </>
+     )}
+   </div>
  ) : (
  /* Patient cards grid */
  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -244,7 +269,7 @@ export default function PatientsPage() {
                   {patient.insurance_provider || 'FSDKSH'}
                 </span>
                 <span className="text-[10px] text-slate-400">
-                  {patient.gender} &middot; {patient.date_of_birth ? patient.date_of_birth.split('T')[0] : (patient.dob || '-')}
+                  {patient.gender} &middot; {formatDate(patient.date_of_birth || patient.dob)}
                 </span>
               </div>
             </div>

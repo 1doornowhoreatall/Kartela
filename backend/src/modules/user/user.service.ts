@@ -33,6 +33,7 @@ export class UserService {
       data: {
         tenant_id: tenantId,
         email: dto.email,
+        username: dto.username?.toLowerCase() || null,
         password_hash: passwordHash,
         first_name: dto.first_name,
         last_name: dto.last_name,
@@ -150,6 +151,7 @@ export class UserService {
         first_name: dto.first_name,
         last_name: dto.last_name,
         phone: dto.phone,
+        username: dto.username?.toLowerCase(),
         role: dto.role,
         is_active: dto.is_active,
         password_hash: passwordHash,

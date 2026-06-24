@@ -32,7 +32,7 @@ export default function LoginPage() {
   const returnTo = useMemo(() => searchParams.get("returnTo") || "/dashboard", [searchParams]);
   const setUser = useSessionStore((s) => s.setUser);
 
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [mfaRequired, setMfaRequired] = useState(false);
@@ -71,7 +71,7 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const res = await apiClient.post('/auth/login', { email, password });
+      const res = await apiClient.post('/auth/login', { identifier, password });
       if (res.data.mfa_required) {
         setMfaRequired(true);
         setTempToken(res.data.temp_token);
@@ -194,16 +194,17 @@ export default function LoginPage() {
                     )}
 
                     <div>
-                      <label htmlFor="login-email" className="mb-2 block text-sm font-medium text-slate-700">
-                        {t('login.email')}
+                      <label htmlFor="login-identifier" className="mb-2 block text-sm font-medium text-slate-700">
+                        {t('login.email_or_username', 'Email or Username')}
                       </label>
                       <input
-                        id="login-email"
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="email@example.com"
+                        id="login-identifier"
+                        type="text"
+                        value={identifier}
+                        onChange={(e) => setIdentifier(e.target.value)}
+                        placeholder={t('login.identifier_placeholder', 'email@example.com or username')}
                         required
+                        autoComplete="username"
                         className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-100"
                       />
                     </div>
