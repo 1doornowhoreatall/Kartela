@@ -26,6 +26,7 @@ import { ImagingModule } from './modules/imaging/imaging.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { TelemedicineModule } from './modules/telemedicine/telemedicine.module.js';
 import { SmsModule } from './modules/sms/sms.module.js';
+import { AvailabilityModule } from './modules/availability/availability.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/rbac.guard.js';
@@ -69,6 +70,7 @@ import configuration from './config/configuration.js';
     DocumentModule,
     NotificationModule,
     SmsModule,
+    AvailabilityModule,
     AdminModule,
     TelemedicineModule,
     ImagingModule,

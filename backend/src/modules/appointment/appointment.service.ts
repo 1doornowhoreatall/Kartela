@@ -4,15 +4,29 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
+import { AvailabilityService } from '../availability/availability.service.js';
 
 @Injectable()
 export class AppointmentService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly availability: AvailabilityService,
+  ) {}
 
   async create(tenantId: string, dto: CreateAppointmentDto, createdById: string) {
     await this.ensurePatientBelongsToTenant(tenantId, dto.patient_id);
     await this.ensureDoctorBelongsToTenant(tenantId, dto.doctor_id);
-    await this.ensureNoOverlap(tenantId, dto.doctor_id, new Date(dto.scheduled_at), dto.duration_minutes ?? 30);
+
+    const scheduledAt = new Date(dto.scheduled_at);
+    const duration = dto.duration_minutes ?? 30;
+
+    // Check schedule + time-off blocks before checking appointment overlap
+    const slotCheck = await this.availability.isSlotAvailable(tenantId, dto.doctor_id, scheduledAt, duration);
+    if (!slotCheck.available) {
+      throw new BadRequestException(slotCheck.reason);
+    }
+
+    await this.ensureNoOverlap(tenantId, dto.doctor_id, scheduledAt, duration);
 
     return this.prisma.client.appointment.create({
       data: {
@@ -185,6 +199,13 @@ export class AppointmentService {
 
     const newScheduledAt = new Date(dto.scheduled_at);
     const newDuration = dto.duration_minutes ?? (appointment as any).duration_minutes ?? 30;
+
+    // Check schedule + time-off blocks before overlap check
+    const slotCheck = await this.availability.isSlotAvailable(tenantId, newDoctorId, newScheduledAt, newDuration, id);
+    if (!slotCheck.available) {
+      throw new BadRequestException(slotCheck.reason);
+    }
+
     await this.ensureNoOverlap(tenantId, newDoctorId, newScheduledAt, newDuration, id);
 
     await this.prisma.client.appointment.updateMany({

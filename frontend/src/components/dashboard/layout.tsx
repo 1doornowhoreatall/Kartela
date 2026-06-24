@@ -31,6 +31,7 @@ import {
   Video,
   Sun,
   Moon,
+  CalendarClock,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
  import { Logo } from '@/components/brand/logo';
@@ -77,6 +78,12 @@ const NAV_ITEMS = [
   href: '/dashboard/calendar',
   icon: Calendar,
   roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'SUPER_ADMIN', 'PATIENT'],
+ },
+ {
+  key: 'availability',
+  href: '/dashboard/availability',
+  icon: CalendarClock,
+  roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'SUPER_ADMIN'],
  },
  {
   key: 'telemedicine',
