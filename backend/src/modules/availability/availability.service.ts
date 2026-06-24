@@ -257,9 +257,20 @@ export class AvailabilityService {
     }
 
     // Check slot falls within working hours
-    const dayDate = new Date(`${dateStr}T${schedule.start_time}:00`);
-    const dayEnd = new Date(`${dateStr}T${schedule.end_time}:00`);
-    if (slotStart < dayDate.getTime() || slotEnd > dayEnd.getTime()) {
+    // Compare local time components to avoid server timezone mismatch:
+    // The appointment scheduledAt is in the user's local time, and schedule
+    // start_time/end_time are HH:MM strings without timezone — compare them directly.
+    const localHours = scheduledAt.getHours();
+    const localMinutes = scheduledAt.getMinutes();
+    const slotLocalStart = localHours * 60 + localMinutes;
+    const slotLocalEnd = slotLocalStart + durationMinutes;
+
+    const [workStartH, workStartM] = schedule.start_time.split(':').map(Number);
+    const [workEndH, workEndM] = schedule.end_time.split(':').map(Number);
+    const workStartMin = workStartH * 60 + workStartM;
+    const workEndMin = workEndH * 60 + workEndM;
+
+    if (slotLocalStart < workStartMin || slotLocalEnd > workEndMin) {
       return { available: false, reason: 'Requested time is outside working hours' };
     }
 
