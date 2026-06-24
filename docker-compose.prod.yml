@@ -2,9 +2,14 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    user: "999:999"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-kartela}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       POSTGRES_DB: ${POSTGRES_DB:-kartela_emr}
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -29,6 +34,11 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    user: "999:999"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     command: ["redis-server", "/etc/redis/redis.conf"]
     volumes:
       - redis_data:/data
@@ -54,11 +64,19 @@ services:
       context: .
       dockerfile: docker/Dockerfile.backend
     restart: unless-stopped
+    user: "1000:1000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=64M,mode=1777
     volumes:
       - uploads_data:/app/uploads
     networks:
@@ -73,17 +91,18 @@ services:
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN}
-      JWT_SECRET: ${JWT_SECRET}
-      REFRESH_JWT_SECRET: ${REFRESH_JWT_SECRET}
-      PRESCRIPTION_SIGNING_KEY: ${PRESCRIPTION_SIGNING_KEY}
-      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY}
-      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      REFRESH_JWT_SECRET: ${REFRESH_JWT_SECRET:?REFRESH_JWT_SECRET must be set}
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:?ADMIN_JWT_SECRET must be set}
+      ADMIN_JWT_COOKIE_DOMAIN: ${ADMIN_JWT_COOKIE_DOMAIN:-}
+      PRESCRIPTION_SIGNING_KEY: ${PRESCRIPTION_SIGNING_KEY:?PRESCRIPTION_SIGNING_KEY must be set}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?MFA_ENCRYPTION_KEY must be set}
       FISCALIZATION_PROVIDER: ${FISCALIZATION_PROVIDER:-stub}
       SIGNATURE_PROVIDER: ${SIGNATURE_PROVIDER:-local}
-      SMTP_HOST: ${SMTP_HOST}
+      SMTP_HOST: ${SMTP_HOST:?SMTP_HOST must be set}
       SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USER: ${SMTP_USER}
-      SMTP_PASS: ${SMTP_PASS}
+      SMTP_USER: ${SMTP_USER:?SMTP_USER must be set}
+      SMTP_PASS: ${SMTP_PASS:?SMTP_PASS must be set}
       SMTP_FROM: ${SMTP_FROM:-noreply@kartela.al}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       DPT_ENDPOINT: ${DPT_ENDPOINT:-}
@@ -97,7 +116,7 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 15s
     deploy:
       resources:
         limits:
@@ -120,8 +139,9 @@ services:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID}
     restart: unless-stopped
-    depends_on:
-      - backend
+    read_only: true
+    tmpfs:
+      - /tmp:size=16M,mode=1777
     networks:
       - frontend_net
       - backend_net
@@ -154,6 +174,10 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
       frontend:
         condition: service_started
@@ -161,6 +185,7 @@ services:
         condition: service_started
     ports:
       - "80:80"
+      - "443:443"
     networks:
       - frontend_net
       - backend_net
