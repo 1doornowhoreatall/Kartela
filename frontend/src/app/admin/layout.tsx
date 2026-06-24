@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
-import { Shield, LayoutDashboard, Building2, Users, CreditCard, LogOut, ScrollText, Layers } from 'lucide-react';
+import { Shield, LayoutDashboard, Building2, Users, CreditCard, LogOut, ScrollText, Layers, FileText, HelpCircle } from 'lucide-react';
 import { useAdminSessionStore } from '@/store/use-admin-session-store';
 import adminApiClient from '@/lib/admin-api-client';
 
@@ -20,6 +20,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { label: t('admin.users.users'), href: '/admin/users', icon: Users },
     { label: t('admin.subscriptions.subscriptions'), href: '/admin/subscriptions', icon: CreditCard },
     { label: t('admin.plans.subscription_plans'), href: '/admin/plans', icon: Layers },
+    { label: t('admin.blog.title', 'Blog'), href: '/admin/blog', icon: FileText },
+    { label: t('admin.help.title', 'Help'), href: '/admin/help', icon: HelpCircle },
     { label: t('admin.audit.audit_logs'), href: '/admin/audit', icon: ScrollText },
   ];
 

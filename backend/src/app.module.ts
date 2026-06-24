@@ -25,8 +25,10 @@ import { AdminModule } from './modules/admin/admin.module.js';
 import { ImagingModule } from './modules/imaging/imaging.module.js';
 import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { TelemedicineModule } from './modules/telemedicine/telemedicine.module.js';
+import { HelpModule } from './modules/help/help.module.js';
 import { SmsModule } from './modules/sms/sms.module.js';
 import { AvailabilityModule } from './modules/availability/availability.module.js';
+import { BlogModule } from './modules/blog/blog.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/rbac.guard.js';
@@ -71,10 +73,12 @@ import configuration from './config/configuration.js';
     NotificationModule,
     SmsModule,
     AvailabilityModule,
+    BlogModule,
     AdminModule,
     TelemedicineModule,
     ImagingModule,
     InventoryModule,
+    HelpModule,
   ],
   providers: [
     EnvValidationService,

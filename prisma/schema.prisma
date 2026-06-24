@@ -927,3 +927,39 @@ model Notification {
   @@index([user_id, is_read])
   @@map("notifications")
 }
+
+// ─── Content Management ──────────────────────────────────────────────────
+
+model BlogPost {
+  id          String   @id @default(uuid())
+  title       String
+  slug        String   @unique
+  excerpt     String?
+  content     String   // HTML/Markdown content
+  category    String?
+  image_url   String?
+  published   Boolean  @default(false)
+  featured    Boolean  @default(false)
+  author_name String?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  @@map("blog_posts")
+}
+
+model HelpArticle {
+  id          String   @id @default(uuid())
+  title       String
+  slug        String   @unique
+  content     String   // HTML/Markdown content
+  category    String
+  excerpt     String?
+  icon        String?  // Lucide icon name
+  order_index Int      @default(0)
+  published   Boolean  @default(false)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  @@index([category])
+  @@map("help_articles")
+}
