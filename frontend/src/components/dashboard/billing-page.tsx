@@ -20,7 +20,9 @@ import {
   DollarSign,
   AlertCircle,
   Download,
+  Share2,
 } from 'lucide-react';
+import ShareDocumentModal from '@/components/ui/share-document-modal';
 
 export default function BillingPage() {
  const { t, i18n } = useTranslation();
@@ -57,6 +59,7 @@ export default function BillingPage() {
  const [downloadingPdf, setDownloadingPdf] = useState(false);
  const [voidingId, setVoidingId] = useState<string | null>(null);
  const [voidConfirmId, setVoidConfirmId] = useState<string | null>(null);
+ const [shareInvoice, setShareInvoice] = useState<any | null>(null);
 
  const handleVoid = async (id: string) => {
    try {
@@ -584,6 +587,14 @@ export default function BillingPage() {
      PDF
     </button>
 
+    <button
+     onClick={() => setShareInvoice(inv)}
+     className="flex items-center justify-center gap-1 px-2.5 py-1.5 bg-sky-50 dark:bg-sky-950/20 hover:bg-sky-100 dark:hover:bg-sky-900/30 text-sky-700 dark:text-sky-400 border border-sky-100 dark:border-sky-900/30 rounded-xl text-[10px] font-semibold transition-all"
+    >
+     <Share2 className="w-3 h-3" />
+     {t('billing_desk.share', 'Share')}
+    </button>
+
     {inv.status === 'PAID' && inv.grand_total > 0 && (!inv.fiscal_code || !inv.fiscal_code.startsWith('VOID_')) && (
       <button
        onClick={() => setVoidConfirmId(inv.id)}
@@ -606,6 +617,19 @@ export default function BillingPage() {
   </div>
   </div>
   </div>
+
+  {/* Share Document Modal */}
+  {shareInvoice && (
+    <ShareDocumentModal
+      isOpen={!!shareInvoice}
+      onClose={() => setShareInvoice(null)}
+      documentType="invoice"
+      documentId={shareInvoice.id}
+      patientName={shareInvoice.patient?.full_name}
+      patientEmail={shareInvoice.patient?.email}
+      patientPhone={shareInvoice.patient?.phone}
+    />
+  )}
   </div>
   );
 }

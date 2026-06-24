@@ -25,6 +25,7 @@ import { AdminModule } from './modules/admin/admin.module.js';
 import { ImagingModule } from './modules/imaging/imaging.module.js';
 import { TelemedicineModule } from './modules/telemedicine/telemedicine.module.js';
 import { SmsModule } from './modules/sms/sms.module.js';
+import { DocumentDeliveryModule } from './modules/document-delivery/document-delivery.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/rbac.guard.js';
@@ -71,6 +72,7 @@ import configuration from './config/configuration.js';
     AdminModule,
     TelemedicineModule,
     ImagingModule,
+    DocumentDeliveryModule,
   ],
   providers: [
     EnvValidationService,
