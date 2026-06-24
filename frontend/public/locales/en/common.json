@@ -1463,5 +1463,56 @@
       "no_slots": "No available slots on this day.",
       "loading": "Loading available times..."
     }
+  },
+  "help": {
+    "hero_title": "How can we help?",
+    "hero_subtitle": "Search our knowledge base or browse categories to find the answers you need.",
+    "search_placeholder": "Search for help articles...",
+    "popular_label": "Popular:",
+    "quick_links": [
+      "Quick Start",
+      "Patient Records",
+      "Fiscal Setup",
+      "API Docs"
+    ],
+    "browse_title": "Browse by Topic",
+    "browse_subtitle": "Find detailed guides and tutorials organized by feature",
+    "faq_title": "Frequently Asked Questions",
+    "faq_subtitle": "Quick answers to common questions",
+    "cta_title": "Still need help?",
+    "cta_subtitle": "Our support team is ready to assist you with any questions about Kartela.",
+    "cta_button": "Contact Support",
+    "nav_features": "Features",
+    "nav_pricing": "Pricing",
+    "nav_help": "Help",
+    "nav_contact": "Contact",
+    "nav_sign_in": "Sign In",
+    "nav_get_started": "Get Started",
+    "categories": {
+      "getting_started": {
+        "title": "Getting Started",
+        "desc": "Learn the basics of using Kartela"
+      },
+      "patient_mgmt": {
+        "title": "Patient Management",
+        "desc": "Managing patient records and visits"
+      },
+      "clinical": {
+        "title": "Clinical Features",
+        "desc": "Advanced clinical tools and workflows"
+      },
+      "billing": {
+        "title": "Billing & Payments",
+        "desc": "Invoice management and fiscal compliance"
+      },
+      "security": {
+        "title": "Security & Privacy",
+        "desc": "Data protection and access control"
+      },
+      "integrations": {
+        "title": "Integrations",
+        "desc": "Connect with other systems"
+      }
+    }
   }
 }

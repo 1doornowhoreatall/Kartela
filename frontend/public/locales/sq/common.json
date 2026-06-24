@@ -1463,5 +1463,56 @@
       "no_slots": "Nuk ka ore të lira në këtë ditë.",
       "loading": "Po ngarkohen orët e lira..."
     }
+  },
+  "help": {
+    "hero_title": "Si mund t'ju ndihmojmë?",
+    "hero_subtitle": "Kërkoni në bazën tonë të njohurive ose shfletoni kategoritë për të gjetur përgjigjet që ju nevojiten.",
+    "search_placeholder": "Kërkoni për artikuj ndihme...",
+    "popular_label": "Të njohura:",
+    "quick_links": [
+      "Fillim i Shpejtë",
+      "Të Dhënat e Pacientit",
+      "Konfigurimi Fiskal",
+      "Dokumentacioni API"
+    ],
+    "browse_title": "Shfleto sipas Temës",
+    "browse_subtitle": "Gjeni udhëzues të detajuar dhe tutoriale të organizuara sipas veçorisë",
+    "faq_title": "Pyetje të Shpeshta",
+    "faq_subtitle": "Përgjigje të shpejta për pyetjet e zakonshme",
+    "cta_title": "Ende keni nevojë për ndihmë?",
+    "cta_subtitle": "Ekipi ynë i mbështetjes është gati t'ju ndihmojë me çdo pyetje rreth Kartela.",
+    "cta_button": "Kontaktoni Mbështetjen",
+    "nav_features": "Veçoritë",
+    "nav_pricing": "Çmimet",
+    "nav_help": "Ndihmë",
+    "nav_contact": "Kontakt",
+    "nav_sign_in": "Hyr",
+    "nav_get_started": "Fillo Tani",
+    "categories": {
+      "getting_started": {
+        "title": "Fillimi",
+        "desc": "Mësoni bazat e përdorimit të Kartela"
+      },
+      "patient_mgmt": {
+        "title": "Menaxhimi i Pacientëve",
+        "desc": "Menaxhimi i të dhënave dhe vizitave të pacientëve"
+      },
+      "clinical": {
+        "title": "Veçoritë Klinike",
+        "desc": "Mjete dhe flukse pune të avancuara klinike"
+      },
+      "billing": {
+        "title": "Faturimi & Pagesat",
+        "desc": "Menaxhimi i faturave dhe përputhshmëria fiskale"
+      },
+      "security": {
+        "title": "Siguria & Privatësia",
+        "desc": "Mbrojtja e të dhënave dhe kontrolli i aksesit"
+      },
+      "integrations": {
+        "title": "Integrimet",
+        "desc": "Lidhuni me sisteme të tjera"
+      }
+    }
   }
 }

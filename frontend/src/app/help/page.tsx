@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { 
   ArrowRight, 
   Search,
@@ -24,6 +25,7 @@ const CATEGORIES = [
     icon: BookOpen,
     title: 'Getting Started',
     description: 'Learn the basics of using Kartela',
+    helpKey: 'getting_started',
     articles: [
       { title: 'Quick Start Guide', description: 'Get up and running in 5 minutes' },
       { title: 'Setting Up Your Clinic', description: 'Configure your clinic profile and settings' },
@@ -35,6 +37,7 @@ const CATEGORIES = [
     icon: Users,
     title: 'Patient Management',
     description: 'Managing patient records and visits',
+    helpKey: 'patient_mgmt',
     articles: [
       { title: 'Creating Patient Records', description: 'Add new patients to your system' },
       { title: 'Scheduling Appointments', description: 'Book and manage appointments' },
@@ -46,6 +49,7 @@ const CATEGORIES = [
     icon: Settings,
     title: 'Clinical Features',
     description: 'Advanced clinical tools and workflows',
+    helpKey: 'clinical',
     articles: [
       { title: 'Writing Prescriptions', description: 'Create and manage prescriptions' },
       { title: 'Lab Orders & Results', description: 'Order tests and track results' },
@@ -57,6 +61,7 @@ const CATEGORIES = [
     icon: CreditCard,
     title: 'Billing & Payments',
     description: 'Invoice management and fiscal compliance',
+    helpKey: 'billing',
     articles: [
       { title: 'Creating Invoices', description: 'Generate patient invoices' },
       { title: 'Fiscal Compliance', description: 'Meet Albanian fiscal requirements' },
@@ -68,6 +73,7 @@ const CATEGORIES = [
     icon: Shield,
     title: 'Security & Privacy',
     description: 'Data protection and access control',
+    helpKey: 'security',
     articles: [
       { title: 'User Roles & Permissions', description: 'Control who can access what' },
       { title: 'Data Encryption', description: 'How we protect your data' },
@@ -79,6 +85,7 @@ const CATEGORIES = [
     icon: Zap,
     title: 'Integrations',
     description: 'Connect with other systems',
+    helpKey: 'integrations',
     articles: [
       { title: 'API Documentation', description: 'Access the Kartela API' },
       { title: 'Fiscal Device Setup', description: 'Connect fiscal printers' },
@@ -118,6 +125,7 @@ const FAQS = [
 export default function HelpPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null);
+  const { t } = useTranslation();
 
   return (
     <div className="min-h-screen bg-white">
@@ -130,27 +138,27 @@ export default function HelpPage() {
             </Link>
             <div className="hidden md:flex items-center gap-6">
               <Link href="/#features" className="text-sm font-medium text-slate-600 hover:text-sky-600 transition-colors">
-                Features
+                {t('landing.nav_features', 'Features')}
               </Link>
               <Link href="/#pricing" className="text-sm font-medium text-slate-600 hover:text-sky-600 transition-colors">
-                Pricing
+                {t('landing.nav_pricing', 'Pricing')}
               </Link>
               <Link href="/help" className="text-sm font-medium text-sky-600">
-                Help
+                {t('help.nav_help', 'Help')}
               </Link>
               <Link href="/contact" className="text-sm font-medium text-slate-600 hover:text-sky-600 transition-colors">
-                Contact
+                {t('landing.nav_contact', 'Contact')}
               </Link>
             </div>
             <div className="flex items-center gap-4">
               <Link href="/login" className="text-sm font-medium text-slate-600 hover:text-sky-600 transition-colors">
-                Sign In
+                {t('landing.sign_in', 'Sign In')}
               </Link>
               <Link
                 href="/register"
                 className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-600 transition-all"
               >
-                Get Started <ArrowRight className="h-4 w-4" />
+                {t('landing.get_started', 'Get Started')} <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           </div>
@@ -166,10 +174,10 @@ export default function HelpPage() {
             className="text-center max-w-3xl mx-auto"
           >
             <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 mb-6">
-              How can we help?
+              {t('help.hero_title', 'How can we help?')}
             </h1>
             <p className="text-lg text-slate-600 mb-8 leading-relaxed">
-              Search our knowledge base or browse categories to find the answers you need.
+              {t('help.hero_subtitle', 'Search our knowledge base or browse categories to find the answers you need.')}
             </p>
 
             {/* Search Bar */}
@@ -177,7 +185,7 @@ export default function HelpPage() {
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search for help articles..."
+                placeholder={t('help.search_placeholder', 'Search for help articles...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-12 pr-4 py-4 rounded-xl border border-slate-300 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm"
@@ -186,10 +194,10 @@ export default function HelpPage() {
 
             {/* Quick Links */}
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-              <span className="text-sm text-slate-500">Popular:</span>
-              {['Quick Start', 'Patient Records', 'Fiscal Setup', 'API Docs'].map((topic) => (
+              <span className="text-sm text-slate-500">{t('help.popular_label', 'Popular:')}</span>
+              {[t('help.quick_links.0', 'Quick Start'), t('help.quick_links.1', 'Patient Records'), t('help.quick_links.2', 'Fiscal Setup'), t('help.quick_links.3', 'API Docs')].map((topic, i) => (
                 <button
-                  key={topic}
+                  key={i}
                   className="text-sm text-sky-600 hover:text-sky-700 font-medium"
                 >
                   {topic}
@@ -209,9 +217,9 @@ export default function HelpPage() {
             viewport={{ once: true }}
             className="text-center mb-12"
           >
-            <h2 className="text-3xl font-bold text-slate-900 mb-4">Browse by Topic</h2>
+            <h2 className="text-3xl font-bold text-slate-900 mb-4">{t('help.browse_title', 'Browse by Topic')}</h2>
             <p className="text-slate-600 max-w-2xl mx-auto">
-              Find detailed guides and tutorials organized by feature
+              {t('help.browse_subtitle', 'Find detailed guides and tutorials organized by feature')}
             </p>
           </motion.div>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -229,8 +237,8 @@ export default function HelpPage() {
                   <div className="inline-flex rounded-xl bg-sky-50 p-3 mb-4 group-hover:bg-sky-100 transition-colors">
                     <Icon className="h-6 w-6 text-sky-500" />
                   </div>
-                  <h3 className="text-lg font-semibold text-slate-900 mb-2">{category.title}</h3>
-                  <p className="text-sm text-slate-600 mb-4">{category.description}</p>
+                  <h3 className="text-lg font-semibold text-slate-900 mb-2">{t('help.categories.' + category.helpKey + '.title', category.title)}</h3>
+                  <p className="text-sm text-slate-600 mb-4">{t('help.categories.' + category.helpKey + '.desc', category.description)}</p>
                   <ul className="space-y-2">
                     {category.articles.slice(0, 3).map((article) => (
                       <li key={article.title} className="flex items-center gap-2 text-sm text-slate-600 hover:text-sky-600">
@@ -255,9 +263,9 @@ export default function HelpPage() {
             viewport={{ once: true }}
             className="text-center mb-12"
           >
-            <h2 className="text-3xl font-bold text-slate-900 mb-4">Frequently Asked Questions</h2>
+            <h2 className="text-3xl font-bold text-slate-900 mb-4">{t('help.faq_title', 'Frequently Asked Questions')}</h2>
             <p className="text-slate-600">
-              Quick answers to common questions
+              {t('help.faq_subtitle', 'Quick answers to common questions')}
             </p>
           </motion.div>
           <div className="space-y-4">
@@ -306,10 +314,10 @@ export default function HelpPage() {
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center">
           <div className="bg-gradient-to-br from-sky-50 to-emerald-50 rounded-2xl p-8 md:p-12">
             <h2 className="text-2xl font-bold text-slate-900 mb-4">
-              Still have questions?
+              {t('help.cta_title', 'Still need help?')}
             </h2>
             <p className="text-slate-600 mb-6 max-w-2xl mx-auto">
-              Our support team is here to help. Reach out via live chat, email, or phone.
+              {t('help.cta_subtitle', 'Our support team is ready to assist you with any questions about Kartela.')}
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link
@@ -317,7 +325,7 @@ export default function HelpPage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-6 py-3 text-sm font-semibold text-white hover:bg-sky-600 transition-all"
               >
                 <MessageSquare className="h-4 w-4" />
-                Contact Support
+                {t('help.cta_button', 'Contact Support')}
               </Link>
               <a
                 href="mailto:support@kartela.al"
