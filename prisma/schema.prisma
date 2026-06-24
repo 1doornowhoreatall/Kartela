@@ -168,6 +168,9 @@ model Tenant {
   subscription_payments SubscriptionPayment[]
   notifications     Notification[]
   sms_logs          SmsLog[]
+  inventory_categories InventoryCategory[]
+  inventory_items   InventoryItem[]
+  inventory_movements InventoryMovement[]
 
   @@map("tenants")
 }
@@ -204,6 +207,7 @@ model User {
   ordered_images     ImagingOrder[]     @relation("ImagingOrdersCreated")
   appointments       Appointment[]      @relation("DoctorAppointments")
   notifications      Notification[]
+  inventory_movements InventoryMovement[]
 
   @@index([tenant_id])
   @@index([email])
@@ -641,6 +645,79 @@ model TelemedicineMessage {
   @@index([tenant_id])
   @@index([session_id])
   @@map("telemedicine_messages")
+}
+
+enum InventoryMovementType {
+  PURCHASE   // stock in (supplier purchase)
+  ADJUSTMENT // manual correction
+  USED       // consumed/used
+  EXPIRED    // expired and discarded
+  RETURNED   // returned by patient
+  SALE       // sold to patient
+}
+
+model InventoryCategory {
+  id        String   @id @default(uuid())
+  tenant_id String
+  name      String   // e.g. "Medications", "Supplies", "Equipment"
+  color     String   @default("#64748b") // hex color for UI badges
+  sort_order Int     @default(0)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  tenant    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  items     InventoryItem[]
+
+  @@index([tenant_id])
+  @@map("inventory_categories")
+}
+
+model InventoryItem {
+  id           String   @id @default(uuid())
+  tenant_id    String
+  category_id  String?
+  name         String
+  sku          String?  // optional stock-keeping unit code
+  description  String?
+  unit         String   @default("unit") // e.g. "box", "bottle", "piece", "ml"
+  cost_price   Float    @default(0)  // cost to clinic (for profit calc)
+  sell_price   Float    @default(0)  // sell price to patient
+  quantity     Int      @default(0)  // current stock
+  min_stock    Int      @default(0)  // low-stock alert threshold
+  expiry_date  DateTime?
+  supplier     String?
+  is_active    Boolean  @default(true)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  category     InventoryCategory? @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  movements    InventoryMovement[]
+
+  @@index([tenant_id])
+  @@index([tenant_id, category_id])
+  @@map("inventory_items")
+}
+
+model InventoryMovement {
+  id           String   @id @default(uuid())
+  tenant_id    String
+  item_id      String
+  user_id      String
+  type         InventoryMovementType
+  quantity     Int      // positive for in, negative for out
+  reason       String?  // "purchase", "used", "adjustment", "expired", "returned"
+  reference    String?  // optional invoice/order reference
+  notes        String?
+  created_at   DateTime @default(now())
+
+  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  item         InventoryItem @relation(fields: [item_id], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [user_id], references: [id], onDelete: SetNull)
+
+  @@index([tenant_id])
+  @@index([item_id])
+  @@map("inventory_movements")
 }
 
 model AuditLog {

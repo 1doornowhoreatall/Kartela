@@ -23,6 +23,7 @@ import { DocumentModule } from './modules/document/document.module.js';
 import { NotificationModule } from './modules/notification/notification.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { ImagingModule } from './modules/imaging/imaging.module.js';
+import { InventoryModule } from './modules/inventory/inventory.module.js';
 import { TelemedicineModule } from './modules/telemedicine/telemedicine.module.js';
 import { SmsModule } from './modules/sms/sms.module.js';
 import { RedisModule } from './redis/redis.module.js';
@@ -71,6 +72,7 @@ import configuration from './config/configuration.js';
     AdminModule,
     TelemedicineModule,
     ImagingModule,
+    InventoryModule,
   ],
   providers: [
     EnvValidationService,
