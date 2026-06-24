@@ -51,7 +51,9 @@
     "never": "Kurrë",
     "no_notifications": "Nuk ka njoftime",
     "refreshing": "Duke rifreskuar...",
-    "retry": "Provo përsëri"
+    "retry": "Provo përsëri",
+    "day": "Dita",
+    "type": "Tipi"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -65,6 +67,7 @@
     "reports": "Raportet",
     "settings": "Cilësimet",
     "audit_trail": "Audit Trail",
+    "availability": "Orari",
     "users": "Menaxhimi i Stafit",
     "subscription": "Abonimi",
     "telemedicine": "Telemedicina",
@@ -1441,7 +1444,27 @@
       "loading": "Po ngarkohen orët e lira..."
     }
   },
-  "nav": {
-    "availability": "Orari"
+  "inventory": {
+    "load_items_failed": "Nuk u ngarkuan artikujt e inventarit",
+    "load_low_stock_failed": "Nuk u ngarkuan artikujt me sasi të ulët",
+    "load_movements_failed": "Nuk u ngarkuan lëvizjet e inventarit",
+    "name_required": "Emri i artikullit është i detyrueshëm",
+    "quantity_required": "Sasia është e detyrueshme",
+    "item_updated": "Artikulli u përditësua me sukses",
+    "item_created": "Artikulli u krijua me sukses",
+    "confirm_delete_item": "Jeni i sigurt që dëshironi ta fshini këtë artikull? Ky veprim nuk mund të zhbëhet.",
+    "item_deleted": "Artikulli u fshi",
+    "delete_failed": "Fshirja e artikullit dështoi",
+    "movement_recorded": "Lëvizja e inventarit u regjistrua",
+    "movement_failed": "Regjistrimi i lëvizjes dështoi",
+    "submit_failed": "Dërgimi dështoi",
+    "category_name_required": "Emri i kategorisë është i detyrueshëm",
+    "category_created": "Kategoria u krijua me sukses",
+    "confirm_delete_category": "Jeni i sigurt që dëshironi të fshini këtë kategori? Artikujt brenda do të mbeten pa kategori.",
+    "category_deleted": "Kategoria u fshi",
+    "delete": "Fshi",
+    "edit": "Ndrysho",
+    "load_item_failed": "Nuk u ngarkua artikulli",
+    "record_movement": "Regjistro Lëvizje"
   }
 }

@@ -51,7 +51,9 @@
     "never": "Never",
     "no_notifications": "No notifications",
     "refreshing": "Refreshing...",
-    "retry": "Retry"
+    "retry": "Retry",
+    "day": "Day",
+    "type": "Type"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1441,5 +1443,28 @@
       "no_slots": "No available slots on this day.",
       "loading": "Loading available times..."
     }
+  },
+  "inventory": {
+    "load_items_failed": "Failed to load inventory items",
+    "load_low_stock_failed": "Failed to load low-stock items",
+    "load_movements_failed": "Failed to load inventory movements",
+    "name_required": "Item name is required",
+    "quantity_required": "Quantity is required",
+    "item_updated": "Item updated successfully",
+    "item_created": "Item created successfully",
+    "confirm_delete_item": "Are you sure you want to delete this item? This action cannot be undone.",
+    "item_deleted": "Item deleted",
+    "delete_failed": "Failed to delete item",
+    "movement_recorded": "Inventory movement recorded",
+    "movement_failed": "Failed to record movement",
+    "submit_failed": "Submission failed",
+    "category_name_required": "Category name is required",
+    "category_created": "Category created successfully",
+    "confirm_delete_category": "Are you sure you want to delete this category? Items inside will remain uncategorized.",
+    "category_deleted": "Category deleted",
+    "delete": "Delete",
+    "edit": "Edit",
+    "load_item_failed": "Failed to load item",
+    "record_movement": "Record Movement"
   }
 }
