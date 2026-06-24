@@ -258,27 +258,28 @@ export default function LandingPage() {
               )}
             </div>
             <button
-              className="md:hidden p-2 text-slate-600 hover:text-slate-900"
+              className="md:hidden p-3 -mr-2 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100 transition-colors"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
             >
               {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>
           </div>
         </div>
         {mobileMenuOpen && (
-          <div className="md:hidden bg-white border-b border-slate-200 shadow-sm px-4 py-4 space-y-3">
+          <div className="md:hidden bg-white border-b border-slate-200 shadow-lg px-4 py-4 space-y-1 max-h-[calc(100vh-4rem)] overflow-y-auto">
             {navLinks.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
-                className="block text-sm font-medium text-slate-600 hover:text-sky-600"
+                className="block px-3 py-3 text-sm font-medium text-slate-600 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 {link.label}
               </a>
             ))}
-            <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
-              <div className="flex justify-center py-2">
+            <div className="pt-4 mt-3 border-t border-slate-100 flex flex-col gap-3">
+              <div className="flex justify-center py-1">
                 <LanguageSwitch currentLang={currentLang} onChange={(lang) => i18n.changeLanguage(lang)} />
               </div>
               {isAuthenticated ? (
@@ -287,27 +288,27 @@ export default function LandingPage() {
                     setMobileMenuOpen(false);
                     router.push('/dashboard');
                   }}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 transition-colors"
                 >
                   {t('landing.dashboard')} <ArrowRight className="h-4 w-4" />
                 </button>
               ) : (
-                <>
+                <div className="flex flex-col gap-2">
                   <Link
                     href="/login"
-                    className="text-sm font-medium text-slate-600"
+                    className="block text-center px-4 py-3 text-sm font-medium text-slate-600 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors"
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     {t('landing.sign_in')}
                   </Link>
                   <Link
                     href="/register"
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-white"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-600 transition-colors"
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     {t('landing.get_started')} <ArrowRight className="h-4 w-4" />
                   </Link>
-                </>
+                </div>
               )}
             </div>
           </div>
