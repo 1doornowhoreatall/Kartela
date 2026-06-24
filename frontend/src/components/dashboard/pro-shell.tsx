@@ -130,11 +130,12 @@ export function EmptyState({ icon: Icon, title, description, action }: EmptyStat
   );
 }
 
-export function AlertBanner({ children, tone = 'danger' }: { children: React.ReactNode; tone?: 'danger' | 'warning' | 'info' }) {
+export function AlertBanner({ children, tone = 'danger' }: { children: React.ReactNode; tone?: 'danger' | 'warning' | 'info' | 'success' }) {
   const tones = {
     danger: 'border-red-200 bg-red-50 text-red-700 dark:border-red-400/20 dark:bg-red-400/10 dark:text-red-200',
     warning: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200',
-    info: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-200',
+    info: 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-400/20 dark:bg-blue-400/10 dark:text-blue-200',
+    success: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200',
   };
   return <div className={cn('rounded-xl border px-4 py-3 text-sm', tones[tone])}>{children}</div>;
 }

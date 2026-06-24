@@ -304,13 +304,13 @@ export default function SettingsPage() {
       )}
 
       {profileSaved && (
-        <AlertBanner variant="success">
+        <AlertBanner tone="success">
           <CheckCircle className="h-4 w-4" />{t('settings.profile_saved')}
         </AlertBanner>
       )}
 
       {brandingSaved && (
-        <AlertBanner variant="success">
+        <AlertBanner tone="success">
           <CheckCircle className="h-4 w-4" />{t('settings.branding_saved')}
         </AlertBanner>
       )}
