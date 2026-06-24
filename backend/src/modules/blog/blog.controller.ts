@@ -12,7 +12,7 @@ export class BlogController {
   @Get()
   @Public()
   async findAll() {
-    return this.blogService.findAll(true);
+    return this.blogService.findAll();
   }
 
   /**
