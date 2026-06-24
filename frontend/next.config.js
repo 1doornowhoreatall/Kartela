@@ -29,10 +29,7 @@ const nextConfig = {
         headers: [
           {
             key: 'Content-Security-Policy',
-            // CSP without 'unsafe-inline' for scripts - using nonce-based approach
-            // Note: For Next.js, we need to add nonces to scripts in layout.tsx
-            // For now, using 'unsafe-inline' for styles only (scripts need nonces)
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' /* TODO: Replace 'unsafe-inline' with nonce-based CSP. Generate nonces per-request in middleware and inject into layout.tsx <script> tags. 'unsafe-inline' is required by Next.js dev mode and inline scripts but weakens XSS protection. */ https://accounts.google.com https://static.cloudflareinsights.com https://meet.jit.si; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; img-src 'self' data: https://*.kartela.al https://*.googleusercontent.com https://accounts.google.com; connect-src 'self' https://api.kartela.al https://accounts.google.com wss://*.jit.si; font-src 'self' https://fonts.gstatic.com; frame-src 'self' https://accounts.google.com https://meet.jit.si; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://static.cloudflareinsights.com https://meet.jit.si; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; img-src 'self' data: https://*.kartela.al https://*.googleusercontent.com https://accounts.google.com; connect-src 'self' https://api.kartela.al https://accounts.google.com wss://*.jit.si; font-src 'self' https://fonts.gstatic.com; frame-src 'self' https://accounts.google.com https://meet.jit.si; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
           },
           {
             key: 'X-Frame-Options',

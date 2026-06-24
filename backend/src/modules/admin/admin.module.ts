@@ -6,8 +6,13 @@ import { PlatformAdminGuard } from './guards/platform-admin.guard.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ConfigService } from '@nestjs/config';
 
-const adminSecret = process.env.ADMIN_JWT_SECRET || process.env.JWT_SECRET;
-if (!adminSecret) throw new Error('ADMIN_JWT_SECRET or JWT_SECRET must be set');
+const adminSecret = process.env.ADMIN_JWT_SECRET;
+if (!adminSecret) {
+  throw new Error(
+    'ADMIN_JWT_SECRET must be set. Platform admin JWT uses a separate secret from regular user JWT for security isolation. ' +
+    'Generate a strong random string (e.g. openssl rand -base64 64) and set it in your environment.'
+  );
+}
 
 @Module({
   imports: [
