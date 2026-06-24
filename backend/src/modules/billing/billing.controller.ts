@@ -2,6 +2,7 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Res, UseInter
 import { Response } from 'express';
 import { BillingService } from './billing.service.js';
 import { InvoicePdfService } from './invoice-pdf.service.js';
+import { ThermalReceiptService } from './thermal-receipt.service.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import { UpdateInvoiceDto } from './dto/update-invoice.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
@@ -21,6 +22,7 @@ export class BillingController {
   constructor(
     private readonly billingService: BillingService,
     private readonly invoicePdfService: InvoicePdfService,
+    private readonly thermalReceiptService: ThermalReceiptService,
   ) {}
 
   @Post('invoices')
@@ -113,5 +115,34 @@ export class BillingController {
       'Content-Length': pdfBuffer.length,
     });
     res.end(pdfBuffer);
+  }
+
+  @Get('invoices/:id/receipt')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST)
+  async downloadThermalReceipt(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('format') format: string,
+    @Res() res: Response,
+  ) {
+    if (format === 'thermal') {
+      this.logger.log(`Generating thermal receipt for invoice ${id}`);
+      const pdfBuffer = await this.thermalReceiptService.generateThermalReceipt(id, tenantId);
+      res.set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="fature-${id.slice(0, 8)}-80mm.pdf"`,
+        'Content-Length': pdfBuffer.length,
+      });
+      res.end(pdfBuffer);
+    } else {
+      this.logger.log(`Generating A4 PDF for invoice ${id}`);
+      const pdfBuffer = await this.invoicePdfService.generateInvoicePdf(id, tenantId);
+      res.set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="fatura-${id.slice(0, 8)}.pdf"`,
+        'Content-Length': pdfBuffer.length,
+      });
+      res.end(pdfBuffer);
+    }
   }
 }

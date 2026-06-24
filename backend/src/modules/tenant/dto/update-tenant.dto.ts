@@ -20,4 +20,8 @@ export class UpdateTenantDto {
   @IsOptional()
   @IsString()
   address?: string;
+
+  @IsOptional()
+  @IsString()
+  preferred_paper?: string;
 }

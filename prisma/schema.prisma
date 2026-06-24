@@ -172,6 +172,8 @@ model Tenant {
   inventory_items   InventoryItem[]
   inventory_movements InventoryMovement[]
 
+  preferred_paper  String             @default("A4") // "A4" | "A5" | "THERMAL_80MM" — per-clinic print preference
+
   @@map("tenants")
 }
 
