@@ -6,6 +6,7 @@ import { UpdateAppointmentDto } from './dto/update-appointment.dto.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { AvailabilityService } from '../availability/availability.service.js';
 import { NotificationService } from '../notification/notification.service.js';
+import { EmailService } from '../email/email.service.js';
 
 @Injectable()
 export class AppointmentService {
@@ -15,6 +16,7 @@ export class AppointmentService {
     private readonly prisma: PrismaService,
     private readonly availability: AvailabilityService,
     private readonly notifications: NotificationService,
+    private readonly email: EmailService,
   ) {}
 
   async create(tenantId: string, dto: CreateAppointmentDto, createdById: string) {
@@ -63,6 +65,9 @@ export class AppointmentService {
       `Appointment booked for ${appointment.patient.full_name} on ${appointment.scheduled_at.toLocaleString()}`,
       { appointment_id: appointment.id },
     );
+
+    // Fire email confirmation (fire-and-forget)
+    void this.sendAppointmentEmails(tenantId, appointment);
 
     return appointment;
   }
@@ -352,6 +357,27 @@ export class AppointmentService {
       }
     } catch (error) {
       this.logger.error(`Failed to send notification (type=${type})`, error);
+    }
+  }
+
+  /**
+   * Fire-and-forget: send appointment confirmation emails.
+   */
+  private async sendAppointmentEmails(tenantId: string, appointment: any) {
+    try {
+      const [doctor, patient, tenant] = await Promise.all([
+        this.prisma.client.user.findUnique({ where: { id: appointment.doctor_id }, select: { email: true, first_name: true, last_name: true } }),
+        this.prisma.client.patient.findUnique({ where: { id: appointment.patient_id }, select: { email: true, full_name: true } }),
+        this.prisma.client.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }),
+      ]);
+      const doctorName = doctor ? `Dr. ${doctor.last_name}` : 'Doktori';
+      const patientName = patient?.full_name || 'Pacienti';
+      const clinicName = tenant?.name || 'Klinika';
+      const dateTime = new Date(appointment.scheduled_at).toLocaleString('sq-AL');
+      if (doctor?.email) void this.email.sendAppointmentConfirmation(doctor.email, patientName, doctorName, dateTime, clinicName);
+      if (patient?.email) void this.email.sendAppointmentConfirmation(patient.email, patientName, doctorName, dateTime, clinicName);
+    } catch (error) {
+      this.logger.error('Failed to send appointment emails', error);
     }
   }
 }
