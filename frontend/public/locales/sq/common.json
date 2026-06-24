@@ -1379,5 +1379,69 @@
     "col_status": "Statusi",
     "col_provider": "Ofruesi",
     "full_message": "Mesazhi i plotë:"
+  },
+  "availability": {
+    "title": "Orari i Mjekut",
+    "description": "Caktoni orarin e punës, pushimet dhe blloqet e kohës për çdo mjek.",
+    "tabs": {
+      "schedule": "Orari Javës",
+      "timeoff": "Pushime dhe Blloqe",
+      "breaks": "Pushimet e Përditshme"
+    },
+    "schedule": {
+      "title": "Orari Javës",
+      "description": "Caktoni orarin e punës për çdo ditë të javës.",
+      "day_sun": "E Diel",
+      "day_mon": "E Hënë",
+      "day_tue": "E Martë",
+      "day_wed": "E Mërkurë",
+      "day_thu": "E Enjte",
+      "day_fri": "E Premte",
+      "day_sat": "E Shtunë",
+      "start_time": "Ora e Fillimit",
+      "end_time": "Ora e Përfundimit",
+      "active": "Aktiv",
+      "inactive": "Jo aktiv",
+      "save_schedule": "Ruaj Orarin",
+      "saved": "Orari u ruajt me sukses!",
+      "failed": "Dështoi ruajtja e orarit.",
+      "not_working": "Mjeku nuk punon këtë ditë",
+      "add_time": "Shto Orar",
+      "doctor_placeholder": "Zgjidhni mjekun"
+    },
+    "timeoff": {
+      "title": "Pushime dhe Blloqe",
+      "description": "Menaxhoni pushimet vjetore, lejen e sëmundjes, konferencat dhe blloqe të tjera.",
+      "new_block": "Bllok i Ri",
+      "edit_block": "Ndrysho Bllokun",
+      "type_vacation": "Pushim Vjetor",
+      "type_sick": "Leje Mjekësore",
+      "type_personal": "Leje Personale",
+      "type_conference": "Konferencë",
+      "type_break": "Pushim",
+      "type_other": "Tjetër",
+      "block_title": "Titulli",
+      "start_date": "Data e Fillimit",
+      "end_date": "Data e Përfundimit",
+      "reason": "Arsyeja (opsionale)",
+      "no_blocks": "Nuk ka blloqe pushimi të planifikuara.",
+      "no_blocks_desc": "Shtoni pushime ose blloqe kohore për të bllokuar këto data nga caktimi i takimeve.",
+      "create": "Krijo Bllok",
+      "update": "Përditëso",
+      "delete": "Fshi",
+      "confirm_delete": "Jeni i sigurt që dëshironi të fshini këtë bllok?",
+      "saved": "Blloku u ruajt me sukses!",
+      "deleted": "Blloku u fshi.",
+      "failed": "Dështoi ruajtja e bllokut.",
+      "future_only": "Blloqet mund të caktohen vetëm për data të ardhshme."
+    },
+    "slots": {
+      "available": "Ore të lira",
+      "no_slots": "Nuk ka ore të lira në këtë ditë.",
+      "loading": "Po ngarkohen orët e lira..."
+    }
+  },
+  "nav": {
+    "availability": "Orari"
   }
 }

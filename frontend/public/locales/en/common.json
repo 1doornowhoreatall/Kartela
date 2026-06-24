@@ -68,7 +68,8 @@
     "users": "Staff Management",
     "subscription": "Subscription",
     "telemedicine": "Telemedicine",
-    "sms": "SMS"
+    "sms": "SMS",
+    "availability": "Availability"
   },
   "login": {
     "signin": "Sign In to Account",
@@ -1379,5 +1380,66 @@
     "col_status": "Status",
     "col_provider": "Provider",
     "full_message": "Full Message:"
+  },
+  "availability": {
+    "title": "Doctor Availability",
+    "description": "Set working hours, vacation, and time blocks for each doctor.",
+    "tabs": {
+      "schedule": "Weekly Schedule",
+      "timeoff": "Vacation & Blocks",
+      "breaks": "Daily Breaks"
+    },
+    "schedule": {
+      "title": "Weekly Schedule",
+      "description": "Set working hours for each day of the week.",
+      "day_sun": "Sunday",
+      "day_mon": "Monday",
+      "day_tue": "Tuesday",
+      "day_wed": "Wednesday",
+      "day_thu": "Thursday",
+      "day_fri": "Friday",
+      "day_sat": "Saturday",
+      "start_time": "Start Time",
+      "end_time": "End Time",
+      "active": "Active",
+      "inactive": "Inactive",
+      "save_schedule": "Save Schedule",
+      "saved": "Schedule saved successfully!",
+      "failed": "Failed to save schedule.",
+      "not_working": "Doctor does not work this day",
+      "add_time": "Add Schedule",
+      "doctor_placeholder": "Select doctor"
+    },
+    "timeoff": {
+      "title": "Vacation & Time Blocks",
+      "description": "Manage annual leave, sick leave, conferences, and other time blocks.",
+      "new_block": "New Block",
+      "edit_block": "Edit Block",
+      "type_vacation": "Annual Leave",
+      "type_sick": "Sick Leave",
+      "type_personal": "Personal Leave",
+      "type_conference": "Conference",
+      "type_break": "Break",
+      "type_other": "Other",
+      "block_title": "Title",
+      "start_date": "Start Date",
+      "end_date": "End Date",
+      "reason": "Reason (optional)",
+      "no_blocks": "No time-off blocks scheduled.",
+      "no_blocks_desc": "Add vacation or time blocks to block these dates from appointments.",
+      "create": "Create Block",
+      "update": "Update",
+      "delete": "Delete",
+      "confirm_delete": "Are you sure you want to delete this block?",
+      "saved": "Block saved successfully!",
+      "deleted": "Block deleted.",
+      "failed": "Failed to save block.",
+      "future_only": "Blocks can only be set for future dates."
+    },
+    "slots": {
+      "available": "Available times",
+      "no_slots": "No available slots on this day.",
+      "loading": "Loading available times..."
+    }
   }
 }

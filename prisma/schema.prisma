@@ -30,6 +30,15 @@ enum AppointmentStatus {
   NO_SHOW
 }
 
+enum BlockType {
+  VACATION
+  SICK_LEAVE
+  PERSONAL_LEAVE
+  CONFERENCE
+  OTHER
+  BREAK
+}
+
 enum LabOrderStatus {
   ORDERED
   SAMPLE_COLLECTED
@@ -171,6 +180,9 @@ model Tenant {
   inventory_categories InventoryCategory[]
   inventory_items   InventoryItem[]
   inventory_movements InventoryMovement[]
+  doctor_availabilities DoctorAvailability[] @relation("TenantAvailabilities")
+  doctor_time_offs      DoctorTimeOff[]    @relation("TenantTimeOffs")
+  doctor_breaks        DoctorBreak[]      @relation("TenantBreaks")
 
   preferred_paper  String             @default("A4") // "A4" | "A5" | "THERMAL_80MM" — per-clinic print preference
 
@@ -211,6 +223,9 @@ model User {
   appointments       Appointment[]      @relation("DoctorAppointments")
   notifications      Notification[]
   inventory_movements InventoryMovement[]
+  doctor_availabilities DoctorAvailability[] @relation("DoctorAvailabilitiesRelation")
+  doctor_time_offs      DoctorTimeOff[]    @relation("DoctorTimeOffsRelation")
+  doctor_breaks        DoctorBreak[]      @relation("DoctorBreaksRelation")
 
   @@unique([tenant_id, username])
   @@index([tenant_id])
@@ -327,6 +342,70 @@ model Appointment {
   @@index([doctor_id, scheduled_at])
   @@index([patient_id])
   @@map("appointments")
+}
+
+model DoctorAvailability {
+  id         String   @id @default(uuid())
+  tenant_id  String
+  doctor_id  String
+  day_of_week Int      // 0=Sunday, 1=Monday, ..., 6=Saturday
+  start_time  String   // "HH:MM" in 24h format, e.g. "08:00"
+  end_time    String   // "HH:MM" e.g. "17:00"
+  is_active   Boolean  @default(true)
+
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  tenant      Tenant    @relation("TenantAvailabilities", fields: [tenant_id], references: [id], onDelete: Cascade)
+  doctor      User      @relation("DoctorAvailabilitiesRelation", fields: [doctor_id], references: [id], onDelete: Cascade)
+
+  @@unique([doctor_id, day_of_week])
+  @@index([tenant_id])
+  @@index([doctor_id])
+  @@map("doctor_availabilities")
+}
+
+model DoctorTimeOff {
+  id         String    @id @default(uuid())
+  tenant_id  String
+  doctor_id  String
+  block_type BlockType @default(VACATION)
+  title      String
+  start_date DateTime
+  end_date   DateTime
+  reason     String?
+  is_approved Boolean  @default(true)
+
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  tenant      Tenant    @relation("TenantTimeOffs", fields: [tenant_id], references: [id], onDelete: Cascade)
+  doctor      User      @relation("DoctorTimeOffsRelation", fields: [doctor_id], references: [id], onDelete: Cascade)
+
+  @@index([tenant_id])
+  @@index([doctor_id])
+  @@index([doctor_id, start_date, end_date])
+  @@map("doctor_time_off")
+}
+
+model DoctorBreak {
+  id         String   @id @default(uuid())
+  tenant_id  String
+  doctor_id  String
+  day_of_week Int      // 0=Sunday, 1=Monday, ..., 6=Saturday
+  start_time  String   // "HH:MM" in 24h format, e.g. "12:00"
+  end_time    String   // "HH:MM" e.g. "13:00"
+  label       String   @default("Lunch break")
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  tenant      Tenant    @relation("TenantBreaks", fields: [tenant_id], references: [id], onDelete: Cascade)
+  doctor      User      @relation("DoctorBreaksRelation", fields: [doctor_id], references: [id], onDelete: Cascade)
+
+  @@unique([doctor_id, day_of_week, start_time])
+  @@index([tenant_id])
+  @@index([doctor_id])
+  @@map("doctor_breaks")
 }
 
 model VitalSign {
