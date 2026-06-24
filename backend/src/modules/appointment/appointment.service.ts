@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { AppointmentStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto.js';
@@ -11,6 +12,7 @@ export class AppointmentService {
   async create(tenantId: string, dto: CreateAppointmentDto, createdById: string) {
     await this.ensurePatientBelongsToTenant(tenantId, dto.patient_id);
     await this.ensureDoctorBelongsToTenant(tenantId, dto.doctor_id);
+    await this.ensureNoOverlap(tenantId, dto.doctor_id, new Date(dto.scheduled_at), dto.duration_minutes ?? 30);
 
     return this.prisma.client.appointment.create({
       data: {
@@ -162,6 +164,63 @@ export class AppointmentService {
     });
     if (!patient) {
       throw new NotFoundException(`Patient with ID ${patientId} not found`);
+    }
+  }
+
+  async reschedule(tenantId: string, id: string, dto: { scheduled_at: string; duration_minutes?: number; doctor_id?: string; reason?: string }, updatedById: string) {
+    const appointment = await this.findOne(tenantId, id);
+
+    const newDoctorId = dto.doctor_id ?? appointment.doctor_id;
+    if (dto.doctor_id && dto.doctor_id !== appointment.doctor_id) {
+      await this.ensureDoctorBelongsToTenant(tenantId, dto.doctor_id);
+    }
+
+    const newScheduledAt = new Date(dto.scheduled_at);
+    const newDuration = dto.duration_minutes ?? (appointment as any).duration_minutes ?? 30;
+    await this.ensureNoOverlap(tenantId, newDoctorId, newScheduledAt, newDuration, id);
+
+    await this.prisma.client.appointment.updateMany({
+      where: { id, tenant_id: tenantId },
+      data: {
+        scheduled_at: new Date(dto.scheduled_at),
+        duration_minutes: dto.duration_minutes ?? appointment.duration_minutes,
+        doctor_id: newDoctorId,
+        notes: dto.reason ?? appointment.notes,
+        updated_by: updatedById,
+      },
+    });
+
+    return this.findOne(tenantId, id);
+  }
+
+  private async ensureNoOverlap(
+    tenantId: string,
+    doctorId: string,
+    scheduledAt: Date,
+    durationMinutes: number,
+    excludeAppointmentId?: string,
+  ) {
+    const slotStart = scheduledAt.getTime();
+    const slotEnd = slotStart + durationMinutes * 60 * 1000;
+
+    const occupyingStatuses: AppointmentStatus[] = [AppointmentStatus.BOOKED, AppointmentStatus.CHECKED_IN, AppointmentStatus.IN_CONSULTATION];
+    const existingAppointments = await this.prisma.client.appointment.findMany({
+      where: {
+        tenant_id: tenantId,
+        doctor_id: doctorId,
+        status: { in: occupyingStatuses },
+        ...(excludeAppointmentId ? { id: { not: excludeAppointmentId } } : {}),
+      },
+      select: { id: true, scheduled_at: true, duration_minutes: true },
+    });
+
+    for (const existing of existingAppointments) {
+      const existingStart = new Date(existing.scheduled_at).getTime();
+      const existingEnd = existingStart + (existing.duration_minutes ?? 30) * 60 * 1000;
+      const overlaps = slotStart < existingEnd && slotEnd > existingStart;
+      if (overlaps) {
+        throw new BadRequestException('This time slot overlaps with another appointment for this doctor');
+      }
     }
   }
 

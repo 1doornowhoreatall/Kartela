@@ -3,6 +3,7 @@ import { AppointmentService } from './appointment.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
+import { RescheduleAppointmentDto } from './dto/reschedule-appointment.dto.js';
 
 describe('AppointmentService', () => {
   let service: AppointmentService;
@@ -67,6 +68,7 @@ describe('AppointmentService', () => {
     it('should create appointment with valid patient and doctor', async () => {
       mockPrisma.client.patient.findFirst.mockResolvedValue({ id: patientId });
       mockPrisma.client.user.findFirst.mockResolvedValue({ id: doctorId });
+      mockPrisma.client.appointment.findMany.mockResolvedValue([]);
       mockPrisma.client.appointment.create.mockResolvedValue(mockAppointment);
 
       const dto: CreateAppointmentDto = {
@@ -106,6 +108,41 @@ describe('AppointmentService', () => {
       };
 
       await expect(service.create(tenantId, dto, 'user-uuid-1')).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException when slot overlaps an existing appointment for the same doctor', async () => {
+      mockPrisma.client.patient.findFirst.mockResolvedValue({ id: patientId });
+      mockPrisma.client.user.findFirst.mockResolvedValue({ id: doctorId });
+      mockPrisma.client.appointment.findMany.mockResolvedValue([
+        { id: 'existing-appt', doctor_id: doctorId, scheduled_at: new Date('2026-07-01T10:00:00Z'), duration_minutes: 30 },
+      ]);
+
+      const dto: CreateAppointmentDto = {
+        patient_id: patientId,
+        doctor_id: doctorId,
+        scheduled_at: '2026-07-01T10:00:00Z',
+        duration_minutes: 30,
+      };
+
+      await expect(service.create(tenantId, dto, 'user-uuid-1')).rejects.toThrow(BadRequestException);
+    });
+
+    it('should allow creating appointment when no overlap exists', async () => {
+      mockPrisma.client.patient.findFirst.mockResolvedValue({ id: patientId });
+      mockPrisma.client.user.findFirst.mockResolvedValue({ id: doctorId });
+      mockPrisma.client.appointment.findMany.mockResolvedValue([]);
+      mockPrisma.client.appointment.create.mockResolvedValue(mockAppointment);
+
+      const dto: CreateAppointmentDto = {
+        patient_id: patientId,
+        doctor_id: doctorId,
+        scheduled_at: '2026-07-01T10:00:00Z',
+        duration_minutes: 30,
+        reason: 'Checkup',
+      };
+
+      const result = await service.create(tenantId, dto, 'user-uuid-1');
+      expect(result).toEqual(mockAppointment);
     });
   });
 
@@ -167,6 +204,61 @@ describe('AppointmentService', () => {
         data: expect.objectContaining({ notes: 'Updated note', updated_by: 'user-uuid-1' }),
       });
       expect(result).toEqual({ ...mockAppointment, notes: 'Updated note' });
+    });
+  });
+
+  describe('reschedule', () => {
+    it('moves an appointment to a new slot with tenant scope and audit metadata', async () => {
+      mockPrisma.client.appointment.findFirst
+        .mockResolvedValueOnce(mockAppointment)
+        .mockResolvedValueOnce({ ...mockAppointment, scheduled_at: new Date('2026-07-02T11:00:00Z') });
+      mockPrisma.client.appointment.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.client.appointment.findMany.mockResolvedValue([]);
+
+      const dto: RescheduleAppointmentDto = {
+        scheduled_at: '2026-07-02T11:00:00Z',
+        duration_minutes: 45,
+        reason: 'Patient requested a later slot',
+      };
+
+      const result = await service.reschedule(tenantId, appointmentId, dto, 'user-uuid-1');
+
+      expect(mockPrisma.client.appointment.updateMany).toHaveBeenCalledWith({
+        where: { id: appointmentId, tenant_id: tenantId },
+        data: expect.objectContaining({
+          scheduled_at: new Date('2026-07-02T11:00:00Z'),
+          duration_minutes: 45,
+          notes: 'Patient requested a later slot',
+          updated_by: 'user-uuid-1',
+        }),
+      });
+      expect(result).toEqual({ ...mockAppointment, scheduled_at: new Date('2026-07-02T11:00:00Z') });
+    });
+
+    it('validates a changed doctor belongs to the tenant before rescheduling', async () => {
+      mockPrisma.client.appointment.findFirst.mockResolvedValue(mockAppointment);
+      mockPrisma.client.user.findFirst.mockResolvedValue(null);
+
+      const dto: RescheduleAppointmentDto = {
+        scheduled_at: '2026-07-02T11:00:00Z',
+        doctor_id: 'other-doctor-uuid',
+      };
+
+      await expect(service.reschedule(tenantId, appointmentId, dto, 'user-uuid-1')).rejects.toThrow(BadRequestException);
+    });
+
+    it('blocks reschedule when new slot overlaps another appointment for same doctor', async () => {
+      mockPrisma.client.appointment.findFirst.mockResolvedValue(mockAppointment);
+      mockPrisma.client.appointment.findMany.mockResolvedValue([
+        { id: 'other-appt', doctor_id: doctorId, scheduled_at: new Date('2026-07-02T11:00:00Z'), duration_minutes: 30 },
+      ]);
+
+      const dto: RescheduleAppointmentDto = {
+        scheduled_at: '2026-07-02T11:00:00Z',
+        duration_minutes: 30,
+      };
+
+      await expect(service.reschedule(tenantId, appointmentId, dto, 'user-uuid-1')).rejects.toThrow(BadRequestException);
     });
   });
 

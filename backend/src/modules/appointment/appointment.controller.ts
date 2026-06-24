@@ -2,6 +2,7 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseIntercepto
 import { AppointmentService } from './appointment.service.js';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto.js';
+import { RescheduleAppointmentDto } from './dto/reschedule-appointment.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
@@ -56,6 +57,17 @@ export class AppointmentController {
     @Body() dto: UpdateAppointmentDto,
   ) {
     return this.appointmentService.update(tenantId, id, dto, userId);
+  }
+
+  @Post(':id/reschedule')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  async reschedule(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: RescheduleAppointmentDto,
+  ) {
+    return this.appointmentService.reschedule(tenantId, id, dto, userId);
   }
 
   @Delete(':id')
