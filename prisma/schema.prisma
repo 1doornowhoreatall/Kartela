@@ -157,6 +157,14 @@ model Tenant {
   created_at        DateTime           @default(now())
   updated_at        DateTime           @updatedAt
 
+  // Branding / PDF customization
+  logo_url          String?
+  clinic_stamp_url  String?
+  primary_color     String             @default("#2563eb")
+  secondary_color   String             @default("#ffffff")
+  pdf_header_text   String?
+  pdf_footer_text   String?
+
   users             User[]
   patients          Patient[]
   medical_infos     MedicalInfo[]

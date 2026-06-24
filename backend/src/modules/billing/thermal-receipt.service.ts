@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import PDFDocument from 'pdfkit';
+import QRCode from 'qrcode';
 
 interface ThermalReceiptData {
   id: string;
@@ -18,6 +19,8 @@ interface ThermalReceiptData {
     address?: string | null;
     phone?: string | null;
     email?: string | null;
+    logo_url?: string | null;
+    primary_color?: string | null;
   } | null;
   patient?: {
     full_name?: string;
@@ -52,13 +55,30 @@ export class ThermalReceiptService {
       include: {
         items: true,
         patient: true,
-        tenant: true,
+        tenant: {
+          select: {
+            name: true, fiscal_code: true, address: true, phone: true, email: true,
+            logo_url: true, primary_color: true,
+          },
+        },
         payments: true,
       },
     }) as ThermalReceiptData | null;
 
     if (!invoice) {
       throw new NotFoundException(`Invoice with ID ${invoiceId} not found`);
+    }
+
+    // Pre-generate QR code if fiscal URL exists
+    let qrDataUrl: string | null = null;
+    if (invoice.fiscal_url) {
+      try {
+        qrDataUrl = await QRCode.toDataURL(invoice.fiscal_url, {
+          width: 120,
+          margin: 1,
+          color: { dark: '#000000', light: '#ffffff' },
+        });
+      } catch { /* QR generation failed, continue without */ }
     }
 
     return new Promise<Buffer>((resolve, reject) => {
@@ -78,8 +98,18 @@ export class ThermalReceiptService {
 
       let y = MARGIN;
 
-      // === HEADER: double-line box ===
-      doc.font('Helvetica-Bold').fontSize(9).fillColor('#000000').text(tenant.name || 'Kartela.al', MARGIN, y, {
+      // === HEADER: logo + clinic name ===
+      const primaryColor = tenant.primary_color || '#2563eb';
+
+      // Draw logo if available
+      if (tenant.logo_url) {
+        try {
+          doc.image(tenant.logo_url, MARGIN + 55, y, { fit: [70, 30], align: 'center' });
+          y += 35;
+        } catch { /* logo unavailable */ }
+      }
+
+      doc.font('Helvetica-Bold').fontSize(9).fillColor(primaryColor).text(tenant.name || 'Kartela.al', MARGIN, y, {
         width: CONTENT_WIDTH,
         align: 'center',
       });
@@ -218,7 +248,7 @@ export class ThermalReceiptService {
 
       // === FISCALIZATION BLOCK ===
       if (invoice.fiscal_code || invoice.fiscal_url) {
-        if (this.wouldOverflow(y + 30, doc)) doc.addPage();
+        if (this.wouldOverflow(y + 60, doc)) doc.addPage();
 
         doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
         y += 2;
@@ -234,11 +264,17 @@ export class ThermalReceiptService {
           y += 8;
         }
 
+        // Embed pre-generated QR code for fiscal verification URL
         if (invoice.fiscal_url) {
           doc.font('Helvetica').fontSize(6).fillColor('#2563eb').text(`Verifikimi: ${invoice.fiscal_url}`, MARGIN, y, {
-            width: CONTENT_WIDTH,
+            width: qrDataUrl ? CONTENT_WIDTH - 45 : CONTENT_WIDTH,
           });
-          y += 8;
+          if (qrDataUrl) {
+            doc.image(qrDataUrl, PAGE_WIDTH - MARGIN - 40, y - 2, { fit: [40, 40] });
+            y += 42;
+          } else {
+            y += 8;
+          }
         }
 
         doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
