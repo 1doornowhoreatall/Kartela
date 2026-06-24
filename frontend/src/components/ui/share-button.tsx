@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Share2, Copy, MessageCircle, Mail, Download, Check } from 'lucide-react';
+import { Share2, Copy, MessageCircle, Mail, Download, Check, Loader2 } from 'lucide-react';
 
 interface ShareButtonProps {
-  /** PDF blob to share */
-  pdfBlob: Blob | null;
+  /** Function that returns a PDF blob (fetched on demand) */
+  fetchPdf: () => Promise<Blob>;
   /** Filename for download */
   filename?: string;
   /** Title/text for WhatsApp/email share message */
@@ -18,7 +18,7 @@ interface ShareButtonProps {
 
 
 export default function ShareButton({
-  pdfBlob,
+  fetchPdf,
   filename = 'document.pdf',
   shareTitle = 'Document',
   label = 'Share',
@@ -26,6 +26,7 @@ export default function ShareButton({
 }: ShareButtonProps) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -40,24 +41,36 @@ export default function ShareButton({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [open]);
 
-  // Create object URL from blob
-  const getObjectUrl = (): string | null => {
+  // Cleanup object URL on unmount
+  useEffect(() => {
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [objectUrl]);
+
+  const getBlobAndUrl = async (): Promise<string | null> => {
     if (objectUrl) return objectUrl;
-    if (!pdfBlob) return null;
-    const url = URL.createObjectURL(pdfBlob);
-    setObjectUrl(url);
-    return url;
+    setLoading(true);
+    try {
+      const blob = await fetchPdf();
+      const url = URL.createObjectURL(blob);
+      setObjectUrl(url);
+      return url;
+    } catch {
+      return null;
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleCopyLink = async () => {
-    const url = getObjectUrl();
+    const url = await getBlobAndUrl();
     if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Fallback: select and copy
       const textArea = document.createElement('textarea');
       textArea.value = url;
       document.body.appendChild(textArea);
@@ -69,16 +82,16 @@ export default function ShareButton({
     }
   };
 
-  const handleWhatsApp = () => {
-    const url = getObjectUrl();
+  const handleWhatsApp = async () => {
+    const url = await getBlobAndUrl();
     if (!url) return;
     const message = encodeURIComponent(`${shareTitle}\n${url}`);
     window.open(`https://wa.me/?text=${message}`, '_blank');
     setOpen(false);
   };
 
-  const handleEmail = () => {
-    const url = getObjectUrl();
+  const handleEmail = async () => {
+    const url = await getBlobAndUrl();
     if (!url) return;
     const subject = encodeURIComponent(shareTitle);
     const body = encodeURIComponent(`Here is your document: ${url}`);
@@ -86,9 +99,8 @@ export default function ShareButton({
     setOpen(false);
   };
 
-  const handleDownload = () => {
-    if (!pdfBlob) return;
-    const url = getObjectUrl();
+  const handleDownload = async () => {
+    const url = await getBlobAndUrl();
     if (!url) return;
     const a = document.createElement('a');
     a.href = url;
@@ -104,10 +116,14 @@ export default function ShareButton({
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        disabled={disabled}
+        disabled={disabled || loading}
         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition hover:border-sky-300 hover:text-sky-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-sky-600"
       >
-        <Share2 className="h-3.5 w-3.5" />
+        {loading ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <Share2 className="h-3.5 w-3.5" />
+        )}
         {label}
       </button>
 
@@ -116,7 +132,8 @@ export default function ShareButton({
           <button
             type="button"
             onClick={handleWhatsApp}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-emerald-50 dark:text-slate-200 dark:hover:bg-emerald-900/20"
+            disabled={loading}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-emerald-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-emerald-900/20"
           >
             <MessageCircle className="h-4 w-4 text-emerald-500" />
             WhatsApp
@@ -125,7 +142,8 @@ export default function ShareButton({
           <button
             type="button"
             onClick={handleCopyLink}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-sky-50 dark:text-slate-200 dark:hover:bg-sky-900/20"
+            disabled={loading}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-sky-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-sky-900/20"
           >
             {copied ? (
               <Check className="h-4 w-4 text-green-500" />
@@ -138,7 +156,8 @@ export default function ShareButton({
           <button
             type="button"
             onClick={handleEmail}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-amber-50 dark:text-slate-200 dark:hover:bg-amber-900/20"
+            disabled={loading}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-amber-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-amber-900/20"
           >
             <Mail className="h-4 w-4 text-amber-500" />
             Email
@@ -149,7 +168,8 @@ export default function ShareButton({
           <button
             type="button"
             onClick={handleDownload}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-blue-50 dark:text-slate-200 dark:hover:bg-blue-900/20"
+            disabled={loading}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-blue-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-blue-900/20"
           >
             <Download className="h-4 w-4 text-blue-500" />
             Download PDF

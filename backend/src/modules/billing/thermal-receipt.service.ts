@@ -170,7 +170,9 @@ export class ThermalReceiptService {
 
       // === TABLE HEADER ===
       doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text('Sherbimi', MARGIN, y);
-      this.textRight(doc, 'Cmimi', PAGE_WIDTH - MARGIN, y, 7);
+      doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text('Cmimi', priceColX, y, {
+        width: PAGE_WIDTH - MARGIN - priceColX, align: 'right',
+      });
       y += 9;
 
       doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
@@ -178,6 +180,7 @@ export class ThermalReceiptService {
 
       // === LINE ITEMS ===
       const items = invoice.items || [];
+      const priceColX = PAGE_WIDTH - MARGIN - 50; // fixed right column
       if (items.length === 0) {
         doc.font('Helvetica').fontSize(7).fillColor('#666666').text('-', MARGIN, y);
         y += 9;
@@ -188,13 +191,17 @@ export class ThermalReceiptService {
           const name = item.service_name || '-';
           const price = this.money(item.total);
 
-          // Multi-line service name
+          // Service name in left column
           doc.font('Helvetica').fontSize(7).fillColor('#000000').text(name, MARGIN, y, {
-            width: CONTENT_WIDTH - 50,
+            width: priceColX - MARGIN - 6,
           });
           const afterName = doc.y;
-          this.textRight(doc, price, PAGE_WIDTH - MARGIN, y, 7);
-          y = Math.max(afterName, y + 9);
+          // Price in right column (right-aligned within column)
+          doc.font('Helvetica').fontSize(7).fillColor('#000000').text(price, priceColX, y, {
+            width: PAGE_WIDTH - MARGIN - priceColX,
+            align: 'right',
+          });
+          y = Math.max(afterName, y + 9) + 1;
         }
       }
 
@@ -206,18 +213,24 @@ export class ThermalReceiptService {
       if (this.wouldOverflow(y + 30, doc)) doc.addPage();
 
       doc.font('Helvetica').fontSize(7).fillColor('#666666').text('NENTOTALI:', labelX, y);
-      this.textRight(doc, this.money(invoice.total_amount), PAGE_WIDTH - MARGIN, y, 7);
+      doc.font('Helvetica').fontSize(7).fillColor('#000000').text(this.money(invoice.total_amount), priceColX, y, {
+        width: PAGE_WIDTH - MARGIN - priceColX, align: 'right',
+      });
       y += 9;
 
       doc.font('Helvetica').fontSize(7).fillColor('#666666').text('TVSH:', labelX, y);
-      this.textRight(doc, this.money(invoice.vat_amount), PAGE_WIDTH - MARGIN, y, 7);
+      doc.font('Helvetica').fontSize(7).fillColor('#000000').text(this.money(invoice.vat_amount), priceColX, y, {
+        width: PAGE_WIDTH - MARGIN - priceColX, align: 'right',
+      });
       y += 3;
 
       doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
       y += 2;
 
       doc.font('Helvetica-Bold').fontSize(8).fillColor('#000000').text('TOTALI:', labelX, y);
-      this.textRight(doc, this.money(invoice.grand_total), PAGE_WIDTH - MARGIN, y, 8);
+      doc.font('Helvetica-Bold').fontSize(8).fillColor('#000000').text(this.money(invoice.grand_total), priceColX, y, {
+        width: PAGE_WIDTH - MARGIN - priceColX, align: 'right',
+      });
       y += 5;
 
       doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();

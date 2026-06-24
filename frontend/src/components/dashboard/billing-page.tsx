@@ -623,11 +623,13 @@ export default function BillingPage() {
     </button>
 
     <ShareButton
-     pdfBlob={shareInvoiceId === inv.id ? shareBlob : null}
+     fetchPdf={async () => {
+       const response = await apiClient.get(`/billing/invoices/${inv.id}/pdf`, { responseType: 'blob' });
+       return new Blob([response.data], { type: 'application/pdf' });
+     }}
      filename={`invoice-${inv.id}.pdf`}
      shareTitle={`Invoice ${inv.invoice_number || inv.id.slice(0, 8)}`}
      label="Share"
-     disabled={downloadingPdf}
     />
 
     {inv.fiscal_code && !inv.fiscal_code.startsWith('VOID_') && (
