@@ -86,6 +86,7 @@ services:
       SMTP_PASS: ${SMTP_PASS}
       SMTP_FROM: ${SMTP_FROM:-noreply@kartela.al}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       DPT_ENDPOINT: ${DPT_ENDPOINT:-}
       DPT_CERT_PATH: ${DPT_CERT_PATH:-}
       DPT_KEY_PATH: ${DPT_KEY_PATH:-}
