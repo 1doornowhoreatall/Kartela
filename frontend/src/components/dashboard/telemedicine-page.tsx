@@ -324,15 +324,7 @@ export default function TelemedicinePage() {
           </button>
         )}
 
-        
-      <ConfirmDialog
-          isOpen={confirmOpen}
-          onClose={() => setConfirmOpen(false)}
-          onConfirm={() => { confirmAction?.(); setConfirmOpen(false); }}
-          title={confirmTitle}
-          message={confirmMessage}
-        />
- </div>
+      </div>
     );
   }
 

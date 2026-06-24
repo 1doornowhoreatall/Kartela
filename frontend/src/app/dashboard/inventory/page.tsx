@@ -6,6 +6,7 @@ import apiClient from '@/lib/api-client';
 import { toast } from '@/store/use-toast-store';
 import { useSessionStore } from '@/store/use-session-store';
 import Modal from '@/components/ui/modal';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
@@ -77,6 +78,8 @@ export default function InventoryPage() {
   const [editItem, setEditItem] = useState<any>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any>(null);
+  const [deleteConfirmItem, setDeleteConfirmItem] = useState<any>(null);
+  const [deleteConfirmCategory, setDeleteConfirmCategory] = useState<any>(null);
   const [movementModalOpen, setMovementModalOpen] = useState(false);
   const [movementItemId, setMovementItemId] = useState('');
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
@@ -257,7 +260,12 @@ export default function InventoryPage() {
   }
 
   async function deleteItem(item: any) {
-    if (!confirm(t('inventory.confirm_delete_item'))) return;
+    setDeleteConfirmItem(item);
+  }
+
+  async function confirmDeleteItem() {
+    const item = deleteConfirmItem;
+    if (!item) return;
     try {
       await apiClient.delete(`/inventory/items/${item.id}`);
       toast.success(t('inventory.item_deleted'));
@@ -267,6 +275,8 @@ export default function InventoryPage() {
       }
     } catch (err: any) {
       toast.error(err.response?.data?.message || t('inventory.delete_failed'));
+    } finally {
+      setDeleteConfirmItem(null);
     }
   }
 
@@ -338,7 +348,12 @@ export default function InventoryPage() {
   }
 
   async function deleteCategory(cat: any) {
-    if (!confirm(t('inventory.confirm_delete_category'))) return;
+    setDeleteConfirmCategory(cat);
+  }
+
+  async function confirmDeleteCategory() {
+    const cat = deleteConfirmCategory;
+    if (!cat) return;
     try {
       await apiClient.delete(`/inventory/categories/${cat.id}`);
       toast.success(t('inventory.category_deleted'));
@@ -347,6 +362,8 @@ export default function InventoryPage() {
       fetchItems(1, searchQuery, categoryFilter === cat.id ? '' : categoryFilter);
     } catch (err: any) {
       toast.error(err.response?.data?.message || t('inventory.delete_failed'));
+    } finally {
+      setDeleteConfirmCategory(null);
     }
   }
 
@@ -1010,6 +1027,30 @@ export default function InventoryPage() {
           </div>
         </div>
       </Modal>
+
+      {/* Delete item confirmation */}
+      <ConfirmDialog
+        isOpen={Boolean(deleteConfirmItem)}
+        onClose={() => setDeleteConfirmItem(null)}
+        onConfirm={confirmDeleteItem}
+        title={t('inventory.confirm_delete_title', 'Delete Item')}
+        message={t('inventory.confirm_delete_item', 'Are you sure you want to delete this item? This action cannot be undone.')}
+        confirmLabel={t('common.delete', 'Delete')}
+        cancelLabel={t('common.cancel', 'Cancel')}
+        destructive
+      />
+
+      {/* Delete category confirmation */}
+      <ConfirmDialog
+        isOpen={Boolean(deleteConfirmCategory)}
+        onClose={() => setDeleteConfirmCategory(null)}
+        onConfirm={confirmDeleteCategory}
+        title={t('inventory.confirm_delete_category_title', 'Delete Category')}
+        message={t('inventory.confirm_delete_category', 'Are you sure you want to delete this category? Items in this category will become uncategorized.')}
+        confirmLabel={t('common.delete', 'Delete')}
+        cancelLabel={t('common.cancel', 'Cancel')}
+        destructive
+      />
     </div>
   );
 }

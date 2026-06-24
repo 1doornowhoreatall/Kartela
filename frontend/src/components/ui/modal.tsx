@@ -20,6 +20,19 @@ export default function Modal({ isOpen, onClose, title, children, maxWidth = 'ma
     if (isOpen) {
       previousFocusRef.current = document.activeElement as HTMLElement;
       setTimeout(() => contentRef.current?.focus(), 50);
+      // Body scroll lock for mobile
+      const scrollY = window.scrollY;
+      document.body.style.overflow = 'hidden';
+      document.body.style.position = 'fixed';
+      document.body.style.top = `-${scrollY}px`;
+      document.body.style.width = '100%';
+      return () => {
+        document.body.style.overflow = '';
+        document.body.style.position = '';
+        document.body.style.top = '';
+        document.body.style.width = '';
+        window.scrollTo(0, scrollY);
+      };
     } else if (previousFocusRef.current) {
       previousFocusRef.current.focus();
     }
@@ -70,13 +83,17 @@ export default function Modal({ isOpen, onClose, title, children, maxWidth = 'ma
       <div
         ref={contentRef}
         tabIndex={-1}
-        className={`w-full ${maxWidth} rounded-2xl bg-white dark:bg-slate-900 shadow-2xl outline-none max-h-[90vh] overflow-y-auto`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? 'modal-title' : undefined}
+        className={`w-full ${maxWidth} rounded-2xl bg-white dark:bg-slate-900 shadow-2xl outline-none max-h-[90vh] sm:max-h-[85vh] overflow-y-auto`}
       >
         {title && (
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-6 py-4">
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h3>
+            <h3 id="modal-title" className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h3>
             <button
               onClick={onClose}
+              aria-label="Mbyll modalin"
               className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white transition-colors"
             >
               <X className="h-5 w-5" />
