@@ -7,6 +7,7 @@ import { InvoiceStatus, PaymentMethod } from '@prisma/client';
 import { FISCALIZATION_PROVIDER, FiscalizationProvider } from './providers/fiscalization.provider.js';
 import type { FiscalizationResult } from './providers/fiscalization.provider.js';
 import { NotificationService } from '../notification/notification.service.js';
+import { EmailService } from '../email/email.service.js';
 import * as crypto from 'crypto';
 
 @Injectable()
@@ -19,6 +20,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     @Inject(FISCALIZATION_PROVIDER)
     private readonly fiscalizationProvider: FiscalizationProvider,
     private readonly notifications: NotificationService,
+    private readonly email: EmailService,
   ) {}
 
   onModuleInit() {
@@ -83,6 +85,9 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
 
     // Fire notification (fire-and-forget)
     void this.notifyInvoice(tenantId, userId, invoice);
+
+    // Fire invoice email (fire-and-forget)
+    void this.sendInvoiceEmail(tenantId, invoice);
 
     return invoice;
   }
@@ -651,6 +656,28 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
       });
     } catch (error) {
       this.logger.error('Failed to send invoice notification', error);
+    }
+  }
+
+  private async sendInvoiceEmail(tenantId: string, invoice: any) {
+    try {
+      const patient = await this.prisma.client.patient.findUnique({
+        where: { id: invoice.patient_id },
+        select: { email: true, full_name: true },
+      });
+      if (!patient?.email) return;
+
+      const tenant = await this.prisma.client.tenant.findUnique({
+        where: { id: tenantId }, select: { name: true },
+      });
+      const clinicName = tenant?.name || 'Klinika';
+      const patientName = patient.full_name || 'Pacienti';
+      const amount = Number(invoice.grand_total || 0).toLocaleString();
+      const invoiceNumber = invoice.invoice_number || invoice.id.slice(0, 8);
+
+      await this.email.sendInvoiceEmail(patient.email, patientName, amount, invoiceNumber, clinicName);
+    } catch (error) {
+      this.logger.error('Failed to send invoice email', error);
     }
   }
 }

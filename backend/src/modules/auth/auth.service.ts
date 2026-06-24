@@ -133,6 +133,8 @@ export class AuthService {
     let email_delivery_status = 'sent';
     try {
       await this.emailService.sendVerificationEmail(dto.email, verificationToken);
+      // Fire welcome email (non-blocking)
+      void this.emailService.sendWelcomeEmail(dto.email, dto.clinic_name);
     } catch (err: any) {
       this.logger.error(`Failed to send verification email to ${dto.email}: ${err.message}`);
       email_delivery_status = 'failed';

@@ -6,9 +6,10 @@ import { InvoicePdfService } from './invoice-pdf.service.js';
 import { ThermalReceiptService } from './thermal-receipt.service.js';
 import { FISCALIZATION_PROVIDER, createFiscalizationProvider } from './providers/fiscalization.provider.js';
 import { NotificationModule } from '../notification/notification.module.js';
+import { EmailModule } from '../email/email.module.js';
 
 @Module({
-  imports: [ConfigModule, NotificationModule],
+  imports: [ConfigModule, NotificationModule, EmailModule],
   controllers: [BillingController],
   providers: [
     BillingService,
