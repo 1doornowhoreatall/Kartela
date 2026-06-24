@@ -30,6 +30,7 @@ import {
 import { PageLoader } from '@/components/ui/page-loader';
 import { NotificationPanel } from '@/components/dashboard/notification-panel';
 import StatsChart from './StatsChart';
+import TrendChart from './TrendChart';
 
 const STATUS_STYLES: Record<string, string> = {
   COMPLETED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -140,6 +141,7 @@ export default function DashboardPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [error, setError] = useState('');
+  const [trendData, setTrendData] = useState<any>(null);
 
   useEffect(() => {
     hydrate();
@@ -157,6 +159,14 @@ export default function DashboardPage() {
       const data = res.data?.data ?? res.data;
       setDashboardData(data);
       setLastUpdated(new Date());
+
+      // Fetch trend data for charts (non-blocking)
+      try {
+        const trendRes = await apiClient.get('/reports/analytics/trends', { params: { days: 30 } });
+        setTrendData(trendRes.data?.data ?? trendRes.data);
+      } catch {
+        // Trend data is optional — dashboard still works without it
+      }
     } catch (err: any) {
       setError(err.response?.data?.message || t('dashboard.load_error', 'Failed to load dashboard data.'));
     } finally {
@@ -1198,6 +1208,37 @@ export default function DashboardPage() {
             <StatsChart stats={stats} />
           </div>
         </section>
+      )}
+
+      {/* Trend Charts section */}
+      {role !== 'PATIENT' && trendData && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {trendData.appointments && trendData.appointments.length > 0 && (
+            <TrendChart
+              title={t('dashboard.appointments_trend', 'Appointments Trend')}
+              subtitle={t('dashboard.last_30_days', 'Last 30 days')}
+              data={trendData.appointments}
+              color="#0ea5e9"
+            />
+          )}
+          {trendData.revenue && trendData.revenue.length > 0 && (
+            <TrendChart
+              title={t('dashboard.revenue_trend', 'Revenue Trend')}
+              subtitle={t('dashboard.last_30_days', 'Last 30 days')}
+              data={trendData.revenue}
+              color="#10b981"
+              formatValue={(v) => `Lek ${v.toLocaleString()}`}
+            />
+          )}
+          {trendData.new_patients && trendData.new_patients.length > 0 && (
+            <TrendChart
+              title={t('dashboard.new_patients_trend', 'New Patients')}
+              subtitle={t('dashboard.last_30_days', 'Last 30 days')}
+              data={trendData.new_patients}
+              color="#8b5cf6"
+            />
+          )}
+        </div>
       )}
     </div>
   );

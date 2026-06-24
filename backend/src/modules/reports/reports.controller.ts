@@ -1,4 +1,4 @@
-import { Controller, Get, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Query, UseInterceptors } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -26,6 +26,17 @@ export class ReportsController {
     @CurrentUser() user: any,
   ) {
     return this.reportsService.dashboard(tenantId, user);
+  }
+
+  @Get('analytics/trends')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.DOCTOR)
+  async analyticsTrends(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser() user: any,
+    @Query('days') days?: string,
+  ) {
+    const periodDays = Math.min(Math.max(parseInt(days || '30', 10) || 30, 7), 90);
+    return this.reportsService.analyticsTrends(tenantId, user, periodDays);
   }
 
   @Get('clinic')

@@ -862,4 +862,105 @@ export class ReportsService {
       }),
     };
   }
+
+  async analyticsTrends(
+    tenantId: string,
+    user: { id: string; role: UserRole; patient_id?: string | null },
+    days: number,
+  ) {
+    const now = new Date();
+    const startDate = new Date(now);
+    startDate.setDate(startDate.getDate() - days);
+    startDate.setHours(0, 0, 0, 0);
+
+    const role = user.role;
+    const isOwnerOrAccountant = role === UserRole.CLINIC_OWNER || role === UserRole.SUPER_ADMIN || role === UserRole.ACCOUNTANT;
+
+    // Revenue trend (daily) — owners/accountants only
+    let revenueTrend: Array<{ date: string; value: number }> = [];
+    if (isOwnerOrAccountant) {
+      const payments = await this.prisma.client.payment.findMany({
+        where: {
+          tenant_id: tenantId,
+          paid_at: { gte: startDate },
+        },
+        select: { amount: true, paid_at: true },
+        orderBy: { paid_at: 'asc' },
+      });
+
+      const revenueByDate = new Map<string, number>();
+      for (const p of payments) {
+        if (!p.paid_at) continue;
+        const key = p.paid_at.toISOString().slice(0, 10);
+        revenueByDate.set(key, (revenueByDate.get(key) ?? 0) + Number(p.amount ?? 0));
+      }
+
+      revenueTrend = this.fillDateGaps(startDate, days, revenueByDate);
+    }
+
+    // Appointments trend (daily)
+    const appointmentWhere: any = {
+      tenant_id: tenantId,
+      scheduled_at: { gte: startDate },
+    };
+    if (role === UserRole.DOCTOR) {
+      appointmentWhere.doctor_id = user.id;
+    }
+
+    const appointments = await this.prisma.client.appointment.findMany({
+      where: appointmentWhere,
+      select: { scheduled_at: true },
+      orderBy: { scheduled_at: 'asc' },
+    });
+
+    const apptsByDate = new Map<string, number>();
+    for (const a of appointments) {
+      const key = a.scheduled_at.toISOString().slice(0, 10);
+      apptsByDate.set(key, (apptsByDate.get(key) ?? 0) + 1);
+    }
+    const appointmentsTrend = this.fillDateGaps(startDate, days, apptsByDate);
+
+    // New patients trend (daily) — owners/accountants only
+    let newPatientsTrend: Array<{ date: string; value: number }> = [];
+    if (isOwnerOrAccountant) {
+      const patients = await this.prisma.client.patient.findMany({
+        where: {
+          tenant_id: tenantId,
+          created_at: { gte: startDate },
+        },
+        select: { created_at: true },
+        orderBy: { created_at: 'asc' },
+      });
+
+      const patientsByDate = new Map<string, number>();
+      for (const p of patients) {
+        const key = p.created_at.toISOString().slice(0, 10);
+        patientsByDate.set(key, (patientsByDate.get(key) ?? 0) + 1);
+      }
+      newPatientsTrend = this.fillDateGaps(startDate, days, patientsByDate);
+    }
+
+    return {
+      period_days: days,
+      appointments: appointmentsTrend,
+      ...(isOwnerOrAccountant ? { revenue: revenueTrend, new_patients: newPatientsTrend } : {}),
+    };
+  }
+
+  private fillDateGaps(
+    startDate: Date,
+    days: number,
+    dataByDate: Map<string, number>,
+  ): Array<{ date: string; value: number }> {
+    const result: Array<{ date: string; value: number }> = [];
+    const d = new Date(startDate);
+    for (let i = 0; i < days; i++) {
+      const key = d.toISOString().slice(0, 10);
+      // Format as short date (Jan 01, Feb 15, etc.)
+      const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      result.push({ date: label, value: dataByDate.get(key) ?? 0 });
+      d.setDate(d.getDate() + 1);
+    }
+    return result;
+  }
 }
