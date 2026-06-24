@@ -48,10 +48,11 @@ export class NotificationPreferenceService {
     };
   }
 
-  async update(userId: string, data: Partial<NotificationPreferenceData>) {
+  async upsert(tenantId: string, userId: string, data: Partial<NotificationPreferenceData>) {
     return this.prisma.client.notificationPreference.upsert({
       where: { user_id: userId },
       create: {
+        tenant_id: tenantId,
         user_id: userId,
         channel: data.channel ?? NotificationChannel.IN_APP,
         enabled: data.enabled ?? true,

@@ -17,6 +17,7 @@ export class NotificationService {
           tenant_id: tenantId,
           user_id: dto.user_id,
           type: dto.type,
+          channel: dto.channel,
           title: dto.title,
           message: dto.message,
           metadata: dto.metadata ?? undefined,

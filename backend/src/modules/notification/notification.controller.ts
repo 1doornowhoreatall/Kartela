@@ -29,6 +29,7 @@ export class NotificationController {
   }
 
   @Get('count')
+  @Get('stats')
   @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
   async getUnreadCount(
     @CurrentUser('tenant_id') tenantId: string,
@@ -70,9 +71,10 @@ export class NotificationController {
   @Patch('current-user/preferences')
   @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
   async updatePreferences(
+    @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
     @Body() dto: UpdateNotificationPreferenceDto,
   ) {
-    return this.preferenceService.update(userId, dto);
+    return this.preferenceService.upsert(tenantId, userId, dto);
   }
 }

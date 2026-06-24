@@ -42,21 +42,30 @@ export function NotificationPanel() {
  const locale = i18n.language?.startsWith('sq') ? 'sq' : 'en';
 
  const fetchNotifications = useCallback(async () => {
-  try {
-   const response = await apiClient.get('/notifications');
-   const data = response.data as Notification[];
-   setNotifications(data);
-  } catch (error) {
-  }
- }, []);
+   try {
+     const response = await apiClient.get('/notifications');
+     const data = response.data as any[];
+     // Handle both is_read (backend) and read (legacy) shapes
+     setNotifications(data.map((n: any) => ({
+       id: n.id,
+       title: locale === 'sq' ? (n.title_sq || n.title) : (n.title_en || n.title),
+       message: locale === 'sq' ? (n.message_sq || n.message) : (n.message_en || n.message),
+       read: n.is_read ?? n.read ?? false,
+       created_at: n.created_at,
+     })));
+   } catch (error) {
+     console.error('Failed to fetch notifications', error);
+   }
+ }, [locale]);
 
  const fetchUnreadCount = useCallback(async () => {
-  try {
-   const response = await apiClient.get('/notifications/count');
-   const data = response.data as { count: number };
-   setUnreadCount(data.count);
-  } catch (error) {
-  }
+   try {
+     const response = await apiClient.get('/notifications/count');
+     const data = response.data as any;
+     setUnreadCount(data?.count ?? data?.unread_count ?? 0);
+   } catch (error) {
+     console.error('Failed to fetch unread count', error);
+   }
  }, []);
 
  const markAsRead = useCallback(async (id: string) => {
@@ -92,7 +101,7 @@ export function NotificationPanel() {
   }, 30000);
 
   return () => clearInterval(interval);
- }, [fetchNotifications, fetchUnreadCount]);
+ }, [fetchNotifications, fetchUnreadCount, locale]);
 
  useEffect(() => {
   function handleClickOutside(e: MouseEvent) {
