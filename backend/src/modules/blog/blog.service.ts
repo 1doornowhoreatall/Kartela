@@ -9,156 +9,94 @@ export class BlogService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Auto-generate a URL-safe slug from a title.
-   */
   private slugify(title: string): string {
-    return title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
+    return title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   }
 
-  /**
-   * Public: list published blog posts (optionally filtered by published=true).
-   */
-  async findAll(publishedOnly: boolean = true) {
-    const where = publishedOnly ? { published: true } : {};
-    const data = await this.prisma.client.blogPost.findMany({
-      where,
-      select: {
-        id: true,
-        title: true,
-        slug: true,
-        excerpt: true,
-        category: true,
-        image_url: true,
-        featured: true,
-        author_name: true,
-        published: true,
-        created_at: true,
-        updated_at: true,
-      },
-      orderBy: { created_at: 'desc' },
+  /** Public: list published blog posts */
+  async findAll() {
+    return this.prisma.runWithoutRls(async (tx) => {
+      const data = await tx.blogPost.findMany({
+        where: { published: true },
+        select: { id: true, title: true, slug: true, excerpt: true, category: true,
+          image_url: true, featured: true, author_name: true, created_at: true },
+        orderBy: { created_at: 'desc' },
+      });
+      return { data };
     });
-    return { data };
   }
 
-  /**
-   * Admin: list all blog posts (including unpublished).
-   */
+  /** Admin: list all blog posts */
   async findAllAdmin() {
-    const data = await this.prisma.client.blogPost.findMany({
-      orderBy: { created_at: 'desc' },
+    return this.prisma.runWithoutRls(async (tx) => {
+      const data = await tx.blogPost.findMany({ orderBy: { created_at: 'desc' } });
+      return { data, meta: { total: data.length } };
     });
-    return {
-      data,
-      meta: { total: data.length },
-    };
   }
 
-  /**
-   * Public: find a single published post by slug.
-   */
+  /** Public: find published post by slug */
   async findBySlug(slug: string) {
-    const post = await this.prisma.client.blogPost.findUnique({
-      where: { slug },
+    return this.prisma.runWithoutRls(async (tx) => {
+      const post = await tx.blogPost.findUnique({ where: { slug } });
+      if (!post || !post.published) throw new NotFoundException('Blog post not found');
+      return { data: post };
     });
-
-    if (!post || !post.published) {
-      throw new NotFoundException('Blog post not found');
-    }
-
-    return { data: post };
   }
 
-  /**
-   * Admin: find a single post by ID (including unpublished).
-   */
+  /** Admin: find by ID */
   async findById(id: string) {
-    const post = await this.prisma.client.blogPost.findUnique({
-      where: { id },
+    return this.prisma.runWithoutRls(async (tx) => {
+      const post = await tx.blogPost.findUnique({ where: { id } });
+      if (!post) throw new NotFoundException(`Blog post with ID ${id} not found`);
+      return { data: post };
     });
-
-    if (!post) {
-      throw new NotFoundException(`Blog post with ID ${id} not found`);
-    }
-
-    return { data: post };
   }
 
-  /**
-   * Admin: create a new blog post.
-   * If slug is not provided, auto-generates from title.
-   */
+  /** Admin: create */
   async create(dto: CreateBlogPostDto) {
-    const slug = dto.slug || this.slugify(dto.title);
-
-    const post = await this.prisma.client.blogPost.create({
-      data: {
-        title: dto.title,
-        slug,
-        content: dto.content,
-        excerpt: dto.excerpt ?? null,
-        category: dto.category ?? null,
-        image_url: dto.image_url ?? null,
-        author_name: dto.author_name ?? null,
-        published: dto.published ?? false,
-        featured: dto.featured ?? false,
-      },
+    return this.prisma.runWithoutRls(async (tx) => {
+      const slug = dto.slug || this.slugify(dto.title);
+      const post = await tx.blogPost.create({
+        data: {
+          title: dto.title, slug, content: dto.content,
+          excerpt: dto.excerpt ?? null, category: dto.category ?? null,
+          image_url: dto.image_url ?? null, author_name: dto.author_name ?? null,
+          published: dto.published ?? false, featured: dto.featured ?? false,
+        },
+      });
+      return { data: post };
     });
-
-    return { data: post };
   }
 
-  /**
-   * Admin: update an existing blog post.
-   * If slug is updated, it must remain unique.
-   */
+  /** Admin: update */
   async update(id: string, dto: UpdateBlogPostDto) {
-    const existing = await this.prisma.client.blogPost.findUnique({
-      where: { id },
+    return this.prisma.runWithoutRls(async (tx) => {
+      const existing = await tx.blogPost.findUnique({ where: { id } });
+      if (!existing) throw new NotFoundException(`Blog post with ID ${id} not found`);
+
+      const data: Record<string, unknown> = {};
+      if (dto.title !== undefined) data.title = dto.title;
+      if (dto.slug !== undefined) data.slug = dto.slug;
+      if (dto.content !== undefined) data.content = dto.content;
+      if (dto.excerpt !== undefined) data.excerpt = dto.excerpt;
+      if (dto.category !== undefined) data.category = dto.category;
+      if (dto.image_url !== undefined) data.image_url = dto.image_url;
+      if (dto.author_name !== undefined) data.author_name = dto.author_name;
+      if (dto.published !== undefined) data.published = dto.published;
+      if (dto.featured !== undefined) data.featured = dto.featured;
+
+      const post = await tx.blogPost.update({ where: { id }, data });
+      return { data: post };
     });
-
-    if (!existing) {
-      throw new NotFoundException(`Blog post with ID ${id} not found`);
-    }
-
-    const data: Record<string, unknown> = {};
-    if (dto.title !== undefined) data.title = dto.title;
-    if (dto.slug !== undefined) data.slug = dto.slug;
-    if (dto.content !== undefined) data.content = dto.content;
-    if (dto.excerpt !== undefined) data.excerpt = dto.excerpt;
-    if (dto.category !== undefined) data.category = dto.category;
-    if (dto.image_url !== undefined) data.image_url = dto.image_url;
-    if (dto.author_name !== undefined) data.author_name = dto.author_name;
-    if (dto.published !== undefined) data.published = dto.published;
-    if (dto.featured !== undefined) data.featured = dto.featured;
-
-    const post = await this.prisma.client.blogPost.update({
-      where: { id },
-      data,
-    });
-
-    return { data: post };
   }
 
-  /**
-   * Admin: delete a blog post by ID.
-   */
+  /** Admin: delete */
   async delete(id: string) {
-    const existing = await this.prisma.client.blogPost.findUnique({
-      where: { id },
+    return this.prisma.runWithoutRls(async (tx) => {
+      const existing = await tx.blogPost.findUnique({ where: { id } });
+      if (!existing) throw new NotFoundException(`Blog post with ID ${id} not found`);
+      await tx.blogPost.delete({ where: { id } });
+      return { success: true };
     });
-
-    if (!existing) {
-      throw new NotFoundException(`Blog post with ID ${id} not found`);
-    }
-
-    await this.prisma.client.blogPost.delete({
-      where: { id },
-    });
-
-    return { success: true };
   }
 }
