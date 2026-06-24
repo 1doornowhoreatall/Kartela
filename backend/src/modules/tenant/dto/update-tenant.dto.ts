@@ -28,4 +28,24 @@ export class UpdateTenantDto {
   @IsOptional()
   @IsString()
   logo_url?: string;
+
+  @IsOptional()
+  @IsString()
+  clinic_stamp_url?: string;
+
+  @IsOptional()
+  @IsString()
+  primary_color?: string;
+
+  @IsOptional()
+  @IsString()
+  secondary_color?: string;
+
+  @IsOptional()
+  @IsString()
+  pdf_header_text?: string;
+
+  @IsOptional()
+  @IsString()
+  pdf_footer_text?: string;
 }

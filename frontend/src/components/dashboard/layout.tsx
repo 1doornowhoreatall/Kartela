@@ -32,6 +32,7 @@ import {
   Sun,
   Moon,
   CalendarClock,
+  Palette,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
  import { Logo } from '@/components/brand/logo';
@@ -161,6 +162,12 @@ const NAV_ITEMS = [
     'SUPER_ADMIN',
     'PATIENT',
     ],
+  },
+  {
+    key: 'branding',
+    href: '/dashboard/settings/branding',
+    icon: Palette,
+    roles: ['CLINIC_OWNER', 'SUPER_ADMIN'],
   },
   {
     key: 'sms',
