@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { PatientService } from './patient.service.js';
+import { BrandingHelperService } from '../pdf-branding/branding-helper.service.js';
+import type { TenantBranding } from '../pdf-branding/branding-helper.service.js';
 
 interface PatientPdfUser {
   role: string;
@@ -51,10 +53,15 @@ interface PatientPdfData {
 
 @Injectable()
 export class PatientPdfService {
-  constructor(private readonly patientService: PatientService) {}
+  constructor(
+    private readonly patientService: PatientService,
+    private readonly brandingHelper: BrandingHelperService,
+  ) {}
 
   async generateClinicalSummaryPdf(tenantId: string, patientId: string, user?: PatientPdfUser): Promise<Buffer> {
     const patient = await this.patientService.findOne(tenantId, patientId, user) as PatientPdfData;
+
+    const branding: TenantBranding = await this.brandingHelper.getBranding(tenantId);
 
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true });
@@ -69,31 +76,47 @@ export class PatientPdfService {
       const medicalInfo = patient.medical_info || {};
       const latestVitals = patient.vital_signs?.[0];
 
-      this.drawHeader(doc, shortId);
+      this.drawHeader(doc, shortId, branding);
       this.drawIdentity(doc, patient);
       this.drawRiskStrip(doc, medicalInfo, latestVitals);
       this.drawMedicalSummary(doc, medicalInfo);
       this.drawVitals(doc, latestVitals);
       this.drawRecentCare(doc, patient);
-      this.drawFooter(doc, generatedAt);
+      this.drawFooter(doc, generatedAt, branding);
 
       doc.end();
     });
   }
 
-  private drawHeader(doc: PDFKit.PDFDocument, shortId: string) {
-    doc.rect(0, 0, doc.page.width, 116).fill('#0f766e');
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text('KARTELA.AL', 48, 34);
-    doc.font('Helvetica').fontSize(9).fillColor('#ccfbf1').text('Permbledhje klinike e pacientit per kujdes, referim dhe dokumentim', 48, 61);
+  private drawHeader(doc: PDFKit.PDFDocument, shortId: string, branding: TenantBranding) {
+    doc.rect(0, 0, doc.page.width, 116).fill(branding.primary_color);
+
+    // Try to load logo if URL is set
+    if (branding.logo_url && branding.logo_url.startsWith('http')) {
+      try {
+        const logoUrl: string = branding.logo_url;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (doc.image as any)(logoUrl, 48, 24, { width: 60, height: 60, fit: 'contain' });
+      } catch (_) {
+        // Logo load failed — fall through to text-based header
+      }
+    }
+
+    const headerTitle = branding.pdf_header_text || branding.name;
+    const leftX = branding.logo_url && branding.logo_url.startsWith('http') ? 130 : 48;
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text(headerTitle, leftX, 34);
+    doc.font('Helvetica').fontSize(9).fillColor('#ffffff').opacity(0.8).text('Permbledhje klinike e pacientit per kujdes, referim dhe dokumentim', leftX, 61);
+    doc.opacity(1);
 
     doc.font('Helvetica-Bold').fontSize(16).fillColor('#ffffff').text('PERMBLEDHJE KLINIKE', 302, 34, {
       width: 243,
       align: 'right',
     });
-    doc.font('Helvetica').fontSize(9).fillColor('#ccfbf1').text(`Kartela Nr. ${shortId}`, 302, 58, {
+    doc.font('Helvetica').fontSize(9).fillColor('#ffffff').opacity(0.8).text(`Kartela Nr. ${shortId}`, 302, 58, {
       width: 243,
       align: 'right',
     });
+    doc.opacity(1);
     doc.fillColor('#0f172a');
   }
 
@@ -189,9 +212,12 @@ export class PatientPdfService {
     doc.y = startY + height + 12;
   }
 
-  private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date) {
+  private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date, branding: TenantBranding) {
     const footerY = 778;
     doc.moveTo(48, footerY).lineTo(545, footerY).stroke('#e2e8f0');
+    if (branding.pdf_footer_text) {
+      doc.font('Helvetica').fontSize(7).fillColor('#64748b').text(branding.pdf_footer_text, 48, footerY - 14, { width: 497, align: 'center' });
+    }
     doc.font('Helvetica').fontSize(7).fillColor('#94a3b8').text(
       `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Perdoreni si permbledhje klinike, jo si zevendesim te dosjes se plote.`,
       48,

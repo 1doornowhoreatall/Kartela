@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import PDFDocument from 'pdfkit';
+import { BrandingHelperService } from '../pdf-branding/branding-helper.service.js';
+import type { TenantBranding } from '../pdf-branding/branding-helper.service.js';
 
 interface InvoicePdfData {
   id: string;
@@ -42,7 +44,10 @@ interface InvoicePdfData {
 
 @Injectable()
 export class InvoicePdfService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly brandingHelper: BrandingHelperService,
+  ) {}
 
   async generateInvoicePdf(invoiceId: string, tenantId: string): Promise<Buffer> {
     const invoice = await this.prisma.client.invoice.findFirst({
@@ -59,6 +64,8 @@ export class InvoicePdfService {
       throw new NotFoundException(`Invoice with ID ${invoiceId} not found`);
     }
 
+    const branding: TenantBranding = await this.brandingHelper.getBranding(tenantId);
+
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true });
       const chunks: Buffer[] = [];
@@ -72,31 +79,47 @@ export class InvoicePdfService {
       const generatedAt = new Date();
       const invoiceNo = invoice.invoice_number || invoice.id.slice(0, 8).toUpperCase();
 
-      this.drawHeader(doc, tenant.name || 'Kartela.al Clinic', invoiceNo, invoice.status || 'DRAFT');
+      this.drawHeader(doc, branding.name, invoiceNo, invoice.status || 'DRAFT', branding);
       this.drawParties(doc, tenant, patient, invoice);
       this.drawItems(doc, invoice.items || []);
       this.drawTotals(doc, invoice);
       this.drawFiscalization(doc, invoice);
       this.drawPaymentSummary(doc, invoice.payments || []);
-      this.drawFooter(doc, tenant.name || 'Kartela.al Clinic', generatedAt);
+      this.drawFooter(doc, branding.name, generatedAt, branding);
 
       doc.end();
     });
   }
 
-  private drawHeader(doc: PDFKit.PDFDocument, tenantName: string, invoiceNo: string, status: string) {
-    doc.rect(0, 0, doc.page.width, 116).fill('#0f172a');
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text(tenantName, 48, 32, { width: 280 });
-    doc.font('Helvetica').fontSize(9).fillColor('#cbd5e1').text('Fature profesionale per sherbime shendetesore', 48, 62);
+  private drawHeader(doc: PDFKit.PDFDocument, tenantName: string, invoiceNo: string, status: string, branding: TenantBranding) {
+    doc.rect(0, 0, doc.page.width, 116).fill(branding.primary_color);
+
+    // Try to load logo if URL is set
+    if (branding.logo_url && branding.logo_url.startsWith('http')) {
+      try {
+        const logoUrl: string = branding.logo_url;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (doc.image as any)(logoUrl, 48, 24, { width: 60, height: 60, fit: 'contain' });
+      } catch (_) {
+        // Logo load failed — fall through to text-based header
+      }
+    }
+
+    const headerTitle = branding.pdf_header_text || branding.name;
+    const leftX = branding.logo_url && branding.logo_url.startsWith('http') ? 130 : 48;
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text(headerTitle, leftX, 32, { width: 280 });
+    doc.font('Helvetica').fontSize(9).fillColor('#ffffff').opacity(0.8).text('Fature profesionale per sherbime shendetesore', leftX, 62);
+    doc.opacity(1);
 
     doc.font('Helvetica-Bold').fontSize(18).fillColor('#ffffff').text('FATURE / INVOICE', 315, 32, {
       width: 230,
       align: 'right',
     });
-    doc.font('Helvetica').fontSize(9).fillColor('#cbd5e1').text(`Nr. ${invoiceNo}`, 315, 58, {
+    doc.font('Helvetica').fontSize(9).fillColor('#ffffff').opacity(0.8).text(`Nr. ${invoiceNo}`, 315, 58, {
       width: 230,
       align: 'right',
     });
+    doc.opacity(1);
 
     doc.roundedRect(412, 78, 133, 22, 11).fill(this.statusColor(status));
     doc.font('Helvetica-Bold').fontSize(8).fillColor('#ffffff').text(status.replace(/_/g, ' '), 422, 85, {
@@ -216,9 +239,12 @@ export class InvoicePdfService {
     doc.y = y + 62;
   }
 
-  private drawFooter(doc: PDFKit.PDFDocument, tenantName: string, generatedAt: Date) {
+  private drawFooter(doc: PDFKit.PDFDocument, tenantName: string, generatedAt: Date, branding: TenantBranding) {
     const footerY = 778;
     doc.moveTo(48, footerY).lineTo(545, footerY).stroke('#e2e8f0');
+    if (branding.pdf_footer_text) {
+      doc.font('Helvetica').fontSize(7).fillColor('#64748b').text(branding.pdf_footer_text, 48, footerY - 14, { width: 497, align: 'center' });
+    }
     doc.font('Helvetica').fontSize(7).fillColor('#94a3b8').text(
       `Gjeneruar automatikisht nga ${tenantName} ne Kartela.al me ${this.formatDateTime(generatedAt)}.`,
       48,

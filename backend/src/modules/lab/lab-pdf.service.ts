@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { LabService } from './lab.service.js';
+import { BrandingHelperService } from '../pdf-branding/branding-helper.service.js';
+import type { TenantBranding } from '../pdf-branding/branding-helper.service.js';
 
 interface LabPdfUser {
   role: string;
@@ -37,10 +39,15 @@ interface LabPdfOrder {
 
 @Injectable()
 export class LabPdfService {
-  constructor(private readonly labService: LabService) {}
+  constructor(
+    private readonly labService: LabService,
+    private readonly brandingHelper: BrandingHelperService,
+  ) {}
 
   async generateLabOrderPdf(tenantId: string, orderId: string, user?: LabPdfUser): Promise<Buffer> {
     const order = await this.labService.findOrder(tenantId, orderId, user) as LabPdfOrder;
+
+    const branding: TenantBranding = await this.brandingHelper.getBranding(tenantId);
 
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true });
@@ -56,7 +63,7 @@ export class LabPdfService {
       const patientName = order.patient?.full_name || 'Pacienti';
       const shortId = order.id.slice(0, 8).toUpperCase();
 
-      this.drawHeader(doc, shortId, order.status || 'ORDERED');
+      this.drawHeader(doc, shortId, order.status || 'ORDERED', branding);
       this.drawOrderContext(doc, {
         patientName,
         patientNationalId: order.patient?.national_id,
@@ -69,25 +76,41 @@ export class LabPdfService {
       });
       this.drawResultsTable(doc, order.results || []);
       this.drawNotes(doc, order.notes);
-      this.drawFooter(doc, generatedAt);
+      this.drawFooter(doc, generatedAt, branding);
 
       doc.end();
     });
   }
 
-  private drawHeader(doc: PDFKit.PDFDocument, shortId: string, status: string) {
-    doc.rect(0, 0, doc.page.width, 116).fill('#1d4ed8');
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text('KARTELA.AL', 48, 34);
-    doc.font('Helvetica').fontSize(9).fillColor('#dbeafe').text('Raport laboratorik profesional per dosjen klinike', 48, 61);
+  private drawHeader(doc: PDFKit.PDFDocument, shortId: string, status: string, branding: TenantBranding) {
+    doc.rect(0, 0, doc.page.width, 116).fill(branding.primary_color);
+
+    // Try to load logo if URL is set
+    if (branding.logo_url && branding.logo_url.startsWith('http')) {
+      try {
+        const logoUrl: string = branding.logo_url;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (doc.image as any)(logoUrl, 48, 24, { width: 60, height: 60, fit: 'contain' });
+      } catch (_) {
+        // Logo load failed — fall through to text-based header
+      }
+    }
+
+    const headerTitle = branding.pdf_header_text || branding.name;
+    const leftX = branding.logo_url && branding.logo_url.startsWith('http') ? 130 : 48;
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text(headerTitle, leftX, 34);
+    doc.font('Helvetica').fontSize(9).fillColor('#ffffff').opacity(0.8).text('Raport laboratorik profesional per dosjen klinike', leftX, 61);
+    doc.opacity(1);
 
     doc.font('Helvetica-Bold').fontSize(16).fillColor('#ffffff').text('RAPORT LABORATORI', 315, 34, {
       width: 230,
       align: 'right',
     });
-    doc.font('Helvetica').fontSize(9).fillColor('#dbeafe').text(`Nr. ${shortId}`, 315, 58, {
+    doc.font('Helvetica').fontSize(9).fillColor('#ffffff').opacity(0.8).text(`Nr. ${shortId}`, 315, 58, {
       width: 230,
       align: 'right',
     });
+    doc.opacity(1);
     doc.roundedRect(407, 78, 138, 22, 11).fill(this.statusColor(status));
     doc.font('Helvetica-Bold').fontSize(8).fillColor('#ffffff').text(status.replace(/_/g, ' '), 417, 85, {
       width: 118,
@@ -193,9 +216,12 @@ export class LabPdfService {
     doc.font('Helvetica').fontSize(8).fillColor('#334155').text(notes, 66, doc.y + 30, { width: 460 });
   }
 
-  private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date) {
+  private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date, branding: TenantBranding) {
     const footerY = 778;
     doc.moveTo(48, footerY).lineTo(545, footerY).stroke('#e2e8f0');
+    if (branding.pdf_footer_text) {
+      doc.font('Helvetica').fontSize(7).fillColor('#64748b').text(branding.pdf_footer_text, 48, footerY - 14, { width: 497, align: 'center' });
+    }
     doc.font('Helvetica').fontSize(7).fillColor('#94a3b8').text(
       `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Raporti eshte pjese e dosjes klinike elektronike.`,
       48,

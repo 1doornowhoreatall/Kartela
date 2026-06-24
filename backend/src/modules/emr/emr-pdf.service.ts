@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { EmrService } from './emr.service.js';
+import { BrandingHelperService } from '../pdf-branding/branding-helper.service.js';
+import type { TenantBranding } from '../pdf-branding/branding-helper.service.js';
 
 interface SoapPdfUser {
   role: string;
@@ -36,10 +38,15 @@ interface SoapPdfNote {
 
 @Injectable()
 export class EmrPdfService {
-  constructor(private readonly emrService: EmrService) {}
+  constructor(
+    private readonly emrService: EmrService,
+    private readonly brandingHelper: BrandingHelperService,
+  ) {}
 
   async generateSoapPdf(tenantId: string, soapId: string, user?: SoapPdfUser): Promise<Buffer> {
     const note = await this.emrService.findSoapNote(tenantId, soapId, user) as SoapPdfNote;
+
+    const branding: TenantBranding = await this.brandingHelper.getBranding(tenantId);
 
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true });
@@ -55,7 +62,7 @@ export class EmrPdfService {
       const patientName = note.patient?.full_name || 'Pacienti';
       const shortId = note.id.slice(0, 8).toUpperCase();
 
-      this.drawHeader(doc, shortId);
+      this.drawHeader(doc, shortId, branding);
       this.drawVisitContext(doc, {
         patientName,
         patientNationalId: note.patient?.national_id,
@@ -70,25 +77,41 @@ export class EmrPdfService {
       this.drawSoapSection(doc, 'A - Assessment / Vleresimi', note.assessment);
       this.drawDiagnoses(doc, note.diagnoses || []);
       this.drawSoapSection(doc, 'P - Plan / Trajtimi', note.plan);
-      this.drawFooter(doc, generatedAt);
+      this.drawFooter(doc, generatedAt, branding);
 
       doc.end();
     });
   }
 
-  private drawHeader(doc: PDFKit.PDFDocument, shortId: string) {
-    doc.rect(0, 0, doc.page.width, 116).fill('#4f46e5');
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text('KARTELA.AL', 48, 34);
-    doc.font('Helvetica').fontSize(9).fillColor('#e0e7ff').text('Dokumentim klinik SOAP per dosjen elektronike te pacientit', 48, 61);
+  private drawHeader(doc: PDFKit.PDFDocument, shortId: string, branding: TenantBranding) {
+    doc.rect(0, 0, doc.page.width, 116).fill(branding.primary_color);
+
+    // Try to load logo if URL is set
+    if (branding.logo_url && branding.logo_url.startsWith('http')) {
+      try {
+        const logoUrl: string = branding.logo_url;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (doc.image as any)(logoUrl, 48, 24, { width: 60, height: 60, fit: 'contain' });
+      } catch (_) {
+        // Logo load failed — fall through to text-based header
+      }
+    }
+
+    const headerTitle = branding.pdf_header_text || branding.name;
+    const leftX = branding.logo_url && branding.logo_url.startsWith('http') ? 130 : 48;
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text(headerTitle, leftX, 34);
+    doc.font('Helvetica').fontSize(9).fillColor('#ffffff').opacity(0.8).text('Dokumentim klinik SOAP per dosjen elektronike te pacientit', leftX, 61);
+    doc.opacity(1);
 
     doc.font('Helvetica-Bold').fontSize(16).fillColor('#ffffff').text('SHENIM KLINIK SOAP', 315, 34, {
       width: 230,
       align: 'right',
     });
-    doc.font('Helvetica').fontSize(9).fillColor('#e0e7ff').text(`Nr. ${shortId}`, 315, 58, {
+    doc.font('Helvetica').fontSize(9).fillColor('#ffffff').opacity(0.8).text(`Nr. ${shortId}`, 315, 58, {
       width: 230,
       align: 'right',
     });
+    doc.opacity(1);
     doc.fillColor('#0f172a');
   }
 
@@ -154,9 +177,12 @@ export class EmrPdfService {
     doc.y = startY + height + 12;
   }
 
-  private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date) {
+  private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date, branding: TenantBranding) {
     const footerY = 778;
     doc.moveTo(48, footerY).lineTo(545, footerY).stroke('#e2e8f0');
+    if (branding.pdf_footer_text) {
+      doc.font('Helvetica').fontSize(7).fillColor('#64748b').text(branding.pdf_footer_text, 48, footerY - 14, { width: 497, align: 'center' });
+    }
     doc.font('Helvetica').fontSize(7).fillColor('#94a3b8').text(
       `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Ky dokument eshte pjese e dosjes klinike elektronike.`,
       48,
