@@ -158,8 +158,12 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
+    // Find user by email or username
+    const isEmail = dto.identifier.includes('@');
     const user = await this.prisma.runWithoutRls((tx) =>
-      tx.user.findUnique({ where: { email: dto.email } }),
+      isEmail
+        ? tx.user.findUnique({ where: { email: dto.identifier } })
+        : tx.user.findFirst({ where: { username: dto.identifier } }),
     ) as AuthUser | null;
 
     if (!user || !user.is_active) {

@@ -6,6 +6,11 @@ export class CreateUserDto {
   @IsEmail({}, { message: 'Invalid email address' })
   email!: string;
 
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-zA-Z0-9._-]+$/, { message: 'Username can only contain letters, numbers, dots, hyphens, and underscores' })
+  username?: string;
+
   @IsNotEmpty({ message: 'First name is required' })
   @IsString()
   first_name!: string;
