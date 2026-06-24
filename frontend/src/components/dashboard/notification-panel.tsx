@@ -9,7 +9,7 @@ interface Notification {
  id: string;
  title: string;
  message: string;
- read: boolean;
+ is_read: boolean;
  created_at: string;
 }
 
@@ -44,8 +44,8 @@ export function NotificationPanel() {
  const fetchNotifications = useCallback(async () => {
   try {
    const response = await apiClient.get('/notifications');
-   const data = response.data as Notification[];
-   setNotifications(data);
+   const payload = response.data as { data: Notification[]; meta: any };
+   setNotifications(payload.data || []);
   } catch (error) {
   }
  }, []);
@@ -63,7 +63,7 @@ export function NotificationPanel() {
   try {
    await apiClient.patch(`/notifications/${id}/read`);
    setNotifications((prev) =>
-    prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+    prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
    );
    setUnreadCount((prev) => Math.max(0, prev - 1));
   } catch (error) {
@@ -74,7 +74,7 @@ export function NotificationPanel() {
   try {
    setIsLoading(true);
    await apiClient.patch('/notifications/read-all');
-   setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+   setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
    setUnreadCount(0);
   } catch (error) {
   } finally {
@@ -114,7 +114,7 @@ export function NotificationPanel() {
  };
 
  const handleNotificationClick = (notification: Notification) => {
-  if (!notification.read) {
+  if (!notification.is_read) {
    markAsRead(notification.id);
   }
  };
@@ -179,12 +179,12 @@ export function NotificationPanel() {
           key={notification.id}
           onClick={() => handleNotificationClick(notification)}
           className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-slate-50 ${
-           !notification.read ? 'bg-sky-50/50' : ''
+           !notification.is_read ? 'bg-sky-50/50' : ''
           }`}
          >
           {/* Unread indicator */}
           <div className="flex-shrink-0 pt-1.5">
-           {!notification.read ? (
+           {!notification.is_read ? (
             <span className="block h-2 w-2 rounded-full bg-sky-500" />
            ) : (
             <Check className="h-3.5 w-3.5 text-slate-400" />
