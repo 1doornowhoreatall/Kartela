@@ -158,4 +158,36 @@ export class EmailService implements OnModuleInit {
       }
     }
   }
+
+  // ── Transactional Email Templates ───────────────────────────────────
+
+  private baseTemplate(title: string, body: string): string {
+    return `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto"><div style="background:linear-gradient(135deg,#0ea5e9,#0284c7);padding:28px;border-radius:12px 12px 0 0"><h1 style="color:#fff;margin:0;font-size:20px">${title}</h1></div><div style="background:#fff;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 12px 12px;padding:28px">${body}</div><div style="text-align:center;padding:20px"><p style="color:#94a3b8;font-size:12px;margin:0">Kartela.al — Platforma Mjekesore Shqiptare</p></div></div>`;
+  }
+
+  async sendAppointmentConfirmation(to: string, patientName: string, doctorName: string, dateTime: string, clinicName: string): Promise<void> {
+    const body = `<p style="color:#334155;font-size:15px">Pershendetje,</p><p style="color:#334155;font-size:15px">Nje takim i ri eshte rezervuar ne <strong>${clinicName}</strong>.</p><div style="background:#f0f9ff;border-radius:10px;padding:16px;margin:20px 0"><p style="margin:4px 0;color:#334155;font-size:13px">Pacienti: <strong>${patientName}</strong></p><p style="margin:4px 0;color:#334155;font-size:13px">Doktori: <strong>${doctorName}</strong></p><p style="margin:4px 0;color:#334155;font-size:13px">Data & Ora: <strong>${dateTime}</strong></p></div>`;
+    await this.sendMail(to, `Takim i ri — ${clinicName}`, this.baseTemplate('Takim i Rezervuar', body));
+  }
+
+  async sendInvoiceEmail(to: string, patientName: string, amount: string, invoiceNumber: string, clinicName: string): Promise<void> {
+    const body = `<p style="color:#334155;font-size:15px">Pershendetje,</p><p style="color:#334155;font-size:15px">Nje fature e re eshte krijuar nga <strong>${clinicName}</strong>.</p><div style="background:#f8fafc;border-radius:10px;padding:16px;margin:20px 0"><p style="margin:4px 0;color:#334155;font-size:13px">Pacienti: <strong>${patientName}</strong></p><p style="margin:4px 0;color:#334155;font-size:13px">Fatura Nr: <strong>${invoiceNumber}</strong></p><p style="margin:4px 0;color:#0ea5e9;font-size:18px;font-weight:700">Shuma: ${amount} Lek</p></div>`;
+    await this.sendMail(to, `Fature e Re — ${clinicName}`, this.baseTemplate('Fature e Re', body));
+  }
+
+  async sendWelcomeEmail(to: string, clinicName: string): Promise<void> {
+    const frontendUrl = this['frontendUrl'] || 'https://kartela.al';
+    const body = `<p style="color:#334155;font-size:15px">Mire se vini ne <strong>Kartela EMR</strong>!</p><p style="color:#334155;font-size:15px">Klinika juaj <strong>${clinicName}</strong> eshte regjistruar me sukses me akses te plote.</p><div style="text-align:center;margin:24px 0"><a href="${frontendUrl}/login" style="display:inline-block;background:#0ea5e9;color:#fff;text-decoration:none;padding:14px 40px;border-radius:10px;font-weight:600">Hyni ne Platforme</a></div>`;
+    await this.sendMail(to, `Mire se vini ne Kartela.al — ${clinicName}`, this.baseTemplate('Mire se vini!', body));
+  }
+
+  async sendPrescriptionEmail(to: string, patientName: string, doctorName: string, clinicName: string): Promise<void> {
+    const body = `<p style="color:#334155;font-size:15px">Pershendetje,</p><p style="color:#334155;font-size:15px">Nje recete e re eshte krijuar dhe firmosur ne <strong>${clinicName}</strong>.</p><div style="background:#f0f9ff;border-radius:10px;padding:16px;margin:20px 0"><p style="margin:4px 0;color:#334155;font-size:13px">Pacienti: <strong>${patientName}</strong></p><p style="margin:4px 0;color:#334155;font-size:13px">Doktori: <strong>${doctorName}</strong></p></div>`;
+    await this.sendMail(to, `Recete e Re — ${clinicName}`, this.baseTemplate('Recete e Re', body));
+  }
+
+  async sendLabResultEmail(to: string, patientName: string, testName: string, clinicName: string): Promise<void> {
+    const body = `<p style="color:#334155;font-size:15px">Pershendetje,</p><p style="color:#334155;font-size:15px">Nje rezultat laboratori eshte gati ne <strong>${clinicName}</strong>.</p><div style="background:#f0fdf4;border-radius:10px;padding:16px;margin:20px 0"><p style="margin:4px 0;color:#334155;font-size:13px">Pacienti: <strong>${patientName}</strong></p><p style="margin:4px 0;color:#334155;font-size:13px">Analiza: <strong>${testName}</strong></p></div>`;
+    await this.sendMail(to, `Rezultat Laboratori — ${clinicName}`, this.baseTemplate('Rezultati Gati', body));
+  }
 }
