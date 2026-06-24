@@ -18,8 +18,8 @@ export class SubscriptionService {
       return planName as SubscriptionPlan;
     }
 
-    this.logger.warn(`Plan ${planName} is not a valid tenant subscription plan; defaulting tenant to FREE`);
-    return SubscriptionPlan.FREE;
+    this.logger.warn(`Plan ${planName} is not a valid tenant subscription plan; defaulting tenant to PRO`);
+    return SubscriptionPlan.PRO;
   }
 
   async findAllPlans() {
@@ -41,7 +41,7 @@ export class SubscriptionService {
   async findTenantUsage(tenantId: string) {
     const subscription = await this.findTenantSubscription(tenantId);
     const plan = subscription?.plan || await this.prisma.client.plan.findFirst({
-      where: { name: 'FREE', is_active: true },
+      where: { name: 'PRO', is_active: true },
     });
 
     const [users, patients, documents, storage, appointments, invoices] = await Promise.all([
@@ -82,7 +82,7 @@ export class SubscriptionService {
         max_patients: plan.max_patients,
         max_storage_mb: plan.max_storage_mb,
       } : null,
-      subscription_status: subscription?.status || 'FREE',
+      subscription_status: subscription?.status || 'PRO',
       usage: {
         users,
         patients,
