@@ -269,7 +269,7 @@ export default function PatientsPage() {
                   {patient.insurance_provider || 'FSDKSH'}
                 </span>
                 <span className="text-[10px] text-slate-400">
-                  {patient.gender} &middot; {formatDate(patient.date_of_birth || patient.dob)}
+                  {patient.gender} &middot; {formatDate(patient.date_of_birth)}
                 </span>
               </div>
             </div>
