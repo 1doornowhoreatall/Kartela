@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { PrescriptionService } from './prescription.service.js';
+import { BrandingHelperService, TenantBranding } from '../pdf-branding/branding-helper.service.js';
 
 interface PrescriptionPdfUser {
   role: string;
@@ -37,7 +38,10 @@ interface PrescriptionPdfData {
 
 @Injectable()
 export class PrescriptionPdfService {
-  constructor(private readonly prescriptionService: PrescriptionService) {}
+  constructor(
+    private readonly prescriptionService: PrescriptionService,
+    private readonly brandingHelper: BrandingHelperService,
+  ) {}
 
   async generatePrescriptionPdf(tenantId: string, prescriptionId: string, user?: PrescriptionPdfUser): Promise<Buffer> {
     const prescription = await this.prescriptionService.findOnePrescription(
@@ -45,6 +49,8 @@ export class PrescriptionPdfService {
       prescriptionId,
       user,
     ) as PrescriptionPdfData;
+
+    const branding = await this.brandingHelper.getBranding(tenantId);
 
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true });
@@ -61,7 +67,7 @@ export class PrescriptionPdfService {
       const patientName = prescription.patient?.full_name || 'Pacienti';
       const shortId = prescription.id.slice(0, 8).toUpperCase();
 
-      this.drawHeader(doc, shortId, prescription.is_cancelled === true);
+      this.drawHeader(doc, shortId, prescription.is_cancelled === true, branding);
       this.drawPatientAndDoctorBlock(doc, {
         patientName,
         patientNationalId: prescription.patient?.national_id,
@@ -75,15 +81,28 @@ export class PrescriptionPdfService {
       });
       this.drawMedicationTable(doc, prescription.items || []);
       this.drawSignatureBlock(doc, doctorName, prescription.digital_signature, signedAt);
-      this.drawFooter(doc, generatedAt);
+      this.drawFooter(doc, generatedAt, branding);
 
       doc.end();
     });
   }
 
-  private drawHeader(doc: PDFKit.PDFDocument, shortId: string, isCancelled: boolean) {
-    doc.rect(0, 0, doc.page.width, 116).fill('#0f766e');
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text('KARTELA.AL', 48, 34);
+  private drawHeader(doc: PDFKit.PDFDocument, shortId: string, isCancelled: boolean, branding: TenantBranding) {
+    const primaryColor = branding.primary_color || '#2563eb';
+    const headerTitle = branding.pdf_header_text || branding.name || 'KARTELA.AL';
+
+    doc.rect(0, 0, doc.page.width, 116).fill(primaryColor);
+
+    // Try to show logo
+    if (branding.logo_url) {
+      try {
+        (doc.image as any)(branding.logo_url, 48, 24, { fit: [90, 70] });
+      } catch {
+        // logo unavailable — fall through to text
+      }
+    }
+
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text(headerTitle, 48, 34);
     doc.font('Helvetica').fontSize(9).fillColor('#ccfbf1').text('Platforme profesionale EMR per klinika dhe mjeke', 48, 61);
 
     doc.font('Helvetica-Bold').fontSize(16).fillColor('#ffffff').text('RECETE MJEKESORE', 330, 34, {
@@ -208,15 +227,28 @@ export class PrescriptionPdfService {
     doc.font('Helvetica').fontSize(7).fillColor('#64748b').text(`Hash: ${signatureText}`, 48, blockY + 67, { width: 497 });
   }
 
-  private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date) {
+  private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date, branding: TenantBranding) {
     const footerY = 778;
+    const footerLine = branding.pdf_footer_text
+      ? `${branding.pdf_footer_text} — Kartela.al, ${this.formatDateTime(generatedAt)}`
+      : `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Per perdorim klinik nga personeli i autorizuar.`;
+
     doc.moveTo(48, footerY).lineTo(545, footerY).stroke('#e2e8f0');
     doc.font('Helvetica').fontSize(7).fillColor('#94a3b8').text(
-      `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Per perdorim klinik nga personeli i autorizuar.`,
+      footerLine,
       48,
       footerY + 10,
       { width: 497, align: 'center' },
     );
+
+    // Show clinic stamp if available
+    if (branding.clinic_stamp_url) {
+      try {
+        (doc.image as any)(branding.clinic_stamp_url, 48, footerY - 80, { fit: [120, 80] });
+      } catch {
+        // stamp unavailable
+      }
+    }
   }
 
   private drawCard(doc: PDFKit.PDFDocument, x: number, y: number, width: number, height: number, title: string) {

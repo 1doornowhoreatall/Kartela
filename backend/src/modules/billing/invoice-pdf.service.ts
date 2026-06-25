@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import PDFDocument from 'pdfkit';
+import { BrandingHelperService, TenantBranding } from '../pdf-branding/branding-helper.service.js';
 
 interface InvoicePdfData {
   id: string;
@@ -42,7 +43,10 @@ interface InvoicePdfData {
 
 @Injectable()
 export class InvoicePdfService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly brandingHelper: BrandingHelperService,
+  ) {}
 
   async generateInvoicePdf(invoiceId: string, tenantId: string): Promise<Buffer> {
     const invoice = await this.prisma.client.invoice.findFirst({
@@ -59,6 +63,8 @@ export class InvoicePdfService {
       throw new NotFoundException(`Invoice with ID ${invoiceId} not found`);
     }
 
+    const branding = await this.brandingHelper.getBranding(tenantId);
+
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true });
       const chunks: Buffer[] = [];
@@ -72,21 +78,33 @@ export class InvoicePdfService {
       const generatedAt = new Date();
       const invoiceNo = invoice.invoice_number || invoice.id.slice(0, 8).toUpperCase();
 
-      this.drawHeader(doc, tenant.name || 'Kartela.al Clinic', invoiceNo, invoice.status || 'DRAFT');
+      this.drawHeader(doc, tenant.name || 'Kartela.al Clinic', invoiceNo, invoice.status || 'DRAFT', branding);
       this.drawParties(doc, tenant, patient, invoice);
       this.drawItems(doc, invoice.items || []);
       this.drawTotals(doc, invoice);
       this.drawFiscalization(doc, invoice);
       this.drawPaymentSummary(doc, invoice.payments || []);
-      this.drawFooter(doc, tenant.name || 'Kartela.al Clinic', generatedAt);
+      this.drawFooter(doc, tenant.name || 'Kartela.al Clinic', generatedAt, branding);
 
       doc.end();
     });
   }
 
-  private drawHeader(doc: PDFKit.PDFDocument, tenantName: string, invoiceNo: string, status: string) {
-    doc.rect(0, 0, doc.page.width, 116).fill('#0f172a');
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text(tenantName, 48, 32, { width: 280 });
+  private drawHeader(doc: PDFKit.PDFDocument, tenantName: string, invoiceNo: string, status: string, branding: TenantBranding) {
+    const primaryColor = branding.primary_color || '#0f172a';
+    const headerTitle = branding.pdf_header_text || tenantName;
+
+    doc.rect(0, 0, doc.page.width, 116).fill(primaryColor);
+
+    // Try to show logo
+    if (branding.logo_url) {
+      try {
+        (doc.image as any)(branding.logo_url, 48, 24, { fit: [90, 70] });
+      } catch {
+        // logo unavailable
+      }
+    }
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text(headerTitle, 48, 32, { width: 280 });
     doc.font('Helvetica').fontSize(9).fillColor('#cbd5e1').text('Fature profesionale per sherbime shendetesore', 48, 62);
 
     doc.font('Helvetica-Bold').fontSize(18).fillColor('#ffffff').text('FATURE / INVOICE', 315, 32, {
@@ -216,15 +234,27 @@ export class InvoicePdfService {
     doc.y = y + 62;
   }
 
-  private drawFooter(doc: PDFKit.PDFDocument, tenantName: string, generatedAt: Date) {
+  private drawFooter(doc: PDFKit.PDFDocument, tenantName: string, generatedAt: Date, branding: TenantBranding) {
     const footerY = 778;
+    const footerLine = branding.pdf_footer_text
+      ? `${branding.pdf_footer_text} — Kartela.al, ${this.formatDateTime(generatedAt)}`
+      : `Gjeneruar automatikisht nga ${tenantName} ne Kartela.al me ${this.formatDateTime(generatedAt)}.`;
     doc.moveTo(48, footerY).lineTo(545, footerY).stroke('#e2e8f0');
     doc.font('Helvetica').fontSize(7).fillColor('#94a3b8').text(
-      `Gjeneruar automatikisht nga ${tenantName} ne Kartela.al me ${this.formatDateTime(generatedAt)}.`,
+      footerLine,
       48,
       footerY + 10,
       { width: 497, align: 'center' },
     );
+
+    // Show clinic stamp if available
+    if (branding.clinic_stamp_url) {
+      try {
+        (doc.image as any)(branding.clinic_stamp_url, 48, footerY - 80, { fit: [120, 80] });
+      } catch {
+        // stamp unavailable
+      }
+    }
   }
 
   private drawCard(doc: PDFKit.PDFDocument, x: number, y: number, width: number, height: number, title: string) {

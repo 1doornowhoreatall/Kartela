@@ -4,9 +4,10 @@ import { LabService } from './lab.service.js';
 import { LabController } from './lab.controller.js';
 import { LabPdfService } from './lab-pdf.service.js';
 import { NotificationModule } from '../notification/notification.module.js';
+import { PdfBrandingModule } from '../pdf-branding/pdf-branding.module.js';
 
 @Module({
-  imports: [PrismaModule, NotificationModule],
+  imports: [PrismaModule, NotificationModule, PdfBrandingModule],
   controllers: [LabController],
   providers: [LabService, LabPdfService],
   exports: [LabService, LabPdfService],

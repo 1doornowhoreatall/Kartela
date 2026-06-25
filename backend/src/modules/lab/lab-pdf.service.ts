@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { LabService } from './lab.service.js';
+import { BrandingHelperService, TenantBranding } from '../pdf-branding/branding-helper.service.js';
 
 interface LabPdfUser {
   role: string;
@@ -37,10 +38,14 @@ interface LabPdfOrder {
 
 @Injectable()
 export class LabPdfService {
-  constructor(private readonly labService: LabService) {}
+  constructor(
+    private readonly labService: LabService,
+    private readonly brandingHelper: BrandingHelperService,
+  ) {}
 
   async generateLabOrderPdf(tenantId: string, orderId: string, user?: LabPdfUser): Promise<Buffer> {
     const order = await this.labService.findOrder(tenantId, orderId, user) as LabPdfOrder;
+    const branding = await this.brandingHelper.getBranding(tenantId);
 
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true });
@@ -56,7 +61,7 @@ export class LabPdfService {
       const patientName = order.patient?.full_name || 'Pacienti';
       const shortId = order.id.slice(0, 8).toUpperCase();
 
-      this.drawHeader(doc, shortId, order.status || 'ORDERED');
+      this.drawHeader(doc, shortId, order.status || 'ORDERED', branding);
       this.drawOrderContext(doc, {
         patientName,
         patientNationalId: order.patient?.national_id,
@@ -69,15 +74,28 @@ export class LabPdfService {
       });
       this.drawResultsTable(doc, order.results || []);
       this.drawNotes(doc, order.notes);
-      this.drawFooter(doc, generatedAt);
+      this.drawFooter(doc, generatedAt, branding);
 
       doc.end();
     });
   }
 
-  private drawHeader(doc: PDFKit.PDFDocument, shortId: string, status: string) {
-    doc.rect(0, 0, doc.page.width, 116).fill('#1d4ed8');
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text('KARTELA.AL', 48, 34);
+  private drawHeader(doc: PDFKit.PDFDocument, shortId: string, status: string, branding: TenantBranding) {
+    const primaryColor = branding.primary_color || '#2563eb';
+    const headerTitle = branding.pdf_header_text || branding.name || 'KARTELA.AL';
+
+    doc.rect(0, 0, doc.page.width, 116).fill(primaryColor);
+
+    // Try to show logo
+    if (branding.logo_url) {
+      try {
+        (doc.image as any)(branding.logo_url, 48, 24, { fit: [90, 70] });
+      } catch {
+        // logo unavailable
+      }
+    }
+
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text(headerTitle, 48, 34);
     doc.font('Helvetica').fontSize(9).fillColor('#dbeafe').text('Raport laboratorik profesional per dosjen klinike', 48, 61);
 
     doc.font('Helvetica-Bold').fontSize(16).fillColor('#ffffff').text('RAPORT LABORATORI', 315, 34, {
@@ -193,15 +211,27 @@ export class LabPdfService {
     doc.font('Helvetica').fontSize(8).fillColor('#334155').text(notes, 66, doc.y + 30, { width: 460 });
   }
 
-  private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date) {
+  private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date, branding: TenantBranding) {
     const footerY = 778;
+    const footerLine = branding.pdf_footer_text
+      ? `${branding.pdf_footer_text} — Kartela.al, ${this.formatDateTime(generatedAt)}`
+      : `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Raporti eshte pjese e dosjes klinike elektronike.`;
     doc.moveTo(48, footerY).lineTo(545, footerY).stroke('#e2e8f0');
     doc.font('Helvetica').fontSize(7).fillColor('#94a3b8').text(
-      `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Raporti eshte pjese e dosjes klinike elektronike.`,
+      footerLine,
       48,
       footerY + 10,
       { width: 497, align: 'center' },
     );
+
+    // Show clinic stamp if available
+    if (branding.clinic_stamp_url) {
+      try {
+        (doc.image as any)(branding.clinic_stamp_url, 48, footerY - 80, { fit: [120, 80] });
+      } catch {
+        // stamp unavailable
+      }
+    }
   }
 
   private drawCard(doc: PDFKit.PDFDocument, x: number, y: number, width: number, height: number, title: string) {

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { PatientService } from './patient.service.js';
+import { BrandingHelperService, TenantBranding } from '../pdf-branding/branding-helper.service.js';
 
 interface PatientPdfUser {
   role: string;
@@ -51,10 +52,14 @@ interface PatientPdfData {
 
 @Injectable()
 export class PatientPdfService {
-  constructor(private readonly patientService: PatientService) {}
+  constructor(
+    private readonly patientService: PatientService,
+    private readonly brandingHelper: BrandingHelperService,
+  ) {}
 
   async generateClinicalSummaryPdf(tenantId: string, patientId: string, user?: PatientPdfUser): Promise<Buffer> {
     const patient = await this.patientService.findOne(tenantId, patientId, user) as PatientPdfData;
+    const branding = await this.brandingHelper.getBranding(tenantId);
 
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true });
@@ -69,21 +74,34 @@ export class PatientPdfService {
       const medicalInfo = patient.medical_info || {};
       const latestVitals = patient.vital_signs?.[0];
 
-      this.drawHeader(doc, shortId);
+      this.drawHeader(doc, shortId, branding);
       this.drawIdentity(doc, patient);
       this.drawRiskStrip(doc, medicalInfo, latestVitals);
       this.drawMedicalSummary(doc, medicalInfo);
       this.drawVitals(doc, latestVitals);
       this.drawRecentCare(doc, patient);
-      this.drawFooter(doc, generatedAt);
+      this.drawFooter(doc, generatedAt, branding);
 
       doc.end();
     });
   }
 
-  private drawHeader(doc: PDFKit.PDFDocument, shortId: string) {
-    doc.rect(0, 0, doc.page.width, 116).fill('#0f766e');
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text('KARTELA.AL', 48, 34);
+  private drawHeader(doc: PDFKit.PDFDocument, shortId: string, branding: TenantBranding) {
+    const primaryColor = branding.primary_color || '#2563eb';
+    const headerTitle = branding.pdf_header_text || branding.name || 'KARTELA.AL';
+
+    doc.rect(0, 0, doc.page.width, 116).fill(primaryColor);
+
+    // Try to show logo
+    if (branding.logo_url) {
+      try {
+        (doc.image as any)(branding.logo_url, 48, 24, { fit: [90, 70] });
+      } catch {
+        // logo unavailable
+      }
+    }
+
+    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text(headerTitle, 48, 34);
     doc.font('Helvetica').fontSize(9).fillColor('#ccfbf1').text('Permbledhje klinike e pacientit per kujdes, referim dhe dokumentim', 48, 61);
 
     doc.font('Helvetica-Bold').fontSize(16).fillColor('#ffffff').text('PERMBLEDHJE KLINIKE', 302, 34, {
@@ -189,15 +207,27 @@ export class PatientPdfService {
     doc.y = startY + height + 12;
   }
 
-  private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date) {
+  private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date, branding: TenantBranding) {
     const footerY = 778;
+    const footerLine = branding.pdf_footer_text
+      ? `${branding.pdf_footer_text} — Kartela.al, ${this.formatDateTime(generatedAt)}`
+      : `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Perdoreni si permbledhje klinike, jo si zevendesim te dosjes se plote.`;
     doc.moveTo(48, footerY).lineTo(545, footerY).stroke('#e2e8f0');
     doc.font('Helvetica').fontSize(7).fillColor('#94a3b8').text(
-      `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Perdoreni si permbledhje klinike, jo si zevendesim te dosjes se plote.`,
+      footerLine,
       48,
       footerY + 10,
       { width: 497, align: 'center' },
     );
+
+    // Show clinic stamp if available
+    if (branding.clinic_stamp_url) {
+      try {
+        (doc.image as any)(branding.clinic_stamp_url, 48, footerY - 80, { fit: [120, 80] });
+      } catch {
+        // stamp unavailable
+      }
+    }
   }
 
   private drawCard(doc: PDFKit.PDFDocument, x: number, y: number, width: number, height: number, title: string) {
