@@ -5,6 +5,7 @@ import { UpdateLabOrderDto } from './dto/update-lab-order.dto.js';
 import { CreateLabResultDto } from './dto/create-lab-result.dto.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { NotificationService } from '../notification/notification.service.js';
+import { EmailService } from '../email/email.service.js';
 
 @Injectable()
 export class LabService {
@@ -13,6 +14,7 @@ export class LabService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationService,
+    private readonly email: EmailService,
   ) {}
 
   async createOrder(tenantId: string, doctorId: string, dto: CreateLabOrderDto) {
@@ -262,8 +264,42 @@ export class LabService {
         message: `${testName} result for ${patientName} is now available.`,
         metadata: { lab_order_id: order.id, test_name: testName },
       });
+
+      // Fire email to ordering doctor
+      void this.sendLabResultEmail(tenantId, doctorId, order, testName);
     } catch (error) {
       this.logger.error('Failed to send lab result notification', error);
+    }
+  }
+
+  /**
+   * Fire-and-forget: send lab result email to the ordering doctor.
+   */
+  private async sendLabResultEmail(tenantId: string, doctorId: string, order: any, testName: string) {
+    try {
+      const [doctor, patient, tenant] = await Promise.all([
+        this.prisma.client.user.findUnique({
+          where: { id: doctorId },
+          select: { email: true, first_name: true, last_name: true },
+        }),
+        this.prisma.client.patient.findUnique({
+          where: { id: order.patient_id },
+          select: { full_name: true },
+        }),
+        this.prisma.client.tenant.findUnique({
+          where: { id: tenantId },
+          select: { name: true },
+        }),
+      ]);
+
+      const patientName = patient?.full_name || 'Pacienti';
+      const clinicName = tenant?.name || 'Klinika';
+
+      if (doctor?.email) {
+        await this.email.sendLabResultEmail(doctor.email, patientName, testName, clinicName);
+      }
+    } catch (error) {
+      this.logger.error('Failed to send lab result email', error);
     }
   }
 }

@@ -5,6 +5,7 @@ import { UpdatePrescriptionDto } from './dto/update-prescription.dto.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { SIGNATURE_PROVIDER, SignatureProvider } from './providers/signature.provider.js';
 import { NotificationService } from '../notification/notification.service.js';
+import { EmailService } from '../email/email.service.js';
 
 @Injectable()
 export class PrescriptionService {
@@ -15,6 +16,7 @@ export class PrescriptionService {
     @Inject(SIGNATURE_PROVIDER)
     private readonly signatureProvider: SignatureProvider,
     private readonly notifications: NotificationService,
+    private readonly email: EmailService,
   ) {}
 
   async createPrescription(tenantId: string, doctorId: string, dto: CreatePrescriptionDto) {
@@ -253,8 +255,43 @@ export class PrescriptionService {
         message: `Prescription for ${patientName} has been created and signed.`,
         metadata: { prescription_id: prescription.id },
       });
+
+      // Fire email to prescribing doctor
+      void this.sendPrescriptionEmail(tenantId, doctorId, prescription);
     } catch (error) {
       this.logger.error('Failed to send prescription notification', error);
+    }
+  }
+
+  /**
+   * Fire-and-forget: send prescription confirmation email to the doctor.
+   */
+  private async sendPrescriptionEmail(tenantId: string, doctorId: string, prescription: any) {
+    try {
+      const [doctor, patient, tenant] = await Promise.all([
+        this.prisma.client.user.findUnique({
+          where: { id: doctorId },
+          select: { email: true, first_name: true, last_name: true },
+        }),
+        this.prisma.client.patient.findUnique({
+          where: { id: prescription.patient_id },
+          select: { full_name: true },
+        }),
+        this.prisma.client.tenant.findUnique({
+          where: { id: tenantId },
+          select: { name: true },
+        }),
+      ]);
+
+      const doctorName = doctor ? `Dr. ${doctor.last_name}` : 'Doktori';
+      const patientName = patient?.full_name || 'Pacienti';
+      const clinicName = tenant?.name || 'Klinika';
+
+      if (doctor?.email) {
+        await this.email.sendPrescriptionEmail(doctor.email, patientName, doctorName, clinicName);
+      }
+    } catch (error) {
+      this.logger.error('Failed to send prescription email', error);
     }
   }
 }
