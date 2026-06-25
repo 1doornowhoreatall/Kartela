@@ -5,6 +5,7 @@ import { UpdatePrescriptionDto } from './dto/update-prescription.dto.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { SIGNATURE_PROVIDER, SignatureProvider } from './providers/signature.provider.js';
 import { NotificationService } from '../notification/notification.service.js';
+import { PrescriptionSafetyService } from './prescription-safety.service.js';
 import { EmailService } from '../email/email.service.js';
 
 @Injectable()
@@ -17,12 +18,28 @@ export class PrescriptionService {
     private readonly signatureProvider: SignatureProvider,
     private readonly notifications: NotificationService,
     private readonly email: EmailService,
+    private readonly safetyService: PrescriptionSafetyService,
   ) {}
 
   async createPrescription(tenantId: string, doctorId: string, dto: CreatePrescriptionDto) {
     await this.ensurePatientBelongsToTenant(tenantId, dto.patient_id);
     if (dto.soap_note_id) {
       await this.ensureSoapBelongsToPatient(tenantId, dto.soap_note_id, dto.patient_id);
+    }
+
+    // PATIENT SAFETY: Check drug interactions and allergies before prescribing
+    const safetyCheck = await this.safetyService.checkPrescriptionSafety(
+      tenantId,
+      dto.patient_id,
+      dto.items,
+    );
+
+    if (!safetyCheck.safe) {
+      throw new BadRequestException({
+        message: 'Receta nuk mund të krijohej për arsye sigurie të pacientit',
+        safety_alerts: safetyCheck.blocking_alerts,
+        all_alerts: safetyCheck.alerts,
+      });
     }
 
     const timestamp = new Date();

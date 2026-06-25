@@ -5,6 +5,7 @@ import { PrescriptionController } from './prescription.controller.js';
 import { PrescriptionPdfService } from './prescription-pdf.service.js';
 import { SIGNATURE_PROVIDER, createSignatureProvider } from './providers/signature.provider.js';
 import { NotificationModule } from '../notification/notification.module.js';
+import { PrescriptionSafetyService } from './prescription-safety.service.js';
 import { PdfBrandingModule } from '../pdf-branding/pdf-branding.module.js';
 
 @Module({
@@ -12,6 +13,7 @@ import { PdfBrandingModule } from '../pdf-branding/pdf-branding.module.js';
   controllers: [PrescriptionController],
   providers: [
     PrescriptionService,
+    PrescriptionSafetyService,
     PrescriptionPdfService,
     {
       provide: SIGNATURE_PROVIDER,
@@ -19,6 +21,6 @@ import { PdfBrandingModule } from '../pdf-branding/pdf-branding.module.js';
       inject: [ConfigService],
     },
   ],
-  exports: [PrescriptionService, PrescriptionPdfService],
+  exports: [PrescriptionService, PrescriptionPdfService, PrescriptionSafetyService],
 })
 export class PrescriptionModule {}

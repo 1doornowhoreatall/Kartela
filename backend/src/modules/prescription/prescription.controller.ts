@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseInterceptors, HttpCode, HttpStatus, ParseUUIDPipe, Res } from '@nestjs/common';
 import { Response } from 'express';
 import { PrescriptionService } from './prescription.service.js';
+import { PrescriptionSafetyService } from './prescription-safety.service.js';
 import { PrescriptionPdfService } from './prescription-pdf.service.js';
 import { CreatePrescriptionDto } from './dto/create-prescription.dto.js';
 import { UpdatePrescriptionDto } from './dto/update-prescription.dto.js';
@@ -17,6 +18,7 @@ export class PrescriptionController {
   constructor(
     private readonly prescriptionService: PrescriptionService,
     private readonly prescriptionPdfService: PrescriptionPdfService,
+    private readonly safetyService: PrescriptionSafetyService,
   ) {}
 
   @Post()
@@ -27,6 +29,20 @@ export class PrescriptionController {
     @Body() dto: CreatePrescriptionDto,
   ) {
     return this.prescriptionService.createPrescription(tenantId, doctorId, dto);
+  }
+
+  @Post('check-safety')
+  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @HttpCode(HttpStatus.OK)
+  async checkPrescriptionSafety(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Body() dto: CreatePrescriptionDto,
+  ) {
+    return this.safetyService.checkPrescriptionSafety(
+      tenantId,
+      dto.patient_id,
+      dto.items,
+    );
   }
 
   @Get()
