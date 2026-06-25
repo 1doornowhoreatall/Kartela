@@ -13,7 +13,8 @@ export default function PatientsPage() {
  const { t, i18n } = useTranslation();
  const router = useRouter();
  const [search, setSearch] = useState('');
- const [patients, setPatients] = useState<any[]>([]);
+ const [patients, setPatients] = useState<Patient[]>([]);
+  const [paginationMeta, setPaginationMeta] = useState<PaginationMeta | null>(null);
  const [loading, setLoading] = useState(true);
  const [error, setError] = useState('');
  const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
@@ -37,7 +38,7 @@ export default function PatientsPage() {
  });
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [editingPatient, setEditingPatient] = useState<any>(null);
+  const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
 
   // Pagination
@@ -66,18 +67,16 @@ export default function PatientsPage() {
  }, 300); // 300ms debounce for typing
 
  return () => clearTimeout(timer);
- }, [search]);
+ }, [search, currentPage]);
 
   // Reset to page 1 when search changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [search]);
+  }, [search, currentPage]);
 
-  // Pagination computation
-  const totalPages = Math.ceil(patients.length / PAGE_SIZE);
-  const startIdx = (currentPage - 1) * PAGE_SIZE;
-  const endIdx = startIdx + PAGE_SIZE;
-  const paginatedPatients = patients.slice(startIdx, endIdx);
+  // Server-side pagination
+  const totalPages = paginationMeta?.totalPages ?? 1;
+  const paginatedPatients = patients; // Already paginated from server
 
   const openEditModal = (patient: any) => {
     setEditingPatient(patient);
