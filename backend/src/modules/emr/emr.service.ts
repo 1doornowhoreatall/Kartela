@@ -223,16 +223,15 @@ export class EmrService {
   }
 
   async deleteSoap(tenantId: string, id: string) {
+    // SAFETY: Clinical SOAP notes must never be hard-deleted.
     await this.findSoapNote(tenantId, id);
-    await this.prisma.client.$transaction([
-      this.prisma.client.diagnosis.deleteMany({ where: { soap_note_id: id, tenant_id: tenantId } }),
-      this.prisma.client.sOAPNote.deleteMany({ where: { id, tenant_id: tenantId } }),
-    ]);
-
-    return { success: true };
+    throw new BadRequestException(
+      'Clinical SOAP notes cannot be deleted for patient safety. Create a new note to correct.'
+    );
   }
 
   async findAppointments(tenantId: string) {
+
     return this.prisma.client.appointment.findMany({
       where: { tenant_id: tenantId },
       include: {
