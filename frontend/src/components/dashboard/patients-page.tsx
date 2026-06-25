@@ -8,6 +8,7 @@ import apiClient from '@/lib/api-client';
 import { formatDate } from '@/lib/date-format';
 import { Search, Plus, UserCircle, Phone, Shield, Loader2, X, Pencil, Trash2 } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import type { Patient, PaginationMeta } from '@/types';
 
 export default function PatientsPage() {
  const { t, i18n } = useTranslation();
