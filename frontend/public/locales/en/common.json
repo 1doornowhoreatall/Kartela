@@ -51,7 +51,12 @@
     "never": "Never",
     "no_notifications": "No notifications",
     "refreshing": "Refreshing...",
-    "retry": "Retry"
+    "retry": "Retry",
+    "page_not_found": "Page not found",
+    "not_found_desc": "The page you're looking for doesn't exist or has been moved.",
+    "back_to_dashboard": "Back to Dashboard",
+    "error_occurred": "Something went wrong",
+    "unexpected_error": "An unexpected error occurred."
   },
   "nav": {
     "dashboard": "Dashboard",

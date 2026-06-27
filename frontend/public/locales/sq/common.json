@@ -51,7 +51,12 @@
     "never": "Kurrë",
     "no_notifications": "Nuk ka njoftime",
     "refreshing": "Duke rifreskuar...",
-    "retry": "Provo përsëri"
+    "retry": "Provo përsëri",
+    "page_not_found": "Faqja nuk u gjet",
+    "not_found_desc": "Faqja që kërkoni nuk ekziston ose është zhvendosur.",
+    "back_to_dashboard": "Kthehu në Panel",
+    "error_occurred": "Diçka shkoi keq",
+    "unexpected_error": "Ndodhi një gabim i papritur."
   },
   "nav": {
     "audit_trail": "Gjurmimi i veprimieve",
