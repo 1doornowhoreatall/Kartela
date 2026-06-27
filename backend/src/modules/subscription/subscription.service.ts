@@ -247,7 +247,9 @@ export class SubscriptionService {
 
   async handleWebhook(payload: any) {
     // PokPay webhook handler
-    this.logger.log(`Received PokPay webhook: ${JSON.stringify(payload)}`);
+    // NOTE: Signature verification is done in WebhookController before reaching here.
+    // WebhookController verifies HMAC-SHA256 using POKPAY_WEBHOOK_SECRET.
+    this.logger.log(`Received PokPay webhook: ${JSON.stringify({ orderId: payload?.orderId, status: payload?.status })}`);
 
     const { orderId, status, transactionId } = payload;
     if (!orderId) {
@@ -255,9 +257,12 @@ export class SubscriptionService {
       return { received: true };
     }
 
-    const payment = await this.prisma.client.subscriptionPayment.findFirst({
-      where: { provider_order_id: orderId },
-      include: { subscription: true },
+    // Use runWithoutRls: webhooks are cross-tenant operations (no TenantInterceptor on public route)
+    const payment = await this.prisma.runWithoutRls(async (tx) => {
+      return tx.subscriptionPayment.findFirst({
+        where: { provider_order_id: orderId },
+        include: { subscription: true },
+      });
     });
 
     if (!payment) {
@@ -266,35 +271,39 @@ export class SubscriptionService {
     }
 
     if (status === 'CAPTURED' || status === 'PAID') {
-      await this.prisma.client.subscriptionPayment.updateMany({
-        where: { id: payment.id, tenant_id: payment.tenant_id, subscription_id: payment.subscription_id },
-        data: {
-          status: 'COMPLETED',
-          paid_at: new Date(),
-          provider_transaction_id: transactionId || null,
-        },
-      });
-
-      await this.prisma.client.subscription.updateMany({
-        where: { id: payment.subscription_id, tenant_id: payment.tenant_id },
-        data: { status: 'ACTIVE' },
-      });
-
-      // Update tenant plan
-      const sub = await this.prisma.client.subscription.findFirst({
-        where: { id: payment.subscription_id, tenant_id: payment.tenant_id },
-        include: { plan: true },
-      });
-      if (sub && sub.plan) {
-        await this.prisma.client.tenant.update({
-          where: { id: sub.tenant_id },
-          data: { subscription_plan: this.resolveSubscriptionPlan(sub.plan.name) },
+      await this.prisma.runWithoutRls(async (tx) => {
+        await tx.subscriptionPayment.updateMany({
+          where: { id: payment.id, tenant_id: payment.tenant_id, subscription_id: payment.subscription_id },
+          data: {
+            status: 'COMPLETED',
+            paid_at: new Date(),
+            provider_transaction_id: transactionId || null,
+          },
         });
-      }
+
+        await tx.subscription.updateMany({
+          where: { id: payment.subscription_id, tenant_id: payment.tenant_id },
+          data: { status: 'ACTIVE' },
+        });
+
+        // Update tenant plan
+        const sub = await tx.subscription.findFirst({
+          where: { id: payment.subscription_id, tenant_id: payment.tenant_id },
+          include: { plan: true },
+        });
+        if (sub && sub.plan) {
+          await tx.tenant.update({
+            where: { id: sub.tenant_id },
+            data: { subscription_plan: this.resolveSubscriptionPlan(sub.plan.name) },
+          });
+        }
+      });
     } else if (status === 'FAILED') {
-      await this.prisma.client.subscriptionPayment.updateMany({
-        where: { id: payment.id, tenant_id: payment.tenant_id, subscription_id: payment.subscription_id },
-        data: { status: 'FAILED' },
+      await this.prisma.runWithoutRls(async (tx) => {
+        await tx.subscriptionPayment.updateMany({
+          where: { id: payment.id, tenant_id: payment.tenant_id, subscription_id: payment.subscription_id },
+          data: { status: 'FAILED' },
+        });
       });
     }
 

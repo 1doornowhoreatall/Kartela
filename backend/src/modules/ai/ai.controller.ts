@@ -1,12 +1,15 @@
-import { Controller, Post, Body, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Body, BadRequestException, UseInterceptors } from '@nestjs/common';
 import { AiService } from './ai.service.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { UserRole } from '@prisma/client';
 import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
+import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
+import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 
 const MAX_TEXT_LENGTH = 5000;
 
 @RequireFeature('ai_assist')
+@UseInterceptors(TenantInterceptor, AuditInterceptor)
 @Controller('ai')
 export class AiController {
   constructor(private readonly aiService: AiService) {}

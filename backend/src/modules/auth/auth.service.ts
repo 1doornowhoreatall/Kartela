@@ -92,10 +92,19 @@ export class AuthService {
       });
 
       // Create subscription if plan_id is provided
+      // SECURITY: Only allow free plans during self-registration.
+      // Paid plans must go through the PokPay checkout flow after registration.
       let subscription = null;
       if (dto.plan_id) {
         const plan = await tx.plan.findUnique({ where: { id: dto.plan_id } });
         if (plan) {
+          const amount = dto.interval === 'yearly' ? plan.price_yearly : plan.price_monthly;
+          if (amount > 0) {
+            // Paid plan — require checkout flow, don't auto-activate
+            throw new BadRequestException(
+              'Paid plans require checkout. Please register with the default plan and upgrade after login.',
+            );
+          }
           const now = new Date();
           const periodEnd = new Date();
           if (dto.interval === 'yearly') {
@@ -103,7 +112,6 @@ export class AuthService {
           } else {
             periodEnd.setMonth(now.getMonth() + 1);
           }
-          const amount = dto.interval === 'yearly' ? plan.price_yearly : plan.price_monthly;
 
           subscription = await tx.subscription.create({
             data: {
