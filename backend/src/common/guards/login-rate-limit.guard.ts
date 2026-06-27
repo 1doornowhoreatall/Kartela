@@ -18,10 +18,10 @@ export class LoginRateLimitGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const ip = request.ip || request.socket?.remoteAddress || 'unknown';
     const body = request.body;
-    const email = body?.email || 'unknown';
+    const identifier = body?.identifier || body?.email || 'unknown';
 
     const key = 'login_attempts:' + ip;
-    const emailKey = 'login_attempts_email:' + email;
+    const emailKey = 'login_attempts_email:' + identifier;
 
     try {
       const ipAttempts = await this.redis.get(key);

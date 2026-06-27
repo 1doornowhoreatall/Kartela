@@ -20,9 +20,8 @@ export class PlatformAdminGuard implements CanActivate {
       throw new UnauthorizedException('No admin token provided');
     }
 
-    // Verify with admin-specific secret
-    const secret = this.configService.get<string>('ADMIN_JWT_SECRET')
-      || this.configService.get<string>('JWT_SECRET');
+    // Verify with admin-specific secret (no fallback to user JWT secret)
+    const secret = this.configService.get<string>('ADMIN_JWT_SECRET');
     if (!secret) {
       throw new UnauthorizedException('Admin JWT secret not configured');
     }

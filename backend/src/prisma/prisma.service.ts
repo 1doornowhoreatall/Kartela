@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
+import { Injectable, OnModuleInit, OnModuleDestroy, Logger, InternalServerErrorException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
@@ -11,7 +11,17 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   get client(): Omit<PrismaClient, '$connect' | '$disconnect' | '$use' | '$on'> {
     const store = TenantContext.getStore();
-    return store?.tx || this;
+    if (!store?.tx) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new InternalServerErrorException(
+          'Tenant context not available. Ensure @UseInterceptors(TenantInterceptor) is applied to the controller, or use prisma.runWithoutRls() for cross-tenant operations.',
+        );
+      }
+      // Dev convenience: allow fallback without tenant context for testing
+      this.logger.warn('prisma.client called without tenant context — falling back to raw PrismaClient (dev only)');
+      return this;
+    }
+    return store.tx;
   }
 
   constructor() {
