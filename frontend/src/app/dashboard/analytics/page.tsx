@@ -96,6 +96,105 @@ export default function BusinessIntelligencePage() {
           ) : <p className="text-slate-500 text-sm">Te dhena ne dispozicion se shpejti.</p>}
         </div>
       </div>
+
+      {/* Revenue Forecast */}
+      <RevenueForecastSection />
+
+      {/* Patient Retention */}
+      <RetentionSection />
+    </div>
+  );
+}
+
+function RevenueForecastSection() {
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    apiClient.get('/reports/analytics/revenue-forecast?months=6')
+      .then(r => setData(r.data?.data || r.data))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) return <div className="mb-6"><Loader2 className="w-5 h-5 animate-spin" /></div>;
+  if (!data) return null;
+
+  const allPoints = [...(data.historical || []), ...(data.forecast || [])];
+  const maxRev = Math.max(...allPoints.map((p: any) => p.revenue), 1);
+
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 p-6 mb-6">
+      <h3 className="font-semibold text-slate-900 mb-2">Parashikim i të ardhurave</h3>
+      <p className="text-xs text-slate-500 mb-4">
+        Trend: <span className={data.trend === 'GROWING' ? 'text-green-600' : data.trend === 'DECLINING' ? 'text-red-600' : 'text-slate-600'}>
+          {data.trend === 'GROWING' ? '↑ Në rritje' : data.trend === 'DECLINING' ? '↓ Në rënie' : '→ Stabil'} ({data.growth_rate}%)
+        </span>
+      </p>
+      <div className="space-y-2">
+        {allPoints.map((p: any, i: number) => {
+          const isForecast = i >= (data.historical?.length || 0);
+          return (
+            <div key={i} className="flex items-center gap-3">
+              <span className="text-sm w-16 {isForecast ? 'text-blue-400 italic' : 'text-slate-500'}">{p.month?.slice(5)}</span>
+              <div className="flex-1 h-5 bg-slate-100 rounded-full overflow-hidden">
+                <div className={`h-full rounded-full ${isForecast ? 'bg-blue-300' : 'bg-blue-500'}`} style={{ width: `${Math.min(100, (p.revenue / maxRev) * 100)}%` }} />
+              </div>
+              <span className={`text-sm font-medium w-24 text-right ${isForecast ? 'text-blue-400' : 'text-slate-900'}`}>
+                {isForecast ? '~' : ''}Lek {Math.round(p.revenue).toLocaleString()}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function RetentionSection() {
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    apiClient.get('/reports/analytics/retention')
+      .then(r => setData(r.data?.data || r.data))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) return <div className="mb-6"><Loader2 className="w-5 h-5 animate-spin" /></div>;
+  if (!data) return null;
+
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 p-6 mb-6">
+      <h3 className="font-semibold text-slate-900 mb-4">Mbajtja e Pacientëve</h3>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className="p-3 bg-slate-50 rounded-lg"><p className="text-xs text-slate-500">Total</p><p className="text-xl font-bold">{data.total_patients}</p></div>
+        <div className="p-3 bg-slate-50 rounded-lg"><p className="text-xs text-slate-500">Mbajtja</p><p className="text-xl font-bold text-green-600">{data.retention_rate}%</p></div>
+        <div className="p-3 bg-slate-50 rounded-lg"><p className="text-xs text-slate-500">Abandonimi</p><p className="text-xl font-bold text-red-600">{data.churn_rate}%</p></div>
+        <div className="p-3 bg-slate-50 rounded-lg"><p className="text-xs text-slate-500">Vlera Mesjetare</p><p className="text-xl font-bold">Lek {Math.round(data.avg_lifetime_value).toLocaleString()}</p></div>
+      </div>
+      {data.risk_scores?.length > 0 && (
+        <div>
+          <h4 className="text-sm font-medium text-slate-700 mb-2">Pacientë në rrezik ({data.risk_scores.length})</h4>
+          <div className="space-y-1 max-h-60 overflow-y-auto">
+            {data.risk_scores.slice(0, 10).map((p: any) => (
+              <div key={p.patient_id} className="flex justify-between items-center p-2 text-sm hover:bg-slate-50 rounded">
+                <span>{p.full_name}</span>
+                <div className="flex gap-3">
+                  <span className="text-slate-500">{p.days_since_last} ditë</span>
+                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${
+                    p.risk === 'CRITICAL' ? 'bg-red-100 text-red-700' :
+                    p.risk === 'HIGH' ? 'bg-orange-100 text-orange-700' :
+                    p.risk === 'MEDIUM' ? 'bg-yellow-100 text-yellow-700' :
+                    'bg-green-100 text-green-700'
+                  }`}>{p.risk}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
