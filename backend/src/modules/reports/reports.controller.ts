@@ -1,15 +1,16 @@
-import { Controller, Get, Query, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Post, Query, Res, UseInterceptors, Header } from '@nestjs/common';
+import { Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { ReportsService } from './reports.service.js';
-import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
+import { ReportsExportService } from './reports-export.service.js';
 
 @UseInterceptors(TenantInterceptor)
 @Controller('reports')
 export class ReportsController {
-  constructor(private readonly reportsService: ReportsService) {}
+  constructor(private readonly reportsService: ReportsService, private readonly reportsExportService: ReportsExportService) {}
 
   @Get('dashboard')
   @Roles(
@@ -40,9 +41,42 @@ export class ReportsController {
   }
 
   @Get('clinic')
-  @RequireFeature('reports')
   @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
-  clinic(@CurrentUser('tenant_id') tenantId: string) {
+  clinic(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Query('range') range?: string,
+  ) {
+    if (range) {
+      return this.reportsService.getEnhancedClinicMetrics(tenantId, range);
+    }
     return this.reportsService.clinic(tenantId);
+  }
+
+  /** Export invoices as CSV */
+  @Get('export/invoices')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  async exportInvoices(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Res() res: Response,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    const csv = await this.reportsExportService.exportInvoicesCsv(tenantId, from, to);
+    res.setHeader('Content-Disposition', `attachment; filename="invoices_${tenantId}_${Date.now()}.csv"`);
+    res.send(csv);
+  }
+
+  /** Export patients as CSV */
+  @Get('export/patients')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  async exportPatients(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Res() res: Response,
+  ) {
+    const csv = await this.reportsExportService.exportPatientsCsv(tenantId);
+    res.setHeader('Content-Disposition', `attachment; filename="patients_${tenantId}_${Date.now()}.csv"`);
+    res.send(csv);
   }
 }

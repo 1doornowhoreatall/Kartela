@@ -151,7 +151,7 @@ export default function NewPatientPage() {
             <div className="mt-4 space-y-1.5">
               <label className="text-xs font-medium text-slate-500">{t('patients.address')}</label>
               <textarea name="address" rows={2} value={formData.address} onChange={handleChange}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none" />
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none" ></textarea>
             </div>
           </div>
 

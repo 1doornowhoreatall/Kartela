@@ -2,14 +2,77 @@ import { Injectable, Logger, NotFoundException, HttpException, HttpStatus } from
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateNotificationDto } from './dto/create-notification.dto.js';
 
+// Map notification types to preference fields
+const TYPE_PREFERENCE_MAP: Record<string, string> = {
+  APPOINTMENT_REMINDER: 'appointment_reminders',
+  LAB_RESULT: 'lab_results',
+  PRESCRIPTION_READY: 'prescription_updates',
+  BILLING_ALERT: 'billing_alerts',
+  SYSTEM: 'system_announcements',
+};
+
 @Injectable()
 export class NotificationService {
   private readonly logger = new Logger(NotificationService.name);
 
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Check user's notification preferences before sending.
+   * Returns true if the notification should be sent (in-app), false if suppressed.
+   * If no preference record exists, defaults to enabled (in-app only).
+   *
+   * IMPORTANT: Uses runWithoutRls to avoid "Transaction already closed" errors
+   * when called from inside a billing/transaction context.
+   */
+  private async shouldSendInApp(tenantId: string, userId: string, type: string): Promise<boolean> {
+    const pref = await this.prisma.runWithoutRls(async (tx) => {
+      return tx.notificationPreference.findUnique({
+        where: { user_id: userId },
+      });
+    });
+
+    if (!pref) return true; // Default: allow if no preference set yet
+    if (!pref.enabled) return false;
+    if (!pref.in_app) return false;
+
+    const prefField = TYPE_PREFERENCE_MAP[type];
+    if (prefField && !pref[prefField as keyof typeof pref]) return false;
+
+    return true;
+  }
+
+  /**
+   * Check if a specific channel (email/sms) is enabled for this user.
+   */
+  async shouldSendChannel(tenantId: string, userId: string, channel: 'email' | 'sms', type: string): Promise<boolean> {
+    const pref = await this.prisma.runWithoutRls(async (tx) => {
+      return tx.notificationPreference.findUnique({
+        where: { user_id: userId },
+      });
+    });
+
+    if (!pref) return channel === 'email'; // Default: email only
+    if (!pref.enabled) return false;
+
+    const channelEnabled = channel === 'email' ? pref.email : pref.sms;
+    if (!channelEnabled) return false;
+
+    const prefField = TYPE_PREFERENCE_MAP[type];
+    if (prefField && !pref[prefField as keyof typeof pref]) return false;
+
+    return true;
+  }
+
   async create(tenantId: string, dto: CreateNotificationDto) {
     try {
+      // Check user preferences before creating (outside RLS transaction to avoid context errors)
+      const shouldSend = await this.shouldSendInApp(tenantId, dto.user_id, dto.type);
+      if (!shouldSend) {
+        this.logger.log(`Notification suppressed by user preference: user=${dto.user_id}, type=${dto.type}`);
+        return null; // User has disabled this notification type
+      }
+
       this.logger.log(`Creating notification for user ${dto.user_id} in tenant ${tenantId}`);
 
       const notification = await this.prisma.client.notification.create({

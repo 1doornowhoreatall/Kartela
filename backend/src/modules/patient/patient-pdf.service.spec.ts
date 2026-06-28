@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PatientPdfService } from './patient-pdf.service.js';
 import { PatientService } from './patient.service.js';
+import { BrandingHelperService } from '../pdf-branding/branding-helper.service.js';
+import { PdfFormatHelperService } from '../pdf-branding/pdf-format-helper.service.js';
 
 describe('PatientPdfService', () => {
   let service: PatientPdfService;
@@ -56,6 +58,22 @@ describe('PatientPdfService', () => {
       providers: [
         PatientPdfService,
         { provide: PatientService, useValue: patientService },
+        {
+          provide: BrandingHelperService,
+          useValue: {
+            getBranding: jest.fn().mockResolvedValue({
+              logo_url: null, clinic_stamp_url: null, primary_color: '#2563eb',
+              secondary_color: '#1e293b', pdf_header_text: null, pdf_footer_text: null, name: 'Klinika Test',
+            }),
+          },
+        },
+        {
+          provide: PdfFormatHelperService,
+          useValue: {
+            setMetadata: jest.fn(), finalizeBufferedPages: jest.fn(),
+            applyPageNumbers: jest.fn(), applyWatermarks: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
@@ -67,6 +85,14 @@ describe('PatientPdfService', () => {
 
     expect(patientService.findOne).toHaveBeenCalledWith(tenantId, patientId, user);
     expect(buffer.length).toBeGreaterThan(1000);
+    expect(buffer.subarray(0, 4).toString()).toBe('%PDF');
+  });
+
+  it('generates a non-empty 80mm patient summary PDF', async () => {
+    const buffer = await service.generateClinicalSummaryThermalPdf(tenantId, patientId, user);
+
+    expect(patientService.findOne).toHaveBeenCalledWith(tenantId, patientId, user);
+    expect(buffer.length).toBeGreaterThan(500);
     expect(buffer.subarray(0, 4).toString()).toBe('%PDF');
   });
 });

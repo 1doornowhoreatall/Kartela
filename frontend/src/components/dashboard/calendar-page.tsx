@@ -179,7 +179,7 @@ export default function CalendarPage() {
   const handleUpdateStatus = async (apptId: string, newStatus: string) => {
     try {
       setUpdatingStatus(true);
-      await apiClient.patch(`/appointments/${apptId}`, { status: newStatus });
+      await apiClient.post(`/appointments/${apptId}/status`, { status: newStatus });
       toast.success(t('calendar.status_updated', 'Appointment status updated'));
       setSelectedAppt(null);
       await fetchCalendarData();

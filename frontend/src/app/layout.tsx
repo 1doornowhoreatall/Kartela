@@ -91,6 +91,9 @@ export const metadata: Metadata = {
     apple: '/assets/kartela-logo.png',
   },
 
+  // ── PWA Manifest ──────────────────────────────────────────────────────
+  manifest: '/manifest.json',
+
   // ── Verification ──────────────────────────────────────────────────────
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,

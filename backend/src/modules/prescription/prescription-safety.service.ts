@@ -93,13 +93,28 @@ export class PrescriptionSafetyService {
   ): Promise<SafetyCheckResult> {
     const alerts: SafetyAlert[] = [];
 
-    // 1. Fetch patient allergies
-    const medicalInfo = await this.prisma.client.medicalInfo.findUnique({
-      where: { patient_id: patientId },
-      select: { allergies: true, medications: true, chronic_diseases: true },
-    });
+    // 1. Fetch patient allergies — from both structured Allergy model and legacy MedicalInfo
+    const [structuredAllergies, medicalInfo] = await Promise.all([
+      this.prisma.client.allergy.findMany({
+        where: { tenant_id: tenantId, patient_id: patientId },
+        select: { allergen: true, severity: true, reaction: true },
+      }),
+      this.prisma.client.medicalInfo.findUnique({
+        where: { patient_id: patientId },
+        select: { allergies: true, medications: true, chronic_diseases: true },
+      }),
+    ]);
 
-    const patientAllergies = (medicalInfo?.allergies || []).map(a => a.toLowerCase().trim());
+    // Merge structured allergies with legacy free-text allergies
+    const structuredAllergenNames = structuredAllergies.map(a => a.allergen.toLowerCase().trim());
+    const legacyAllergies = (medicalInfo?.allergies || []).map(a => a.toLowerCase().trim());
+    const patientAllergies = [...new Set([...structuredAllergenNames, ...legacyAllergies])];
+
+    // Check for SEVERE/FATAL allergies that should block prescribing
+    const severeAllergies = structuredAllergies.filter(a =>
+      a.severity === 'SEVERE' || a.severity === 'FATAL'
+    );
+
     const currentMedications = (medicalInfo?.medications || []).map(m => m.toLowerCase().trim());
 
     // 2. Check each prescribed item against allergies
@@ -115,12 +130,16 @@ export class PrescriptionSafetyService {
         );
 
         if (isAllergen) {
+          const structuredMatch = structuredAllergies.find(
+            a => a.allergen.toLowerCase().trim() === allergy
+          );
+          const isSevere = structuredMatch?.severity === 'SEVERE' || structuredMatch?.severity === 'FATAL';
           alerts.push({
-            severity: 'CRITICAL',
+            severity: isSevere ? 'CRITICAL' : 'CRITICAL',
             type: 'DRUG_ALLERGY',
             message: `ALERGJI: ${item.medication_name} mund të shkaktojë reaksion alergjik te pacienti me alergji ndaj "${allergy}"`,
-            details: `Pacienti ka alergji të dokumentuar ndaj: ${allergy}. ${item.medication_name} (${ingredient || 'pa përbërës aktiv'}) përmban ose është i lidhur me këtë alergjen.`,
-            override_allowed: true, // Doctor can override with justification
+            details: `Pacienti ka alergji të dokumentuar ndaj: ${allergy}${structuredMatch?.severity ? ` (Rëndësia: ${structuredMatch.severity})` : ''}${structuredMatch?.reaction ? ` — Reaksioni: ${structuredMatch.reaction}` : ''}. ${item.medication_name} (${ingredient || 'pa përbërës aktiv'}) përmban ose është i lidhur me këtë alergjen.`,
+            override_allowed: !isSevere, // SEVERE/FATAL allergies cannot be overridden
           });
         }
       }

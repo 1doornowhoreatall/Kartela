@@ -1,5 +1,6 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseInterceptors, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseInterceptors, ParseUUIDPipe, HttpCode, HttpStatus } from '@nestjs/common';
 import { AppointmentService } from './appointment.service.js';
+import { AppointmentStatus } from '@prisma/client';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto.js';
 import { RescheduleAppointmentDto } from './dto/reschedule-appointment.dto.js';
@@ -59,7 +60,43 @@ export class AppointmentController {
     return this.appointmentService.update(tenantId, id, dto, userId);
   }
 
-  @Post(':id/reschedule')
+  
+  /** Change appointment status (state machine with validation) */
+  @Post(':id/status')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @HttpCode(HttpStatus.OK)
+  async changeStatus(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @CurrentUser() user: any,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: { status: AppointmentStatus; notes?: string },
+  ) {
+    return this.appointmentService.changeStatus(tenantId, id, body.status, userId, body.notes, user.role);
+  }
+
+  /** Get full status history for an appointment */
+  @Get(':id/history')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  async getStatusHistory(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.appointmentService.getStatusHistory(tenantId, id);
+  }
+
+  /** Get appointment status statistics (for dashboard) */
+  @Get('stats/overview')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  async getStatusStats(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.appointmentService.getStatusStats(tenantId, from, to);
+  }
+
+@Post(':id/reschedule')
   @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
   async reschedule(
     @CurrentUser('tenant_id') tenantId: string,

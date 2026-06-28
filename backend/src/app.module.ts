@@ -30,6 +30,9 @@ import { SmsModule } from './modules/sms/sms.module.js';
 import { AvailabilityModule } from './modules/availability/availability.module.js';
 import { BlogModule } from './modules/blog/blog.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { CronModule } from './modules/cron/cron.module.js';
+import { BookingModule } from './modules/booking/booking.module.js';
+import { QueueModule } from './modules/queue/queue.module.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/rbac.guard.js';
 import { TenantHeaderGuard } from './common/guards/tenant-header.guard.js';
@@ -79,6 +82,9 @@ import configuration from './config/configuration.js';
     ImagingModule,
     InventoryModule,
     HelpModule,
+    CronModule,
+    BookingModule,
+    QueueModule,
   ],
   providers: [
     EnvValidationService,

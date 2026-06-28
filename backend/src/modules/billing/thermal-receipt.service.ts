@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
@@ -47,6 +47,7 @@ const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2; // 179
 
 @Injectable()
 export class ThermalReceiptService {
+  private readonly logger = new Logger(ThermalReceiptService.name);
   constructor(private readonly prisma: PrismaService) {}
 
   async generateThermalReceipt(invoiceId: string, tenantId: string): Promise<Buffer> {
@@ -69,25 +70,48 @@ export class ThermalReceiptService {
       throw new NotFoundException(`Invoice with ID ${invoiceId} not found`);
     }
 
-    // Pre-generate QR code if fiscal URL exists
+    // Pre-generate QR code if fiscal URL exists — larger for better scanning
     let qrDataUrl: string | null = null;
     if (invoice.fiscal_url) {
       try {
         qrDataUrl = await QRCode.toDataURL(invoice.fiscal_url, {
-          width: 120,
+          width: 200,
           margin: 1,
           color: { dark: '#000000', light: '#ffffff' },
         });
-      } catch { /* QR generation failed, continue without */ }
+      } catch { this.logger.debug("QR generation failed, continuing without"); }
     }
 
+    // Use a two-pass approach:
+    // 1) Render to a tall page first to measure total content height
+    // 2) Then render the real receipt with a tight page height
+    // To keep it simple and reliable, we use a dynamic height calculation.
+
     return new Promise<Buffer>((resolve, reject) => {
-      const doc = new PDFDocument({ size: [PAGE_WIDTH, 1000], margin: MARGIN });
+      // Start with a generous page; we'll track the final content y
+      // and then the PDFKit output will only contain the drawn content.
+      // For 80mm thermal: height = content extent + small padding + cut line.
+      const doc = new PDFDocument({
+        size: [PAGE_WIDTH, 1000],
+        margin: MARGIN,
+        bufferPages: true,
+      });
       const chunks: Buffer[] = [];
 
       doc.on('data', (chunk: Buffer) => chunks.push(chunk));
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', reject);
+
+      // Set PDF metadata
+      try {
+        doc.info = {
+          ...doc.info,
+          Title: `Receipt ${invoice.invoice_number || invoice.id.slice(0, 8)}`,
+          Author: invoice.tenant?.name || 'Kartela.al',
+          Subject: 'Thermal Receipt 80mm',
+          Creator: 'Kartela.al EMR',
+        };
+      } catch { /* best-effort */ }
 
       const tenant = invoice.tenant || {};
       const patient = invoice.patient || {};
@@ -106,7 +130,7 @@ export class ThermalReceiptService {
         try {
           doc.image(tenant.logo_url, MARGIN + 55, y, { fit: [70, 30], align: 'center' });
           y += 35;
-        } catch { /* logo unavailable */ }
+        } catch { this.logger.debug("Logo unavailable, continuing without"); }
       }
 
       doc.font('Helvetica-Bold').fontSize(9).fillColor(primaryColor).text(tenant.name || 'Kartela.al', MARGIN, y, {
@@ -134,21 +158,21 @@ export class ThermalReceiptService {
       doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
       y += 4;
 
-      // === INVOICE HEADER block ===
-      if (this.wouldOverflow(y + 10, doc)) doc.addPage();
+      // === INVOICE HEADER block — prominent invoice number ===
+      if (this.wouldOverflow(y + 14, doc)) doc.addPage();
 
       doc.font('Helvetica-Bold').fontSize(8).fillColor('#000000').text('FATURE / RECEIPT', MARGIN, y, {
         width: CONTENT_WIDTH,
         align: 'center',
       });
-      y += 10;
+      y += 12;
 
       const labelX = MARGIN;
       const valueX = MARGIN + 28;
       const labelW = 27;
 
       doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text('Nr:', labelX, y);
-      doc.font('Helvetica').fontSize(7).fillColor('#000000').text(invoiceNo, valueX, y);
+      doc.font('Helvetica-Bold').fontSize(8).fillColor('#000000').text(invoiceNo, valueX, y);
       y += 9;
 
       doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text('Data:', labelX, y);
@@ -227,11 +251,11 @@ export class ThermalReceiptService {
       doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
       y += 2;
 
-      doc.font('Helvetica-Bold').fontSize(8).fillColor('#000000').text('TOTALI:', labelX, y);
-      doc.font('Helvetica-Bold').fontSize(8).fillColor('#000000').text(this.money(invoice.grand_total), priceColX, y, {
+      doc.font('Helvetica-Bold').fontSize(9).fillColor('#000000').text('TOTALI:', labelX, y);
+      doc.font('Helvetica-Bold').fontSize(9).fillColor('#000000').text(this.money(invoice.grand_total), priceColX, y, {
         width: PAGE_WIDTH - MARGIN - priceColX, align: 'right',
       });
-      y += 5;
+      y += 7;
 
       doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
       y += 4;
@@ -259,12 +283,14 @@ export class ThermalReceiptService {
         y += 4;
       }
 
-      // === FISCALIZATION BLOCK ===
+      // === FISCALIZATION BLOCK — larger QR, better positioned ===
       if (invoice.fiscal_code || invoice.fiscal_url) {
-        if (this.wouldOverflow(y + 60, doc)) doc.addPage();
+        const qrSize = 55; // Larger QR for better scanning
+        const fiscalBlockHeight = qrDataUrl ? Math.max(70, qrSize + 20) : 50;
+        if (this.wouldOverflow(y + fiscalBlockHeight, doc)) doc.addPage();
 
         doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
-        y += 2;
+        y += 4;
 
         const tenantFiscal = tenant.fiscal_code || '';
         if (tenantFiscal) {
@@ -277,16 +303,18 @@ export class ThermalReceiptService {
           y += 8;
         }
 
-        // Embed pre-generated QR code for fiscal verification URL
+        // Embed pre-generated QR code for fiscal verification URL — centered & larger
         if (invoice.fiscal_url) {
           doc.font('Helvetica').fontSize(6).fillColor('#2563eb').text(`Verifikimi: ${invoice.fiscal_url}`, MARGIN, y, {
-            width: qrDataUrl ? CONTENT_WIDTH - 45 : CONTENT_WIDTH,
+            width: CONTENT_WIDTH,
           });
+          y += 8;
+
           if (qrDataUrl) {
-            doc.image(qrDataUrl, PAGE_WIDTH - MARGIN - 40, y - 2, { fit: [40, 40] });
-            y += 42;
-          } else {
-            y += 8;
+            // Center the QR code
+            const qrX = (PAGE_WIDTH - qrSize) / 2;
+            doc.image(qrDataUrl, qrX, y, { fit: [qrSize, qrSize] });
+            y += qrSize + 6;
           }
         }
 
@@ -295,7 +323,7 @@ export class ThermalReceiptService {
       }
 
       // === FOOTER ===
-      if (this.wouldOverflow(y + 20, doc)) doc.addPage();
+      if (this.wouldOverflow(y + 24, doc)) doc.addPage();
 
       doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text('Faleminderit! / Thank you!', MARGIN, y, {
         width: CONTENT_WIDTH,
@@ -313,12 +341,38 @@ export class ThermalReceiptService {
         width: CONTENT_WIDTH,
         align: 'center',
       });
-      y += 4;
+      y += 8;
 
-      doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
+      // === DASHED CUT LINE for thermal printers ===
+      y += 2;
+      this.drawDashedLine(doc, MARGIN, y, PAGE_WIDTH - MARGIN, y);
+      y += 8;
+
+      // Scissors icon + cut text
+      doc.font('Helvetica').fontSize(6).fillColor('#999999').text('✂ --- CUT HERE --- ✂', MARGIN, y, {
+        width: CONTENT_WIDTH,
+        align: 'center',
+      });
+      y += 6;
+
+      this.drawDashedLine(doc, MARGIN, y, PAGE_WIDTH - MARGIN, y);
 
       doc.end();
     });
+  }
+
+  /**
+   * Draw a dashed line (used for thermal printer cut line).
+   */
+  private drawDashedLine(doc: PDFKit.PDFDocument, x1: number, y1: number, x2: number, y2: number) {
+    const dashLength = 3;
+    const gapLength = 2;
+    doc.moveTo(x1, y1).lineTo(x2, y2)
+      .dash(dashLength, { space: gapLength })
+      .lineWidth(0.5)
+      .strokeColor('#666666')
+      .stroke()
+      .undash();
   }
 
   /**

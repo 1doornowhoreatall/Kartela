@@ -167,8 +167,10 @@ model Tenant {
 
   users             User[]
   patients          Patient[]
+  allergies         Allergy[]
   medical_infos     MedicalInfo[]
   appointments      Appointment[]
+  appointment_status_history AppointmentStatusHistory[]
   vital_signs       VitalSign[]
   soap_notes        SOAPNote[]
   diagnoses         Diagnosis[]
@@ -185,6 +187,7 @@ model Tenant {
   subscriptions     Subscription[]
   subscription_payments SubscriptionPayment[]
   notifications     Notification[]
+  notification_preferences NotificationPreference[]
   sms_logs          SmsLog[]
   inventory_categories InventoryCategory[]
   inventory_items   InventoryItem[]
@@ -231,6 +234,7 @@ model User {
   ordered_images     ImagingOrder[]     @relation("ImagingOrdersCreated")
   appointments       Appointment[]      @relation("DoctorAppointments")
   notifications      Notification[]
+  notification_preference NotificationPreference?
   inventory_movements InventoryMovement[]
   doctor_availabilities DoctorAvailability[] @relation("DoctorAvailabilitiesRelation")
   doctor_time_offs      DoctorTimeOff[]    @relation("DoctorTimeOffsRelation")
@@ -282,6 +286,7 @@ model Patient {
   tenant                   Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
   linked_users             User[]
   medical_info             MedicalInfo?
+  allergies               Allergy[]
   appointments             Appointment[]
   vital_signs              VitalSign[]
   soap_notes               SOAPNote[]
@@ -320,6 +325,29 @@ model MedicalInfo {
   @@map("medical_infos")
 }
 
+/// Structured allergy tracking for patient safety.
+/// Complements the free-text allergies[] in MedicalInfo with severity, reaction, and date.
+model Allergy {
+  id           String   @id @default(uuid())
+  tenant_id    String
+  patient_id   String
+  allergen     String   // e.g., "Penicillin", "Latex", "Shellfish"
+  severity     String   @default("MODERATE") // MILD, MODERATE, SEVERE, FATAL
+  reaction     String?  // e.g., "Rash", "Anaphylaxis", "GI upset"
+  noted_at     DateTime @default(now())
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+  created_by   String?
+
+  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient      Patient  @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+
+  @@unique([tenant_id, patient_id, allergen])
+  @@index([tenant_id])
+  @@index([patient_id])
+  @@map("allergies")
+}
+
 model Appointment {
   id               String            @id @default(uuid())
   tenant_id        String
@@ -341,6 +369,7 @@ model Appointment {
   tenant           Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   patient          Patient           @relation(fields: [patient_id], references: [id], onDelete: Cascade)
   doctor           User              @relation("DoctorAppointments", fields: [doctor_id], references: [id], onDelete: SetNull)
+  status_history   AppointmentStatusHistory[]
   soap_notes       SOAPNote[]
   lab_orders       LabOrder[]
   invoices         Invoice[]
@@ -499,6 +528,7 @@ model Prescription {
   patient_id        String
   soap_note_id      String?
   doctor_id         String
+  prescription_number String?            // Sequential prescription number per tenant
   digital_signature String?            // Hash or base64 cryptographic signature
   signed_at         DateTime?
   is_cancelled      Boolean            @default(false)
@@ -514,6 +544,7 @@ model Prescription {
   doctor            User               @relation("DoctorPrescriptions", fields: [doctor_id], references: [id], onDelete: SetNull)
   items             PrescriptionItem[]
 
+  @@unique([tenant_id, prescription_number])
   @@index([tenant_id])
   @@index([patient_id])
   @@map("prescriptions")
@@ -637,8 +668,10 @@ model Invoice {
   items            InvoiceItem[]
   payments         Payment[]
 
+  @@unique([tenant_id, invoice_number])
   @@index([tenant_id])
   @@index([patient_id])
+  @@index([status])
   @@map("invoices")
 }
 
@@ -760,6 +793,7 @@ model InventoryCategory {
   tenant    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   items     InventoryItem[]
 
+  @@unique([tenant_id, name])
   @@index([tenant_id])
   @@map("inventory_categories")
 }
@@ -786,6 +820,7 @@ model InventoryItem {
   category     InventoryCategory? @relation(fields: [category_id], references: [id], onDelete: SetNull)
   movements    InventoryMovement[]
 
+  @@unique([tenant_id, sku])
   @@index([tenant_id])
   @@index([tenant_id, category_id])
   @@map("inventory_items")
@@ -825,7 +860,7 @@ model AuditLog {
   user_agent   String?
   created_at   DateTime @default(now())
 
-  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
   user         User?    @relation(fields: [user_id], references: [id], onDelete: SetNull)
 
   @@index([tenant_id])
@@ -928,6 +963,31 @@ model Notification {
   @@map("notifications")
 }
 
+/// User notification preferences — checked before sending any notification.
+/// Privacy: users must be able to opt out of email/SMS channels.
+model NotificationPreference {
+  id                    String   @id @default(uuid())
+  tenant_id             String
+  user_id               String   @unique
+  enabled               Boolean  @default(true)
+  in_app                Boolean  @default(true)
+  email                 Boolean  @default(true)
+  sms                   Boolean  @default(false) // Opt-in for SMS
+  appointment_reminders Boolean  @default(true)
+  lab_results           Boolean  @default(true)
+  prescription_updates  Boolean  @default(true)
+  billing_alerts        Boolean  @default(true)
+  system_announcements  Boolean  @default(true)
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  tenant                Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  user                  User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([tenant_id])
+  @@map("notification_preferences")
+}
+
 // ─── Content Management ──────────────────────────────────────────────────
 
 model BlogPost {
@@ -962,4 +1022,22 @@ model HelpArticle {
 
   @@index([category])
   @@map("help_articles")
+}
+
+model AppointmentStatusHistory {
+  id               String            @id @default(uuid())
+  tenant_id        String
+  appointment_id   String
+  from_status      String?           // null for new appointments
+  to_status        String
+  changed_by       String            // User ID who made the change
+  changed_at       DateTime          @default(now())
+  notes            String?
+
+  tenant           Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  appointment      Appointment       @relation(fields: [appointment_id], references: [id], onDelete: Cascade)
+
+  @@index([appointment_id])
+  @@index([tenant_id])
+  @@map("appointment_status_history")
 }

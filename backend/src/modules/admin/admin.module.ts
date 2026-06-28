@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { AdminController } from './admin.controller.js';
+import { CsrfController } from './csrf.controller.js';
 import { AdminService } from './admin.service.js';
 import { PlatformAdminGuard } from './guards/platform-admin.guard.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -18,7 +19,7 @@ if (!adminSecret) {
       signOptions: { expiresIn: '30m' },
     }),
   ],
-  controllers: [AdminController],
+  controllers: [CsrfController, AdminController],
   providers: [AdminService, PlatformAdminGuard, PrismaService, ConfigService],
   exports: [PlatformAdminGuard, JwtModule],
 })

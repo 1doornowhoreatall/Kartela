@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import PDFDocument from 'pdfkit';
-import { BrandingHelperService, TenantBranding } from '../pdf-branding/branding-helper.service.js';
+import { BrandingHelperService, TenantBranding, PDF_COLORS } from '../pdf-branding/branding-helper.service.js';
+import { PdfFormatHelperService } from '../pdf-branding/pdf-format-helper.service.js';
 
 interface InvoicePdfData {
   id: string;
@@ -41,11 +42,15 @@ interface InvoicePdfData {
   }>;
 }
 
+const TABLE_WIDTH = 497;
+const TABLE_X = 48;
+
 @Injectable()
 export class InvoicePdfService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly brandingHelper: BrandingHelperService,
+    private readonly pdfFormatHelper: PdfFormatHelperService,
   ) {}
 
   async generateInvoicePdf(invoiceId: string, tenantId: string): Promise<Buffer> {
@@ -77,21 +82,34 @@ export class InvoicePdfService {
       const patient = invoice.patient || {};
       const generatedAt = new Date();
       const invoiceNo = invoice.invoice_number || invoice.id.slice(0, 8).toUpperCase();
+      const clinicName = tenant.name || 'Kartela.al Clinic';
+      const watermarkText = clinicName.toUpperCase().includes('KARTELA') ? 'KARTELA.AL' : clinicName.toUpperCase();
 
-      this.drawHeader(doc, tenant.name || 'Kartela.al Clinic', invoiceNo, invoice.status || 'DRAFT', branding);
+      // Set PDF document metadata
+      this.pdfFormatHelper.setMetadata(doc, {
+        title: `Fature ${invoiceNo} - ${patient.full_name || 'Pacienti'}`,
+        author: clinicName,
+        subject: 'Faturimi - Invoice PDF',
+        keywords: `invoice, ${invoiceNo}, ${patient.full_name || ''}, Kartela.al, EMR`,
+      });
+
+      this.drawHeader(doc, clinicName, invoiceNo, invoice.status || 'DRAFT', branding);
       this.drawParties(doc, tenant, patient, invoice);
       this.drawItems(doc, invoice.items || []);
       this.drawTotals(doc, invoice);
       this.drawFiscalization(doc, invoice);
       this.drawPaymentSummary(doc, invoice.payments || []);
-      this.drawFooter(doc, tenant.name || 'Kartela.al Clinic', generatedAt, branding);
+      this.drawFooter(doc, clinicName, generatedAt, branding);
+
+      // Apply page numbers and watermark to all buffered pages
+      this.pdfFormatHelper.finalizeBufferedPages(doc, watermarkText);
 
       doc.end();
     });
   }
 
   private drawHeader(doc: PDFKit.PDFDocument, tenantName: string, invoiceNo: string, status: string, branding: TenantBranding) {
-    const primaryColor = branding.primary_color || '#0f172a';
+    const primaryColor = branding.primary_color || PDF_COLORS.headerPrimary;
     const headerTitle = branding.pdf_header_text || tenantName;
 
     doc.rect(0, 0, doc.page.width, 116).fill(primaryColor);
@@ -122,7 +140,7 @@ export class InvoicePdfService {
       align: 'center',
     });
 
-    doc.fillColor('#0f172a');
+    doc.fillColor(PDF_COLORS.textPrimary);
   }
 
   private drawParties(
@@ -150,44 +168,62 @@ export class InvoicePdfService {
   }
 
   private drawItems(doc: PDFKit.PDFDocument, items: NonNullable<InvoicePdfData['items']>) {
-    doc.font('Helvetica-Bold').fontSize(12).fillColor('#0f172a').text('Sherbimet', 48, doc.y);
-    doc.font('Helvetica').fontSize(8).fillColor('#64748b').text('Detajet e sherbimeve te faturuara.', 48, doc.y + 17);
+    doc.font('Helvetica-Bold').fontSize(12).fillColor(PDF_COLORS.textPrimary).text('Sherbimet', 48, doc.y);
+    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textMuted).text('Detajet e sherbimeve te faturuara.', 48, doc.y + 17);
 
     const tableTop = doc.y + 42;
-    doc.roundedRect(48, tableTop, 497, 28, 8).fill('#f1f5f9');
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#334155');
+
+    // Table header row with border
+    const headerHeight = 28;
+    doc.rect(TABLE_X, tableTop, TABLE_WIDTH, headerHeight).fill(PDF_COLORS.tableHeaderBg);
+    doc.rect(TABLE_X, tableTop, TABLE_WIDTH, headerHeight).lineWidth(0.5).stroke(PDF_COLORS.tableHeaderBorder);
+
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textSecondary);
     doc.text('Sherbimi', 62, tableTop + 10, { width: 190 });
     doc.text('Sasia', 260, tableTop + 10, { width: 48, align: 'right' });
     doc.text('Cmimi', 318, tableTop + 10, { width: 78, align: 'right' });
     doc.text('TVSH', 404, tableTop + 10, { width: 48, align: 'right' });
     doc.text('Totali', 462, tableTop + 10, { width: 66, align: 'right' });
 
-    let y = tableTop + 42;
+    let y = tableTop + headerHeight + 14;
     if (items.length === 0) {
-      doc.font('Helvetica').fontSize(9).fillColor('#64748b').text('Nuk ka sherbime te regjistruara.', 62, y);
+      doc.font('Helvetica').fontSize(9).fillColor(PDF_COLORS.textMuted).text('Nuk ka sherbime te regjistruara.', 62, y);
       doc.y = y + 28;
+      // Draw bottom border for empty table
+      doc.moveTo(TABLE_X, doc.y).lineTo(TABLE_X + TABLE_WIDTH, doc.y).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
       return;
     }
 
+    const rowStartY = y - 14;
     items.forEach((item, index) => {
       if (y > 700) {
+        // Close current table section with bottom border before page break
+        doc.moveTo(TABLE_X, y - 8).lineTo(TABLE_X + TABLE_WIDTH, y - 8).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
         doc.addPage();
         y = 64;
       }
 
       const rowHeight = Math.max(doc.heightOfString(item.service_name, { width: 190 }), 28) + 10;
+
+      // Alternating row fill
       if (index % 2 === 0) {
-        doc.roundedRect(48, y - 8, 497, rowHeight, 6).fill('#fafafa');
+        doc.rect(TABLE_X, y - 8, TABLE_WIDTH, rowHeight).fill(PDF_COLORS.tableRowAltBg);
       }
 
-      doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f172a').text(item.service_name, 62, y, { width: 190 });
-      doc.font('Helvetica').fontSize(8).fillColor('#334155');
+      // Row border
+      doc.rect(TABLE_X, y - 8, TABLE_WIDTH, rowHeight).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
+
+      doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(item.service_name, 62, y, { width: 190 });
+      doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textSecondary);
       doc.text(String(item.quantity), 260, y, { width: 48, align: 'right' });
       doc.text(this.money(item.unit_price), 318, y, { width: 78, align: 'right' });
       doc.text(`${Number(item.vat_rate || 0)}%`, 404, y, { width: 48, align: 'right' });
       doc.font('Helvetica-Bold').text(this.money(item.total), 462, y, { width: 66, align: 'right' });
       y += rowHeight;
     });
+
+    // Final bottom border of table
+    doc.moveTo(TABLE_X, y - 8).lineTo(TABLE_X + TABLE_WIDTH, y - 8).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
 
     doc.y = y + 18;
   }
@@ -197,7 +233,7 @@ export class InvoicePdfService {
 
     const x = 330;
     const y = doc.y;
-    doc.roundedRect(x, y, 215, 108, 12).fill('#f8fafc').stroke('#e2e8f0');
+    doc.roundedRect(x, y, 215, 108, 12).fill('#f8fafc').stroke(PDF_COLORS.cardBorder);
     this.totalLine(doc, 'Nentotali', this.money(invoice.total_amount), x + 16, y + 18, false);
     this.totalLine(doc, 'TVSH', this.money(invoice.vat_amount), x + 16, y + 42, false);
     doc.moveTo(x + 16, y + 67).lineTo(x + 199, y + 67).stroke('#cbd5e1');
@@ -212,7 +248,7 @@ export class InvoicePdfService {
     const y = doc.y;
     doc.roundedRect(48, y, 497, 62, 10).fill('#ecfdf5').stroke('#bbf7d0');
     doc.font('Helvetica-Bold').fontSize(9).fillColor('#047857').text('Fiskalizimi', 66, y + 14);
-    doc.font('Helvetica').fontSize(8).fillColor('#0f172a').text(`Kodi fiskal: ${invoice.fiscal_code || '-'}`, 66, y + 31, { width: 460 });
+    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(`Kodi fiskal: ${invoice.fiscal_code || '-'}`, 66, y + 31, { width: 460 });
     if (invoice.fiscal_url) {
       doc.fillColor('#2563eb').text(`Verifikimi: ${invoice.fiscal_url}`, 66, y + 45, {
         width: 460,
@@ -230,7 +266,7 @@ export class InvoicePdfService {
     const y = doc.y;
     doc.roundedRect(48, y, 497, 44, 10).fill('#eff6ff').stroke('#bfdbfe');
     doc.font('Helvetica-Bold').fontSize(9).fillColor('#1d4ed8').text('Pagesat', 66, y + 14);
-    doc.font('Helvetica').fontSize(8).fillColor('#0f172a').text(`Paguar: ${this.money(paid)} | Pagesa: ${payments.length}`, 150, y + 14);
+    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(`Paguar: ${this.money(paid)} | Pagesa: ${payments.length}`, 150, y + 14);
     doc.y = y + 62;
   }
 
@@ -239,8 +275,8 @@ export class InvoicePdfService {
     const footerLine = branding.pdf_footer_text
       ? `${branding.pdf_footer_text} — Kartela.al, ${this.formatDateTime(generatedAt)}`
       : `Gjeneruar automatikisht nga ${tenantName} ne Kartela.al me ${this.formatDateTime(generatedAt)}.`;
-    doc.moveTo(48, footerY).lineTo(545, footerY).stroke('#e2e8f0');
-    doc.font('Helvetica').fontSize(7).fillColor('#94a3b8').text(
+    doc.moveTo(48, footerY).lineTo(545, footerY).stroke(PDF_COLORS.cardBorder);
+    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textFaint).text(
       footerLine,
       48,
       footerY + 10,
@@ -258,27 +294,27 @@ export class InvoicePdfService {
   }
 
   private drawCard(doc: PDFKit.PDFDocument, x: number, y: number, width: number, height: number, title: string) {
-    doc.roundedRect(x, y, width, height, 12).fill('#ffffff').stroke('#e2e8f0');
-    doc.roundedRect(x, y, width, 26, 12).fill('#f8fafc');
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f172a').text(title, x + 18, y + 10);
+    doc.roundedRect(x, y, width, height, 12).fill(PDF_COLORS.cardBg).stroke(PDF_COLORS.cardBorder);
+    doc.roundedRect(x, y, width, 26, 12).fill(PDF_COLORS.cardHeaderBg);
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(title, x + 18, y + 10);
   }
 
   private keyValue(doc: PDFKit.PDFDocument, key: string, value: string, x: number, y: number) {
-    doc.font('Helvetica').fontSize(7).fillColor('#64748b').text(`${key}:`, x, y, { width: 72 });
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f172a').text(value, x + 76, y, { width: 145 });
+    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textMuted).text(`${key}:`, x, y, { width: 72 });
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(value, x + 76, y, { width: 145 });
   }
 
   private totalLine(doc: PDFKit.PDFDocument, label: string, value: string, x: number, y: number, strong: boolean) {
-    doc.font(strong ? 'Helvetica-Bold' : 'Helvetica').fontSize(strong ? 11 : 8).fillColor(strong ? '#059669' : '#64748b').text(label, x, y, { width: 78 });
-    doc.font('Helvetica-Bold').fontSize(strong ? 11 : 8).fillColor(strong ? '#059669' : '#0f172a').text(value, x + 84, y, { width: 100, align: 'right' });
+    doc.font(strong ? 'Helvetica-Bold' : 'Helvetica').fontSize(strong ? 11 : 8).fillColor(strong ? PDF_COLORS.accentGreen : PDF_COLORS.textMuted).text(label, x, y, { width: 78 });
+    doc.font('Helvetica-Bold').fontSize(strong ? 11 : 8).fillColor(strong ? PDF_COLORS.accentGreen : PDF_COLORS.textPrimary).text(value, x + 84, y, { width: 100, align: 'right' });
   }
 
   private statusColor(status: string) {
-    if (status === 'PAID') return '#059669';
-    if (status === 'OVERDUE') return '#dc2626';
-    if (status === 'SENT') return '#2563eb';
-    if (status === 'CANCELLED') return '#64748b';
-    return '#d97706';
+    if (status === 'PAID') return PDF_COLORS.statusPaid;
+    if (status === 'OVERDUE') return PDF_COLORS.statusOverdue;
+    if (status === 'SENT') return PDF_COLORS.statusSent;
+    if (status === 'CANCELLED') return PDF_COLORS.statusCancelled;
+    return PDF_COLORS.statusDraft;
   }
 
   private money(value: unknown) {

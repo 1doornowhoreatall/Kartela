@@ -47,6 +47,7 @@ export default function InventoryPage() {
   const { t } = useTranslation();
   const { user } = useSessionStore();
   const canManage = user?.role === 'CLINIC_OWNER' || user?.role === 'ACCOUNTANT';
+  const canRecordMovement = canManage || user?.role === 'DOCTOR' || user?.role === 'NURSE' || user?.role === 'RECEPTIONIST' || user?.role === 'LABORATORY_STAFF';
 
   const [activeTab, setActiveTab] = useState<'items' | 'low-stock' | 'movements'>('items');
 

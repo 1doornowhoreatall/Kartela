@@ -39,7 +39,7 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    command: ["redis-server", "/etc/redis/redis.conf"]
+    command: ["redis-server", "/etc/redis/redis.conf", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set}"]
     volumes:
       - redis_data:/data
       - ./docker/redis.conf:/etc/redis/redis.conf:ro
@@ -98,6 +98,7 @@ services:
       PRESCRIPTION_SIGNING_KEY: ${PRESCRIPTION_SIGNING_KEY:?PRESCRIPTION_SIGNING_KEY must be set}
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?MFA_ENCRYPTION_KEY must be set}
       FISCALIZATION_PROVIDER: ${FISCALIZATION_PROVIDER:-stub}
+      CRON_SECRET: ${CRON_SECRET:?CRON_SECRET must be set}
       SIGNATURE_PROVIDER: ${SIGNATURE_PROVIDER:-local}
       SMTP_HOST: ${SMTP_HOST:?SMTP_HOST must be set}
       SMTP_PORT: ${SMTP_PORT:-587}

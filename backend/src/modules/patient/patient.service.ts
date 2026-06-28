@@ -1,5 +1,6 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { Prisma } from '@prisma/client';
 import { CreatePatientDto } from './dto/create-patient.dto.js';
 import { UpdateMedicalInfoDto } from './dto/medical-info.dto.js';
 import { CreateVitalSignDto } from './dto/vital-signs.dto.js';
@@ -16,36 +17,43 @@ export class PatientService {
     });
     await assertPlanLimit(this.prisma, tenantId, 'max_patients', patientCount);
 
-    return this.prisma.client.patient.create({
-      data: {
-        tenant_id: tenantId,
-        full_name: dto.full_name,
-        date_of_birth: new Date(dto.date_of_birth),
-        gender: dto.gender,
-        national_id: dto.national_id,
-        passport_number: dto.passport_number,
-        phone: dto.phone,
-        email: dto.email,
-        address: dto.address,
-        insurance_provider: dto.insurance_provider,
-        insurance_policy_number: dto.insurance_policy_number,
-        emergency_name: dto.emergency_name,
-        emergency_phone: dto.emergency_phone,
-        emergency_relation: dto.emergency_relation,
-        created_by: userId,
-        // Automatically initialize empty medical info record
-        medical_info: {
-          create: {
-            tenant_id: tenantId,
-            allergies: [],
-            chronic_diseases: [],
-            surgeries: [],
-            vaccinations: [],
-            medications: [],
+    try {
+      return await this.prisma.client.patient.create({
+        data: {
+          tenant_id: tenantId,
+          full_name: dto.full_name,
+          date_of_birth: new Date(dto.date_of_birth + 'T00:00:00.000Z'),
+          gender: dto.gender,
+          national_id: dto.national_id,
+          passport_number: dto.passport_number,
+          phone: dto.phone,
+          email: dto.email,
+          address: dto.address,
+          insurance_provider: dto.insurance_provider,
+          insurance_policy_number: dto.insurance_policy_number,
+          emergency_name: dto.emergency_name,
+          emergency_phone: dto.emergency_phone,
+          emergency_relation: dto.emergency_relation,
+          created_by: userId,
+          // Automatically initialize empty medical info record
+          medical_info: {
+            create: {
+              tenant_id: tenantId,
+              allergies: [],
+              chronic_diseases: [],
+              surgeries: [],
+              vaccinations: [],
+              medications: [],
+            },
           },
         },
-      },
-    });
+      });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new BadRequestException('Pacienti me kete ID Kombetar ekziston tashme.');
+      }
+      throw err;
+    }
   }
 
   async findAll(tenantId: string, search?: string, pagination?: PaginationDto, user?: any): Promise<PaginatedResponse<any>> {
@@ -278,7 +286,7 @@ export class PatientService {
       where: { id, tenant_id: tenantId },
       data: {
         ...dto,
-        date_of_birth: dto.date_of_birth ? new Date(dto.date_of_birth) : undefined,
+        date_of_birth: dto.date_of_birth ? new Date(dto.date_of_birth + 'T00:00:00.000Z') : undefined,
         updated_by: userId,
       },
     });
@@ -306,7 +314,7 @@ export class PatientService {
   async addVitalSigns(tenantId: string, patientId: string, dto: CreateVitalSignDto, userId: string) {
     await this.findOne(tenantId, patientId);
 
-    return this.prisma.client.vitalSign.create({
+    const vitalSign = await this.prisma.client.vitalSign.create({
       data: {
         tenant_id: tenantId,
         patient_id: patientId,
@@ -319,6 +327,77 @@ export class PatientService {
         oxygen_saturation: dto.oxygen_saturation,
         created_by: userId,
       },
+    });
+
+    const alerts = this.checkCriticalVitalSigns(dto);
+    if (alerts.length > 0) {
+      for (const alert of alerts) {
+        await this.prisma.client.notification.create({
+          data: {
+            tenant_id: tenantId,
+            type: 'VITAL_SIGNS_ALERT',
+            title: alert.title,
+            message: alert.message,
+            user_id: userId,
+            is_read: false,
+            metadata: { patient_id: patientId, severity: alert.severity },
+          },
+        });
+      }
+    }
+
+    return { ...vitalSign, alerts };
+  }
+
+  private checkCriticalVitalSigns(dto: CreateVitalSignDto): Array<{ title: string; message: string; severity: string }> {
+    const alerts: Array<{ title: string; message: string; severity: string }> = [];
+    if (dto.systolic_bp !== undefined) {
+      if (dto.systolic_bp >= 180) {
+        alerts.push({ title: 'Tension Kritik', message: 'Sistolik: ' + dto.systolic_bp + ' mmHg', severity: 'CRITICAL' });
+      } else if (dto.systolic_bp >= 140) {
+        alerts.push({ title: 'Tension i Larte', message: 'Sistolik: ' + dto.systolic_bp + ' mmHg', severity: 'WARNING' });
+      } else if (dto.systolic_bp < 90) {
+        alerts.push({ title: 'Tension i Ulet', message: 'Sistolik: ' + dto.systolic_bp + ' mmHg', severity: 'WARNING' });
+      }
+    }
+    if (dto.heart_rate !== undefined) {
+      if (dto.heart_rate > 120 || dto.heart_rate < 50) {
+        alerts.push({ title: 'Puls Anormal', message: 'Pulsi: ' + dto.heart_rate + ' /min', severity: 'WARNING' });
+      }
+    }
+    if (dto.body_temp_c !== undefined) {
+      if (dto.body_temp_c >= 39) {
+        alerts.push({ title: 'Temperature e Larte', message: 'Temp: ' + dto.body_temp_c + ' C', severity: 'CRITICAL' });
+      } else if (dto.body_temp_c >= 38) {
+        alerts.push({ title: 'Ethe', message: 'Temp: ' + dto.body_temp_c + ' C', severity: 'WARNING' });
+      } else if (dto.body_temp_c < 35) {
+        alerts.push({ title: 'Hipotermi', message: 'Temp: ' + dto.body_temp_c + ' C', severity: 'CRITICAL' });
+      }
+    }
+    if (dto.oxygen_saturation !== undefined) {
+      if (dto.oxygen_saturation < 90) {
+        alerts.push({ title: 'SpO2 Kritik', message: 'SpO2: ' + dto.oxygen_saturation + '%', severity: 'CRITICAL' });
+      } else if (dto.oxygen_saturation < 95) {
+        alerts.push({ title: 'SpO2 i Ulet', message: 'SpO2: ' + dto.oxygen_saturation + '%', severity: 'WARNING' });
+      }
+    }
+    return alerts;
+  }
+
+  async searchByPhone(tenantId: string, phone: string) {
+    return this.prisma.client.patient.findMany({
+      where: {
+        tenant_id: tenantId,
+        OR: [
+          { phone: { contains: phone } },
+          { emergency_phone: { contains: phone } },
+        ],
+      },
+      include: {
+        medical_info: true,
+        vital_signs: { orderBy: { created_at: 'desc' }, take: 1 },
+      },
+      take: 10,
     });
   }
 }

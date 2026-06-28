@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, Clock, Tag, Loader2 } from 'lucide-react';
 import { Logo } from '@/components/brand/logo';
+import DOMPurify from 'isomorphic-dompurify';
 
 interface BlogPost {
   id: string;
@@ -56,7 +57,7 @@ export default function BlogPostPage() {
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-6">{post.title}</h1>
             {post.author_name && <p className="text-sm text-slate-500 mb-8">By {post.author_name}</p>}
-            <div className="prose prose-slate max-w-none" dangerouslySetInnerHTML={{ __html: post.content }} />
+            <div className="prose prose-slate max-w-none" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(post.content) }} />
           </div>
         </article>
       ) : null}

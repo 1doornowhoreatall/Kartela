@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { LabService } from './lab.service.js';
-import { BrandingHelperService, TenantBranding } from '../pdf-branding/branding-helper.service.js';
+import { BrandingHelperService, TenantBranding, PDF_COLORS } from '../pdf-branding/branding-helper.service.js';
+import { PdfFormatHelperService } from '../pdf-branding/pdf-format-helper.service.js';
 
 interface LabPdfUser {
   role: string;
@@ -36,11 +37,15 @@ interface LabPdfOrder {
   }>;
 }
 
+const TABLE_WIDTH = 497;
+const TABLE_X = 48;
+
 @Injectable()
 export class LabPdfService {
   constructor(
     private readonly labService: LabService,
     private readonly brandingHelper: BrandingHelperService,
+    private readonly pdfFormatHelper: PdfFormatHelperService,
   ) {}
 
   async generateLabOrderPdf(tenantId: string, orderId: string, user?: LabPdfUser): Promise<Buffer> {
@@ -60,6 +65,16 @@ export class LabPdfService {
       const doctorName = this.joinName(order.ordered_by?.first_name, order.ordered_by?.last_name) || 'Mjeku';
       const patientName = order.patient?.full_name || 'Pacienti';
       const shortId = order.id.slice(0, 8).toUpperCase();
+      const clinicName = branding.name || 'KARTELA.AL';
+      const watermarkText = clinicName.toUpperCase().includes('KARTELA') ? 'KARTELA.AL' : clinicName.toUpperCase();
+
+      // Set PDF document metadata
+      this.pdfFormatHelper.setMetadata(doc, {
+        title: `Raport Laboratori ${shortId} - ${patientName}`,
+        author: clinicName,
+        subject: 'Raport Laboratorik - EMR',
+        keywords: `lab, ${shortId}, ${patientName}, Kartela.al, EMR`,
+      });
 
       this.drawHeader(doc, shortId, order.status || 'ORDERED', branding);
       this.drawOrderContext(doc, {
@@ -75,6 +90,9 @@ export class LabPdfService {
       this.drawResultsTable(doc, order.results || []);
       this.drawNotes(doc, order.notes);
       this.drawFooter(doc, generatedAt, branding);
+
+      // Apply page numbers and watermark to all buffered pages
+      this.pdfFormatHelper.finalizeBufferedPages(doc, watermarkText);
 
       doc.end();
     });
@@ -111,7 +129,7 @@ export class LabPdfService {
       width: 118,
       align: 'center',
     });
-    doc.fillColor('#0f172a');
+    doc.fillColor(PDF_COLORS.textPrimary);
   }
 
   private drawOrderContext(
@@ -144,30 +162,37 @@ export class LabPdfService {
   private drawResultsTable(doc: PDFKit.PDFDocument, results: NonNullable<LabPdfOrder['results']>) {
     const top = 306;
     const abnormalCount = results.filter((result) => result.is_abnormal && result.value !== 'PENDING').length;
-    doc.font('Helvetica-Bold').fontSize(12).fillColor('#0f172a').text('Rezultatet', 48, top);
-    doc.font('Helvetica').fontSize(8).fillColor('#64748b').text(
+    doc.font('Helvetica-Bold').fontSize(12).fillColor(PDF_COLORS.textPrimary).text('Rezultatet', 48, top);
+    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textMuted).text(
       `${results.length} analiza te regjistruara${abnormalCount > 0 ? `, ${abnormalCount} jashte references` : ''}.`,
       48,
       top + 17,
     );
 
     const tableTop = top + 42;
-    doc.roundedRect(48, tableTop, 497, 28, 8).fill('#f1f5f9');
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#334155');
+    const headerHeight = 28;
+
+    // Table header row with border
+    doc.rect(TABLE_X, tableTop, TABLE_WIDTH, headerHeight).fill(PDF_COLORS.tableHeaderBg);
+    doc.rect(TABLE_X, tableTop, TABLE_WIDTH, headerHeight).lineWidth(0.5).stroke(PDF_COLORS.tableHeaderBorder);
+
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textSecondary);
     doc.text('Analiza', 62, tableTop + 10, { width: 142 });
     doc.text('Rezultati', 210, tableTop + 10, { width: 92 });
     doc.text('Njesia', 306, tableTop + 10, { width: 70 });
     doc.text('Referenca', 382, tableTop + 10, { width: 82 });
     doc.text('Statusi', 466, tableTop + 10, { width: 62 });
 
-    let y = tableTop + 42;
+    let y = tableTop + headerHeight + 14;
     if (results.length === 0) {
-      doc.font('Helvetica').fontSize(9).fillColor('#64748b').text('Nuk ka rezultate laboratorike te regjistruara.', 62, y);
+      doc.font('Helvetica').fontSize(9).fillColor(PDF_COLORS.textMuted).text('Nuk ka rezultate laboratorike te regjistruara.', 62, y);
+      doc.moveTo(TABLE_X, y - 8).lineTo(TABLE_X + TABLE_WIDTH, y - 8).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
       return;
     }
 
     results.forEach((result, index) => {
       if (y > 710) {
+        doc.moveTo(TABLE_X, y - 8).lineTo(TABLE_X + TABLE_WIDTH, y - 8).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
         doc.addPage();
         y = 64;
       }
@@ -181,16 +206,19 @@ export class LabPdfService {
       ) + 12;
 
       if (abnormal) {
-        doc.roundedRect(48, y - 8, 497, rowHeight, 6).fill('#fef2f2');
+        doc.rect(TABLE_X, y - 8, TABLE_WIDTH, rowHeight).fill('#fef2f2');
       } else if (index % 2 === 0) {
-        doc.roundedRect(48, y - 8, 497, rowHeight, 6).fill('#fafafa');
+        doc.rect(TABLE_X, y - 8, TABLE_WIDTH, rowHeight).fill(PDF_COLORS.tableRowAltBg);
       }
 
-      doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f172a').text(result.test_name, 62, y, { width: 142 });
-      doc.font('Helvetica-Bold').fontSize(8).fillColor(abnormal ? '#dc2626' : pending ? '#94a3b8' : '#0f172a').text(result.value, 210, y, { width: 92 });
-      doc.font('Helvetica').fontSize(8).fillColor('#334155').text(result.unit || '-', 306, y, { width: 70 });
+      // Row border
+      doc.rect(TABLE_X, y - 8, TABLE_WIDTH, rowHeight).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
+
+      doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(result.test_name, 62, y, { width: 142 });
+      doc.font('Helvetica-Bold').fontSize(8).fillColor(abnormal ? '#dc2626' : pending ? '#94a3b8' : PDF_COLORS.textPrimary).text(result.value, 210, y, { width: 92 });
+      doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textSecondary).text(result.unit || '-', 306, y, { width: 70 });
       doc.text(result.reference_range || '-', 382, y, { width: 82 });
-      doc.font('Helvetica-Bold').fontSize(7).fillColor(abnormal ? '#dc2626' : pending ? '#64748b' : '#059669').text(
+      doc.font('Helvetica-Bold').fontSize(7).fillColor(abnormal ? '#dc2626' : pending ? PDF_COLORS.textMuted : PDF_COLORS.accentGreen).text(
         abnormal ? 'JASHTE' : pending ? 'NE PRITJE' : 'NORMAL',
         466,
         y,
@@ -200,15 +228,18 @@ export class LabPdfService {
       y += rowHeight;
     });
 
+    // Final bottom border
+    doc.moveTo(TABLE_X, y - 8).lineTo(TABLE_X + TABLE_WIDTH, y - 8).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
+
     doc.y = y + 16;
   }
 
   private drawNotes(doc: PDFKit.PDFDocument, notes?: string | null) {
     if (!notes) return;
     if (doc.y > 690) doc.addPage();
-    doc.roundedRect(48, doc.y, 497, 64, 10).fill('#f8fafc').stroke('#e2e8f0');
-    doc.font('Helvetica-Bold').fontSize(9).fillColor('#0f172a').text('Shenime klinike', 66, doc.y + 14);
-    doc.font('Helvetica').fontSize(8).fillColor('#334155').text(notes, 66, doc.y + 30, { width: 460 });
+    doc.roundedRect(48, doc.y, 497, 64, 10).fill('#f8fafc').stroke(PDF_COLORS.cardBorder);
+    doc.font('Helvetica-Bold').fontSize(9).fillColor(PDF_COLORS.textPrimary).text('Shenime klinike', 66, doc.y + 14);
+    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textSecondary).text(notes, 66, doc.y + 30, { width: 460 });
   }
 
   private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date, branding: TenantBranding) {
@@ -216,8 +247,8 @@ export class LabPdfService {
     const footerLine = branding.pdf_footer_text
       ? `${branding.pdf_footer_text} — Kartela.al, ${this.formatDateTime(generatedAt)}`
       : `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Raporti eshte pjese e dosjes klinike elektronike.`;
-    doc.moveTo(48, footerY).lineTo(545, footerY).stroke('#e2e8f0');
-    doc.font('Helvetica').fontSize(7).fillColor('#94a3b8').text(
+    doc.moveTo(48, footerY).lineTo(545, footerY).stroke(PDF_COLORS.cardBorder);
+    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textFaint).text(
       footerLine,
       48,
       footerY + 10,
@@ -235,21 +266,21 @@ export class LabPdfService {
   }
 
   private drawCard(doc: PDFKit.PDFDocument, x: number, y: number, width: number, height: number, title: string) {
-    doc.roundedRect(x, y, width, height, 12).fill('#ffffff').stroke('#e2e8f0');
-    doc.roundedRect(x, y, width, 26, 12).fill('#f8fafc');
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#1d4ed8').text(title, x + 18, y + 10);
+    doc.roundedRect(x, y, width, height, 12).fill(PDF_COLORS.cardBg).stroke(PDF_COLORS.cardBorder);
+    doc.roundedRect(x, y, width, 26, 12).fill(PDF_COLORS.cardHeaderBg);
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.accentBlue).text(title, x + 18, y + 10);
   }
 
   private keyValue(doc: PDFKit.PDFDocument, key: string, value: string, x: number, y: number) {
-    doc.font('Helvetica').fontSize(7).fillColor('#64748b').text(`${key}:`, x, y, { width: 70 });
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f172a').text(value, x + 74, y, { width: 145 });
+    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textMuted).text(`${key}:`, x, y, { width: 70 });
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(value, x + 74, y, { width: 145 });
   }
 
   private statusColor(status: string) {
-    if (status === 'COMPLETED') return '#059669';
-    if (status === 'CANCELLED') return '#dc2626';
+    if (status === 'COMPLETED') return PDF_COLORS.statusPaid;
+    if (status === 'CANCELLED') return PDF_COLORS.statusOverdue;
     if (status === 'PROCESSING') return '#ea580c';
-    if (status === 'SAMPLE_COLLECTED') return '#d97706';
+    if (status === 'SAMPLE_COLLECTED') return PDF_COLORS.statusDraft;
     return '#0284c7';
   }
 

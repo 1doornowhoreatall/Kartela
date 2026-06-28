@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { EmrService } from './emr.service.js';
-import { BrandingHelperService, TenantBranding } from '../pdf-branding/branding-helper.service.js';
+import { BrandingHelperService, TenantBranding, PDF_COLORS } from '../pdf-branding/branding-helper.service.js';
+import { PdfFormatHelperService } from '../pdf-branding/pdf-format-helper.service.js';
 
 interface SoapPdfUser {
   role: string;
@@ -40,6 +41,7 @@ export class EmrPdfService {
   constructor(
     private readonly emrService: EmrService,
     private readonly brandingHelper: BrandingHelperService,
+    private readonly pdfFormatHelper: PdfFormatHelperService,
   ) {}
 
   async generateSoapPdf(tenantId: string, soapId: string, user?: SoapPdfUser): Promise<Buffer> {
@@ -59,6 +61,16 @@ export class EmrPdfService {
       const doctorName = this.joinName(note.doctor?.first_name, note.doctor?.last_name) || 'Mjeku';
       const patientName = note.patient?.full_name || 'Pacienti';
       const shortId = note.id.slice(0, 8).toUpperCase();
+      const clinicName = branding.name || 'KARTELA.AL';
+      const watermarkText = clinicName.toUpperCase().includes('KARTELA') ? 'KARTELA.AL' : clinicName.toUpperCase();
+
+      // Set PDF document metadata
+      this.pdfFormatHelper.setMetadata(doc, {
+        title: `SOAP ${shortId} - ${patientName}`,
+        author: clinicName,
+        subject: 'Shenim Klinik SOAP - EMR',
+        keywords: `SOAP, ${shortId}, ${patientName}, Kartela.al, EMR`,
+      });
 
       this.drawHeader(doc, shortId, branding);
       this.drawVisitContext(doc, {
@@ -76,6 +88,9 @@ export class EmrPdfService {
       this.drawDiagnoses(doc, note.diagnoses || []);
       this.drawSoapSection(doc, 'P - Plan / Trajtimi', note.plan);
       this.drawFooter(doc, generatedAt, branding);
+
+      // Apply page numbers and watermark to all buffered pages
+      this.pdfFormatHelper.finalizeBufferedPages(doc, watermarkText);
 
       doc.end();
     });
@@ -107,7 +122,7 @@ export class EmrPdfService {
       width: 230,
       align: 'right',
     });
-    doc.fillColor('#0f172a');
+    doc.fillColor(PDF_COLORS.textPrimary);
   }
 
   private drawVisitContext(
@@ -144,9 +159,9 @@ export class EmrPdfService {
     const text = content?.trim() || '-';
     const height = Math.max(64, doc.heightOfString(text, { width: 455 }) + 42);
 
-    doc.roundedRect(48, startY, 497, height, 10).fill('#ffffff').stroke('#e2e8f0');
-    doc.font('Helvetica-Bold').fontSize(10).fillColor('#4f46e5').text(title, 66, startY + 14);
-    doc.font('Helvetica').fontSize(9).fillColor('#334155').text(text, 66, startY + 34, { width: 455, lineGap: 2 });
+    doc.roundedRect(48, startY, 497, height, 10).fill(PDF_COLORS.cardBg).stroke(PDF_COLORS.cardBorder);
+    doc.font('Helvetica-Bold').fontSize(10).fillColor(PDF_COLORS.accentIndigo).text(title, 66, startY + 14);
+    doc.font('Helvetica').fontSize(9).fillColor(PDF_COLORS.textSecondary).text(text, 66, startY + 34, { width: 455, lineGap: 2 });
     doc.y = startY + height + 12;
   }
 
@@ -156,16 +171,16 @@ export class EmrPdfService {
 
     const startY = doc.y;
     const height = Math.max(58, diagnoses.length * 22 + 38);
-    doc.roundedRect(48, startY, 497, height, 10).fill('#f8fafc').stroke('#e2e8f0');
-    doc.font('Helvetica-Bold').fontSize(10).fillColor('#0f172a').text('Diagnozat ICD-10', 66, startY + 14);
+    doc.roundedRect(48, startY, 497, height, 10).fill('#f8fafc').stroke(PDF_COLORS.cardBorder);
+    doc.font('Helvetica-Bold').fontSize(10).fillColor(PDF_COLORS.textPrimary).text('Diagnozat ICD-10', 66, startY + 14);
 
     let y = startY + 36;
     diagnoses.forEach((diagnosis) => {
       const code = diagnosis.icd10_code || '-';
       const description = diagnosis.description || '-';
-      doc.font('Helvetica-Bold').fontSize(8).fillColor('#4f46e5').text(code, 66, y, { width: 50 });
-      doc.font('Helvetica').fontSize(8).fillColor('#334155').text(description, 122, y, { width: 330 });
-      doc.font('Helvetica').fontSize(7).fillColor('#64748b').text(diagnosis.severity || diagnosis.status || '', 460, y, { width: 70 });
+      doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.accentIndigo).text(code, 66, y, { width: 50 });
+      doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textSecondary).text(description, 122, y, { width: 330 });
+      doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textMuted).text(diagnosis.severity || diagnosis.status || '', 460, y, { width: 70 });
       y += 20;
     });
 
@@ -177,8 +192,8 @@ export class EmrPdfService {
     const footerLine = branding.pdf_footer_text
       ? `${branding.pdf_footer_text} — Kartela.al, ${this.formatDateTime(generatedAt)}`
       : `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Ky dokument eshte pjese e dosjes klinike elektronike.`;
-    doc.moveTo(48, footerY).lineTo(545, footerY).stroke('#e2e8f0');
-    doc.font('Helvetica').fontSize(7).fillColor('#94a3b8').text(
+    doc.moveTo(48, footerY).lineTo(545, footerY).stroke(PDF_COLORS.cardBorder);
+    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textFaint).text(
       footerLine,
       48,
       footerY + 10,
@@ -196,14 +211,14 @@ export class EmrPdfService {
   }
 
   private drawCard(doc: PDFKit.PDFDocument, x: number, y: number, width: number, height: number, title: string) {
-    doc.roundedRect(x, y, width, height, 12).fill('#ffffff').stroke('#e2e8f0');
-    doc.roundedRect(x, y, width, 26, 12).fill('#f8fafc');
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#4f46e5').text(title, x + 18, y + 10);
+    doc.roundedRect(x, y, width, height, 12).fill(PDF_COLORS.cardBg).stroke(PDF_COLORS.cardBorder);
+    doc.roundedRect(x, y, width, 26, 12).fill(PDF_COLORS.cardHeaderBg);
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.accentIndigo).text(title, x + 18, y + 10);
   }
 
   private keyValue(doc: PDFKit.PDFDocument, key: string, value: string, x: number, y: number) {
-    doc.font('Helvetica').fontSize(7).fillColor('#64748b').text(`${key}:`, x, y, { width: 70 });
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f172a').text(value, x + 74, y, { width: 145 });
+    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textMuted).text(`${key}:`, x, y, { width: 70 });
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(value, x + 74, y, { width: 145 });
   }
 
   private joinName(first?: string | null, last?: string | null) {

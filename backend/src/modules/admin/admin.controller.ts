@@ -10,8 +10,10 @@ import { CreateUserAdminDto } from './dto/create-user-admin.dto.js';
 import { UpdateSubscriptionAdminDto } from './dto/update-subscription-admin.dto.js';
 import { CreatePlanDto, UpdatePlanDto } from './dto/plan-admin.dto.js';
 import { PlatformAdminGuard } from './guards/platform-admin.guard.js';
+import { CsrfGuard } from './guards/csrf.guard.js';
 
 @Controller('admin')
+@UseGuards(PlatformAdminGuard, CsrfGuard)
 export class AdminController {
   private readonly isProduction: boolean;
 

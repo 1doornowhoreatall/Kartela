@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, BookOpen, Loader2 } from 'lucide-react';
 import { Logo } from '@/components/brand/logo';
+import DOMPurify from 'isomorphic-dompurify';
 
 interface HelpArticle {
   id: string;
@@ -52,7 +53,7 @@ export default function HelpArticlePage() {
               <span className="text-xs font-medium text-sky-600 uppercase">{article.category}</span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-8">{article.title}</h1>
-            <div className="prose prose-slate max-w-none" dangerouslySetInnerHTML={{ __html: article.content }} />
+            <div className="prose prose-slate max-w-none" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(article.content) }} />
           </div>
         </article>
       ) : null}

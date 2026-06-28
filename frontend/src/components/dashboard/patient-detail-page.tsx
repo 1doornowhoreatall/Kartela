@@ -8,6 +8,7 @@ import { VitalsTrendChart } from '@/components/dashboard/vitals-trend-chart';
 import { Heart, Thermometer, Activity, FileText, ArrowLeft, Plus, Loader2, AlertTriangle, Upload, Trash2, Download, File, Calendar, Pill, Receipt, Clock, Edit3, ShieldAlert, Stethoscope, History, FileDown } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
 import Modal from '@/components/ui/modal';
+import ShareButton from '@/components/ui/share-button';
 import { toast } from '@/store/use-toast-store';
 
 const calculateAge = (dobString?: string) => {
@@ -28,6 +29,8 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  const [timeline, setTimeline] = useState<any[]>([]);
  const [loading, setLoading] = useState(true);
  const [error, setError] = useState('');
+ const [editOpen, setEditOpen] = useState(false);
+ const [vitalsOpen, setVitalsOpen] = useState(false);
 
  const fetchPatient = async () => {
  try {
@@ -96,6 +99,30 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  }
  };
 
+ const fetchPatientSummaryPdf = async (format: 'a4' | 'thermal' = 'a4') => {
+ const response = await apiClient.get(`/patients/${params.id}/summary.pdf`, {
+ params: format === 'thermal' ? { format: 'thermal' } : undefined,
+ responseType: 'blob',
+ });
+ return new Blob([response.data], { type: 'application/pdf' });
+ };
+
+ const handleDownloadPatientSummaryThermalPdf = async () => {
+ try {
+ const blob = await fetchPatientSummaryPdf('thermal');
+ const url = URL.createObjectURL(blob);
+ const link = document.createElement('a');
+ link.href = url;
+ link.download = `kartela-${params.id.slice(0, 8)}-80mm.pdf`;
+ document.body.appendChild(link);
+ link.click();
+ link.remove();
+ URL.revokeObjectURL(url);
+ } catch (err: any) {
+ toast.error(err.response?.data?.message || t('patient_file.summary_pdf_failed', 'Failed to download patient summary PDF'));
+ }
+ };
+
  const handleDownloadSoapPdf = async (note: any) => {
  try {
  const response = await apiClient.get(`/emr/soap/${note.id}/pdf`, { responseType: 'blob' });
@@ -126,15 +153,55 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  </h1>
  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">{t('patient_file.id')}: {patient.national_id || '-'}</p>
  </div>
+ <div className="ml-auto flex items-center gap-2">
+  <ShareButton
+   fetchPdf={() => fetchPatientSummaryPdf('a4')}
+   filename={`kartela-${params.id.slice(0, 8)}.pdf`}
+   shareTitle={`${patient.full_name} - Kartela e pacientit`}
+   label="Share PDF"
+  />
+  <button
+   type="button"
+   onClick={handleDownloadPatientSummaryPdf}
+   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+  >
+   <FileDown className="h-4 w-4" />
+   A4 PDF
+  </button>
+  <button
+   type="button"
+   onClick={handleDownloadPatientSummaryThermalPdf}
+   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 text-sm font-semibold text-amber-700 hover:bg-amber-100 transition-colors"
+  >
+   <FileDown className="h-4 w-4" />
+   80mm PDF
+  </button>
+ </div>
  <button
   type="button"
-  onClick={handleDownloadPatientSummaryPdf}
-  className="ml-auto inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+  onClick={() => setEditOpen(true)}
+  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 text-sm font-semibold text-sky-700 hover:bg-sky-100 transition-colors dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
  >
-  <FileDown className="h-4 w-4" />
-  PDF
+  <Edit3 className="h-4 w-4" />
+  {t('common.edit', 'Edit')}
  </button>
- </div>
+</div>
+
+{/* Edit Patient Modal */}
+<EditPatientModal
+  patient={patient}
+  isOpen={editOpen}
+  onClose={() => setEditOpen(false)}
+  onSaved={fetchPatient}
+/>
+
+{/* Record Vitals Modal */}
+<RecordVitalsModal
+  patientId={params.id}
+  isOpen={vitalsOpen}
+  onClose={() => setVitalsOpen(false)}
+  onSaved={fetchPatient}
+/>
 
  {/* Patient info banner */}
  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 p-5 shadow-sm">
@@ -158,12 +225,21 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 p-5 shadow-sm">
  <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-4 flex items-center justify-between">
  {t('patient_file.vitals_chart')}
+ <div className="flex items-center gap-2">
  {latestVitals && (latestVitals.systolic_bp > 140 || latestVitals.systolic_bp < 90) && (
  <span className="flex items-center gap-1 text-red-500 text-[10px] bg-red-50 px-2 py-1 rounded-full">
  <AlertTriangle className="w-3 h-3" />
  {t('patients.abnormal_bp')}
  </span>
  )}
+ <button
+  onClick={() => setVitalsOpen(true)}
+  className="flex items-center gap-1 text-[10px] font-semibold text-sky-600 bg-sky-50 px-2 py-1 rounded-full hover:bg-sky-100 transition-colors"
+ >
+  <Plus className="w-3 h-3" />
+  {t('patients.record_vitals', 'Record Vitals')}
+ </button>
+ </div>
  </h2>
  {vitalsData.length > 0 ? (
  <VitalsTrendChart data={vitalsData} />
@@ -287,28 +363,283 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
 
 const splitList = (value: string) => value.split('\n').map((item) => item.trim()).filter(Boolean);
 
+// ─── Tag Input Component ─────────────────────────────────────────────────
+function TagInput({ label, items, onChange, placeholder }: { label: string; items: string[]; onChange: (items: string[]) => void; placeholder?: string }) {
+  const [input, setInput] = useState('');
+  const { t } = useTranslation();
+
+  const add = () => {
+    const val = input.trim();
+    if (val && !items.includes(val)) {
+      onChange([...items, val]);
+    }
+    setInput('');
+  };
+
+  const remove = (idx: number) => {
+    onChange(items.filter((_, i) => i !== idx));
+  };
+
+  return (
+    <div>
+      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</span>
+      <div className="mt-1 flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
+        {items.map((item, i) => (
+          <span key={i} className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2 py-1 text-xs font-medium text-sky-700 dark:bg-sky-950/40 dark:text-sky-300">
+            {item}
+            <button type="button" onClick={() => remove(i)} className="text-sky-400 hover:text-red-500 transition-colors">
+              <Trash2 className="h-3 w-3" />
+            </button>
+          </span>
+        ))}
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
+          placeholder={placeholder || t('common.add_item', 'Add...')}
+          className="flex-1 min-w-[80px] bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
+        />
+        <button type="button" onClick={add} className="text-sky-600 hover:text-sky-500 transition-colors">
+          <Plus className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Edit Patient Modal ──────────────────────────────────────────────────
+function EditPatientModal({ patient, isOpen, onClose, onSaved }: { patient: any; isOpen: boolean; onClose: () => void; onSaved: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    full_name: '', date_of_birth: '', gender: 'Male', national_id: '', passport_number: '',
+    phone: '', email: '', address: '', insurance_provider: '', insurance_policy_number: '',
+    emergency_name: '', emergency_phone: '', emergency_relation: '',
+  });
+
+  useEffect(() => {
+    if (patient && isOpen) {
+      setForm({
+        full_name: patient.full_name || '',
+        date_of_birth: patient.date_of_birth ? new Date(patient.date_of_birth).toISOString().split('T')[0] : '',
+        gender: patient.gender || 'Male',
+        national_id: patient.national_id || '',
+        passport_number: patient.passport_number || '',
+        phone: patient.phone || '',
+        email: patient.email || '',
+        address: patient.address || '',
+        insurance_provider: patient.insurance_provider || '',
+        insurance_policy_number: patient.insurance_policy_number || '',
+        emergency_name: patient.emergency_name || '',
+        emergency_phone: patient.emergency_phone || '',
+        emergency_relation: patient.emergency_relation || '',
+      });
+    }
+  }, [patient, isOpen]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const payload = { ...form };
+      Object.keys(payload).forEach((k) => { if (!(payload as any)[k]) (payload as any)[k] = undefined; });
+      await apiClient.patch(`/patients/${patient.id}`, payload);
+      await onSaved();
+      toast.success(t('patient_file.patient_updated', 'Patient updated successfully'));
+      onClose();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || t('patient_file.update_failed', 'Failed to update patient'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={() => !saving && onClose()} title={t('patient_file.edit_patient', 'Edit Patient')} maxWidth="max-w-3xl">
+      <div className="p-6 space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patients.full_name')}</span>
+            <input type="text" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patients.date_of_birth')}</span>
+            <input type="date" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patients.gender')}</span>
+            <select value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+              <option value="Male">{t('patients.gender_male')}</option>
+              <option value="Female">{t('patients.gender_female')}</option>
+              <option value="Other">{t('patients.gender_other')}</option>
+            </select>
+          </label>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patients.national_id')}</span>
+            <input type="text" value={form.national_id} onChange={(e) => setForm({ ...form, national_id: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patients.passport_number')}</span>
+            <input type="text" value={form.passport_number} onChange={(e) => setForm({ ...form, passport_number: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patients.phone')}</span>
+            <input type="text" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Email</span>
+            <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+          </label>
+        </div>
+        <label className="block">
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patients.address')}</span>
+          <textarea value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} rows={2}
+            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" ></textarea>
+        </label>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patients.insurance_provider')}</span>
+            <input type="text" value={form.insurance_provider} onChange={(e) => setForm({ ...form, insurance_provider: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patients.insurance_policy')}</span>
+            <input type="text" value={form.insurance_policy_number} onChange={(e) => setForm({ ...form, insurance_policy_number: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+          </label>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patients.emergency_name')}</span>
+            <input type="text" value={form.emergency_name} onChange={(e) => setForm({ ...form, emergency_name: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patients.emergency_relation')}</span>
+            <input type="text" value={form.emergency_relation} onChange={(e) => setForm({ ...form, emergency_relation: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patients.emergency_phone')}</span>
+            <input type="text" value={form.emergency_phone} onChange={(e) => setForm({ ...form, emergency_phone: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+          </label>
+        </div>
+        <div className="flex justify-end gap-3 border-t border-slate-100 dark:border-slate-800 pt-4">
+          <button onClick={onClose} disabled={saving} className="min-h-11 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">{t('common.cancel')}</button>
+          <button onClick={handleSave} disabled={saving} className="min-h-11 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-60 inline-flex items-center gap-2">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {t('common.save', 'Save')}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ─── Record Vitals Modal ─────────────────────────────────────────────────
+function RecordVitalsModal({ patientId, isOpen, onClose, onSaved }: { patientId: string; isOpen: boolean; onClose: () => void; onSaved: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    systolic_bp: '', diastolic_bp: '', heart_rate: '', body_temp_c: '', oxygen_saturation: '', weight_kg: '', height_cm: '',
+  });
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const payload: any = {};
+      ['systolic_bp', 'diastolic_bp', 'heart_rate', 'oxygen_saturation'].forEach((k) => {
+        if (form[k as keyof typeof form]) payload[k] = parseInt(form[k as keyof typeof form]);
+      });
+      ['body_temp_c', 'weight_kg', 'height_cm'].forEach((k) => {
+        if (form[k as keyof typeof form]) payload[k] = parseFloat(form[k as keyof typeof form]);
+      });
+      await apiClient.post(`/patients/${patientId}/vitals`, payload);
+      await onSaved();
+      toast.success(t('patient_file.vitals_recorded', 'Vitals recorded successfully'));
+      setForm({ systolic_bp: '', diastolic_bp: '', heart_rate: '', body_temp_c: '', oxygen_saturation: '', weight_kg: '', height_cm: '' });
+      onClose();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || t('patient_file.vitals_failed', 'Failed to record vitals'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const fields = [
+    { key: 'systolic_bp', label: t('patients.systolic', 'Systolic BP'), placeholder: '120', min: 40, max: 260, step: 1 },
+    { key: 'diastolic_bp', label: t('patients.diastolic', 'Diastolic BP'), placeholder: '80', min: 20, max: 180, step: 1 },
+    { key: 'heart_rate', label: t('patients.heart_rate'), placeholder: '72', min: 20, max: 240, step: 1 },
+    { key: 'body_temp_c', label: t('patients.temperature'), placeholder: '36.6', min: 25, max: 45, step: 0.1 },
+    { key: 'oxygen_saturation', label: t('patient_file.spo2'), placeholder: '98', min: 0, max: 100, step: 1 },
+    { key: 'weight_kg', label: t('patients.weight', 'Weight (kg)'), placeholder: '70', min: 0, max: 500, step: 0.1 },
+    { key: 'height_cm', label: t('patients.height', 'Height (cm)'), placeholder: '170', min: 0, max: 300, step: 0.1 },
+  ];
+
+  return (
+    <Modal isOpen={isOpen} onClose={() => !saving && onClose()} title={t('patient_file.record_vitals', 'Record Vitals')} maxWidth="max-w-2xl">
+      <div className="p-6 space-y-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+          {fields.map((f) => (
+            <label key={f.key} className="block">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{f.label}</span>
+              <input
+                type="number"
+                min={f.min}
+                max={f.max}
+                step={f.step}
+                value={form[f.key as keyof typeof form]}
+                onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+                placeholder={f.placeholder}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              />
+            </label>
+          ))}
+        </div>
+        <div className="flex justify-end gap-3 border-t border-slate-100 dark:border-slate-800 pt-4">
+          <button onClick={onClose} disabled={saving} className="min-h-11 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">{t('common.cancel')}</button>
+          <button onClick={handleSave} disabled={saving} className="min-h-11 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-60 inline-flex items-center gap-2">
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {t('common.save', 'Save')}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function MedicalSummary({ patientId, medicalInfo, activeMedicationCount, onSaved }: { patientId: string; medicalInfo: any; activeMedicationCount: number; onSaved: () => Promise<void> }) {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({
-    allergies: '',
-    chronic_diseases: '',
-    medications: '',
-    surgeries: '',
-    vaccinations: '',
-    family_history: '',
+  const [tags, setTags] = useState({
+    allergies: [] as string[],
+    chronic_diseases: [] as string[],
+    medications: [] as string[],
+    surgeries: [] as string[],
+    vaccinations: [] as string[],
   });
+  const [familyHistory, setFamilyHistory] = useState('');
 
   const openEditor = () => {
-    setForm({
-      allergies: (medicalInfo.allergies || []).join('\n'),
-      chronic_diseases: (medicalInfo.chronic_diseases || []).join('\n'),
-      medications: (medicalInfo.medications || []).join('\n'),
-      surgeries: (medicalInfo.surgeries || []).join('\n'),
-      vaccinations: (medicalInfo.vaccinations || []).join('\n'),
-      family_history: medicalInfo.family_history || '',
+    setTags({
+      allergies: medicalInfo.allergies || [],
+      chronic_diseases: medicalInfo.chronic_diseases || [],
+      medications: medicalInfo.medications || [],
+      surgeries: medicalInfo.surgeries || [],
+      vaccinations: medicalInfo.vaccinations || [],
     });
+    setFamilyHistory(medicalInfo.family_history || '');
     setIsOpen(true);
   };
 
@@ -316,12 +647,8 @@ function MedicalSummary({ patientId, medicalInfo, activeMedicationCount, onSaved
     setSaving(true);
     try {
       await apiClient.patch(`/patients/${patientId}/medical-info`, {
-        allergies: splitList(form.allergies),
-        chronic_diseases: splitList(form.chronic_diseases),
-        medications: splitList(form.medications),
-        surgeries: splitList(form.surgeries),
-        vaccinations: splitList(form.vaccinations),
-        family_history: form.family_history.trim(),
+        ...tags,
+        family_history: familyHistory.trim(),
       });
       await onSaved();
       toast.success(t('patient_file.summary_updated'));
@@ -338,6 +665,14 @@ function MedicalSummary({ patientId, medicalInfo, activeMedicationCount, onSaved
     { icon: Stethoscope, label: t('patient_file.chronic_conditions'), value: (medicalInfo.chronic_diseases || []).join(', ') || t('patient_file.none_recorded'), tone: 'text-indigo-600', bg: 'bg-indigo-50 dark:bg-indigo-950/40' },
     { icon: Pill, label: t('patient_file.current_medications'), value: (medicalInfo.medications || []).join(', ') || t('patient_file.active_prescriptions', { count: activeMedicationCount }), tone: 'text-violet-600', bg: 'bg-violet-50 dark:bg-violet-950/40' },
     { icon: History, label: t('patient_file.family_history'), value: medicalInfo.family_history || t('patient_file.not_recorded'), tone: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950/40' },
+  ];
+
+  const tagFields: Array<{ key: keyof typeof tags; label: string; placeholder: string }> = [
+    { key: 'allergies', label: t('patient_file.allergies'), placeholder: t('patient_file.allergy_placeholder', 'e.g. Penicillin') },
+    { key: 'chronic_diseases', label: t('patient_file.chronic_conditions'), placeholder: t('patient_file.condition_placeholder', 'e.g. Diabetes') },
+    { key: 'medications', label: t('patient_file.current_medications'), placeholder: t('patient_file.medication_placeholder', 'e.g. Metformin') },
+    { key: 'surgeries', label: t('patient_file.surgeries'), placeholder: t('patient_file.surgery_placeholder', 'e.g. Appendectomy') },
+    { key: 'vaccinations', label: t('patient_file.vaccinations'), placeholder: t('patient_file.vaccination_placeholder', 'e.g. COVID-19') },
   ];
 
   return (
@@ -357,7 +692,7 @@ function MedicalSummary({ patientId, medicalInfo, activeMedicationCount, onSaved
           const Icon = card.icon;
           return (
             <div key={card.label} className="rounded-2xl border border-slate-100 dark:border-slate-800 p-4">
-              <div className={`h-10 w-10 rounded-xl ${card.bg} ${card.tone} flex items-center justify-center mb-3`}>
+              <div className={'h-10 w-10 rounded-xl ' + card.bg + ' ' + card.tone + ' flex items-center justify-center mb-3'}>
                 <Icon className="h-5 w-5" />
               </div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{card.label}</p>
@@ -369,23 +704,20 @@ function MedicalSummary({ patientId, medicalInfo, activeMedicationCount, onSaved
       <Modal isOpen={isOpen} onClose={() => !saving && setIsOpen(false)} title={t('patient_file.edit_medical_summary')} maxWidth="max-w-3xl">
         <div className="p-6 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {[
-              ['allergies', t('patient_file.allergies'), t('patient_file.allergy_placeholder')],
-              ['chronic_diseases', t('patient_file.chronic_conditions'), t('patient_file.condition_placeholder')],
-              ['medications', t('patient_file.current_medications'), t('patient_file.medication_placeholder')],
-              ['surgeries', t('patient_file.surgeries'), t('patient_file.surgery_placeholder')],
-              ['vaccinations', t('patient_file.vaccinations'), t('patient_file.vaccination_placeholder')],
-            ].map(([key, label, placeholder]) => (
-              <label key={key} className="block">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</span>
-                <textarea value={(form as any)[key]} onChange={(e) => setForm((prev) => ({ ...prev, [key]: e.target.value }))} placeholder={placeholder} rows={4} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
-              </label>
+            {tagFields.map((field) => (
+              <TagInput
+                key={field.key}
+                label={field.label}
+                items={tags[field.key]}
+                onChange={(items) => setTags({ ...tags, [field.key]: items })}
+                placeholder={field.placeholder}
+              />
             ))}
-            <label className="block md:col-span-2">
-              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patient_file.family_history')}</span>
-              <textarea value={form.family_history} onChange={(e) => setForm((prev) => ({ ...prev, family_history: e.target.value }))} placeholder={t('patient_file.family_history_placeholder')} rows={3} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
-            </label>
           </div>
+          <label className="block md:col-span-2">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patient_file.family_history')}</span>
+            <textarea value={familyHistory} onChange={(e) => setFamilyHistory(e.target.value)} placeholder={t('patient_file.family_history_placeholder')} rows={3} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" ></textarea>
+          </label>
           <div className="flex justify-end gap-3 border-t border-slate-100 dark:border-slate-800 pt-4">
             <button onClick={() => setIsOpen(false)} disabled={saving} className="min-h-11 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">{t('common.cancel')}</button>
             <button onClick={saveMedicalInfo} disabled={saving} className="min-h-11 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-60 inline-flex items-center gap-2">
@@ -442,7 +774,7 @@ function PatientTimeline({ timeline, lang }: { timeline: any[]; lang: string }) 
             const Icon = config.icon;
             return (
               <div key={event.id} className="px-6 py-4 flex gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors">
-                <div className={`mt-1 h-10 w-10 rounded-xl ${config.bg} ${config.color} flex items-center justify-center flex-shrink-0`}>
+                <div className={'mt-1 h-10 w-10 rounded-xl ' + config.bg + ' ' + config.color + ' flex items-center justify-center flex-shrink-0'}>
                   <Icon className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">

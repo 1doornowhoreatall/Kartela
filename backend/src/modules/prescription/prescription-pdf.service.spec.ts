@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrescriptionPdfService } from './prescription-pdf.service.js';
 import { PrescriptionService } from './prescription.service.js';
+import { BrandingHelperService } from '../pdf-branding/branding-helper.service.js';
+import { PdfFormatHelperService } from '../pdf-branding/pdf-format-helper.service.js';
 
 describe('PrescriptionPdfService', () => {
   let service: PrescriptionPdfService;
@@ -47,6 +49,22 @@ describe('PrescriptionPdfService', () => {
       providers: [
         PrescriptionPdfService,
         { provide: PrescriptionService, useValue: prescriptionService },
+        {
+          provide: BrandingHelperService,
+          useValue: {
+            getBranding: jest.fn().mockResolvedValue({
+              logo_url: null, clinic_stamp_url: null, primary_color: '#2563eb',
+              secondary_color: '#1e293b', pdf_header_text: null, pdf_footer_text: null, name: 'Klinika Test',
+            }),
+          },
+        },
+        {
+          provide: PdfFormatHelperService,
+          useValue: {
+            setMetadata: jest.fn(), finalizeBufferedPages: jest.fn(),
+            applyPageNumbers: jest.fn(), applyWatermarks: jest.fn(),
+          },
+        },
       ],
     }).compile();
 

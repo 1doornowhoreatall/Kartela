@@ -199,29 +199,32 @@ export class InventoryService {
 
     const newQuantity = Math.max(0, item.quantity + quantityDelta);
 
-    // Create movement and update item in a transaction
-    const [movement] = await this.prisma.client.$transaction([
-      this.prisma.client.inventoryMovement.create({
-        data: {
-          tenant_id: tenantId,
-          item_id: itemId,
-          user_id: userId,
-          type: dto.type,
-          quantity: dto.quantity,
-          reason: dto.reason || null,
-          reference: dto.reference || null,
-          notes: dto.notes || null,
-        },
-        include: {
-          user: { select: { first_name: true, last_name: true } },
-          item: { select: { name: true } },
-        },
-      }),
-      this.prisma.client.inventoryItem.update({
-        where: { id: itemId },
-        data: { quantity: newQuantity },
-      }),
-    ]);
+    // Use the tenant-scoped transaction from TenantContext so RLS session vars are set
+    const { TenantContext } = await import('../../common/context/tenant-context.js');
+    const ctx = TenantContext.getStore();
+    const tx = ctx?.tx ?? this.prisma.client;
+
+    const movement = await tx.inventoryMovement.create({
+      data: {
+        tenant_id: tenantId,
+        item_id: itemId,
+        user_id: userId,
+        type: dto.type,
+        quantity: dto.quantity,
+        reason: dto.reason || null,
+        reference: dto.reference || null,
+        notes: dto.notes || null,
+      },
+      include: {
+        user: { select: { first_name: true, last_name: true } },
+        item: { select: { name: true } },
+      },
+    });
+
+    await tx.inventoryItem.update({
+      where: { id: itemId },
+      data: { quantity: newQuantity },
+    });
 
     return movement;
   }

@@ -380,4 +380,133 @@ export class AppointmentService {
       this.logger.error('Failed to send appointment emails', error);
     }
   }
+
+
+  /**
+   * Change appointment status with state machine validation.
+   * Records history with timestamps for audit trail.
+   */
+  async changeStatus(
+    tenantId: string,
+    appointmentId: string,
+    newStatus: string,
+    userId: string,
+    notes?: string,
+    userRole?: string,
+  ) {
+    const appointment = await this.findOne(tenantId, appointmentId);
+    if (!appointment) {
+      throw new NotFoundException('Appointment not found');
+    }
+
+    const currentStatus = appointment.status;
+    this.validateStatusTransition(currentStatus, newStatus, userRole);
+
+    // Update status
+    await this.prisma.client.appointment.update({
+      where: { id: appointmentId },
+      data: { status: newStatus as any, updated_by: userId },
+    });
+
+    // Record in history
+    await this.prisma.client.appointmentStatusHistory.create({
+      data: {
+        tenant_id: tenantId,
+        appointment_id: appointmentId,
+        from_status: currentStatus as string,
+        to_status: newStatus as string,
+        changed_by: userId,
+        notes: notes || null,
+      },
+    });
+
+    // Fire notification
+    const notifMap: Record<string, { type: string; title: string; msg: string }> = {
+      CHECKED_IN: { type: 'APPOINTMENT_CHECKED_IN', title: 'Patient Checked In', msg: 'ka hyre ne pritje' },
+      IN_CONSULTATION: { type: 'APPOINTMENT_IN_CONSULTATION', title: 'Consultation Started', msg: 'Konsulta filloi per' },
+      COMPLETED: { type: 'APPOINTMENT_COMPLETED', title: 'Appointment Completed', msg: 'Konsulta u perkujtua' },
+      CANCELLED: { type: 'APPOINTMENT_CANCELLED', title: 'Appointment Cancelled', msg: 'Termini u anullua' },
+      NO_SHOW: { type: 'APPOINTMENT_NO_SHOW', title: 'Patient No-Show', msg: 'Nuk u shfaq' },
+    };
+
+    const notif = notifMap[newStatus];
+    if (notif) {
+      const patientName = (appointment as any).patient?.full_name || 'Pacienti';
+      void this.notifyDoctorAndPatient(
+        tenantId,
+        (appointment as any).doctor_id,
+        (appointment as any).patient_id,
+        notif.type,
+        notif.title,
+        notif.msg + ' ' + patientName,
+        { appointment_id: appointmentId },
+      );
+    }
+
+    return this.findOne(tenantId, appointmentId);
+  }
+
+  /** Get full status history for an appointment */
+  async getStatusHistory(tenantId: string, appointmentId: string) {
+    return this.prisma.client.appointmentStatusHistory.findMany({
+      where: { tenant_id: tenantId, appointment_id: appointmentId },
+      orderBy: { changed_at: 'asc' },
+    });
+  }
+
+  /** Get status statistics for dashboard */
+  async getStatusStats(tenantId: string, from?: string, to?: string) {
+    const where: any = { tenant_id: tenantId };
+    if (from || to) {
+      where.scheduled_at = {};
+      if (from) where.scheduled_at.gte = new Date(from);
+      if (to) where.scheduled_at.lte = new Date(to);
+    }
+
+    const [total, booked, checkedIn, inConsultation, completed, cancelled, noShow] =
+      await Promise.all([
+        this.prisma.client.appointment.count({ where }),
+        this.prisma.client.appointment.count({ where: { ...where, status: 'BOOKED' } }),
+        this.prisma.client.appointment.count({ where: { ...where, status: 'CHECKED_IN' } }),
+        this.prisma.client.appointment.count({ where: { ...where, status: 'IN_CONSULTATION' } }),
+        this.prisma.client.appointment.count({ where: { ...where, status: 'COMPLETED' } }),
+        this.prisma.client.appointment.count({ where: { ...where, status: 'CANCELLED' } }),
+        this.prisma.client.appointment.count({ where: { ...where, status: 'NO_SHOW' } }),
+      ]);
+
+    return {
+      total, booked, checkedIn, inConsultation, completed, cancelled, noShow,
+      completionRate: total > 0 ? Math.round((completed / total) * 100) : 0,
+      noShowRate: total > 0 ? Math.round((noShow / total) * 100) : 0,
+    };
+  }
+
+  /** State machine: validate status transitions */
+  private validateStatusTransition(current: string, next: string, userRole?: string): void {
+    if (current === next) {
+      throw new BadRequestException('Statusi eshte i njejte');
+    }
+
+    const allowed: Record<string, string[]> = {
+      BOOKED: ['CHECKED_IN', 'CANCELLED', 'NO_SHOW'],
+      CHECKED_IN: ['IN_CONSULTATION', 'CANCELLED', 'NO_SHOW'],
+      IN_CONSULTATION: ['COMPLETED', 'CANCELLED'],
+      COMPLETED: [],
+      CANCELLED: ['BOOKED'],
+      NO_SHOW: ['BOOKED'],
+    };
+
+    if (!allowed[current]?.includes(next)) {
+      throw new BadRequestException('Kali nga ' + current + ' ne ' + next + ' nuk lejohet');
+    }
+
+    // Only doctors can start consultation
+    if (next === 'IN_CONSULTATION') {
+      const canStart = ['DOCTOR', 'CLINIC_OWNER', 'SUPER_ADMIN', 'NURSE'];
+      if (userRole && !canStart.includes(userRole)) {
+        throw new BadRequestException('Vetem stafi medical mund te filloje konsulten');
+      }
+    }
+  }
+
 }

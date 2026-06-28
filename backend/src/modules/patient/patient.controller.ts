@@ -56,12 +56,18 @@ export class PatientController {
   async downloadClinicalSummaryPdf(
     @CurrentUser() user: any,
     @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('format') format: string,
     @Res() res: Response,
   ) {
-    const pdfBuffer = await this.patientPdfService.generateClinicalSummaryPdf(user.tenant_id, id, user);
+    const isThermal = format === 'thermal';
+    const pdfBuffer = isThermal
+      ? await this.patientPdfService.generateClinicalSummaryThermalPdf(user.tenant_id, id, user)
+      : await this.patientPdfService.generateClinicalSummaryPdf(user.tenant_id, id, user);
     res.set({
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="kartela-${id.slice(0, 8)}.pdf"`,
+      'Content-Disposition': isThermal
+        ? `attachment; filename="kartela-${id.slice(0, 8)}-80mm.pdf"`
+        : `attachment; filename="kartela-${id.slice(0, 8)}.pdf"`,
       'Content-Length': pdfBuffer.length,
     });
     res.end(pdfBuffer);

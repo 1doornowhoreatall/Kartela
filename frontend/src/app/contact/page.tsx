@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { 
@@ -39,6 +40,7 @@ const CONTACT_INFO = [
 ];
 
 export default function ContactPage() {
+  const { t } = useTranslation();
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -232,11 +234,11 @@ export default function ContactPage() {
                         name="inquiry_type"
                         className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent"
                       >
-                        <option>General inquiry</option>
-                        <option>Demo request</option>
-                        <option>Technical support</option>
-                        <option>Pricing information</option>
-                        <option>Partnership</option>
+                        <option>{t('contact.inquiry_general', 'Pyetje e përgjithshme')}</option>
+                        <option>{t('contact.inquiry_demo', 'Kërkesë për demo')}</option>
+                        <option>{t('contact.inquiry_support', 'Mbështetje teknike')}</option>
+                        <option>{t('contact.inquiry_pricing', 'Informacion mbi çmimet')}</option>
+                        <option>{t('contact.inquiry_partnership', 'Partneritet')}</option>
                       </select>
                     </div>
                     <div>

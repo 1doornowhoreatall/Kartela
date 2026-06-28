@@ -12,6 +12,9 @@ describe('PrescriptionSafetyService', () => {
         medicalInfo: {
           findUnique: jest.fn(),
         },
+        allergy: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
       },
     };
 

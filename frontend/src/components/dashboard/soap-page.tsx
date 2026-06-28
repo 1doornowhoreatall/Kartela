@@ -25,7 +25,34 @@ import {
  Search,
 } from 'lucide-react';
 
+interface PrescriptionDraft {
+ medication_name: string;
+ active_ingredient?: string;
+ dosage: string;
+ frequency: string;
+ duration_days: number;
+ instructions?: string;
+}
 
+interface PrescriptionInsertDraft {
+ id: string;
+ medication_name: string;
+ active_ingredient: string;
+ dosage: string;
+ frequency: string;
+ duration: string;
+ instructions: string;
+}
+
+const createPrescriptionInsertDraft = (): PrescriptionInsertDraft => ({
+ id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+ medication_name: '',
+ active_ingredient: '',
+ dosage: '',
+ frequency: '',
+ duration: '',
+ instructions: '',
+});
 
 export default function SoapNotePage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
  const params = use(paramsPromise);
@@ -67,14 +94,8 @@ export default function SoapNotePage({ params: paramsPromise }: { params: Promis
  const [selectedDiagnoses, setSelectedDiagnoses] = useState<any[]>([]);
 
  // Prescriptions List
- const [prescriptions, setPrescriptions] = useState<any[]>([]);
- // Current Prescription item draft
- const [medName, setMedName] = useState('');
- const [activeIng, setActiveIng] = useState('');
- const [dosage, setDosage] = useState('');
- const [frequency, setFrequency] = useState('');
- const [duration, setDuration] = useState('');
- const [instructions, setInstructions] = useState('');
+ const [prescriptions, setPrescriptions] = useState<PrescriptionDraft[]>([]);
+ const [prescriptionDrafts, setPrescriptionDrafts] = useState<PrescriptionInsertDraft[]>([createPrescriptionInsertDraft()]);
 
  // AI Assist States
  const [bulletPoints, setBulletPoints] = useState('');
@@ -157,28 +178,51 @@ export default function SoapNotePage({ params: paramsPromise }: { params: Promis
  };
 
  // Add prescription item draft to list
- const handleAddMedication = () => {
- if (!medName.trim() || !dosage.trim() || !frequency.trim() || !duration.trim()) return;
- const item = {
- medication_name: medName,
- active_ingredient: activeIng || undefined,
- dosage,
- frequency,
- duration_days: parseInt(duration) || 1,
- instructions: instructions || undefined,
+ const updatePrescriptionDraft = (
+ id: string,
+ field: keyof Omit<PrescriptionInsertDraft, 'id'>,
+ value: string,
+ ) => {
+ setPrescriptionDrafts((current) =>
+ current.map((draft) =>
+ draft.id === id ? { ...draft, [field]: value } : draft
+ )
+ );
  };
+
+ const handleAddPrescriptionInsert = () => {
+ setPrescriptionDrafts((current) => [...current, createPrescriptionInsertDraft()]);
+ };
+
+ const handleRemovePrescriptionInsert = (id: string) => {
+ setPrescriptionDrafts((current) => {
+ const updated = current.filter((draft) => draft.id !== id);
+ return updated.length > 0 ? updated : [createPrescriptionInsertDraft()];
+ });
+ };
+
+ const handleSaveMedication = (id: string) => {
+ const draft = prescriptionDrafts.find((item) => item.id === id);
+ if (!draft) return;
+ if (!draft.medication_name.trim() || !draft.dosage.trim() || !draft.frequency.trim() || !draft.duration.trim()) return;
+
+ const item: PrescriptionDraft = {
+ medication_name: draft.medication_name.trim(),
+ active_ingredient: draft.active_ingredient.trim() || undefined,
+ dosage: draft.dosage.trim(),
+ frequency: draft.frequency.trim(),
+ duration_days: parseInt(draft.duration, 10) || 1,
+ instructions: draft.instructions.trim() || undefined,
+ };
+
  const updated = [...prescriptions, item];
  setPrescriptions(updated);
+ setPrescriptionDrafts((current) =>
+ current.map((entry) =>
+ entry.id === id ? createPrescriptionInsertDraft() : entry
+ )
+ );
 
- // Reset fields
- setMedName('');
- setActiveIng('');
- setDosage('');
- setFrequency('');
- setDuration('');
- setInstructions('');
-
- // Trigger AI drug interaction check
  checkDrugInteractions(updated);
  };
 
@@ -619,15 +663,39 @@ export default function SoapNotePage({ params: paramsPromise }: { params: Promis
  </h2>
 
  {/* Medication drafting form */}
- <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl border border-slate-100 ">
+ <div className="space-y-3">
+ {prescriptionDrafts.map((draft, idx) => {
+ const canSaveDraft =
+ draft.medication_name.trim() &&
+ draft.dosage.trim() &&
+ draft.frequency.trim() &&
+ draft.duration.trim();
+
+ return (
+ <div key={draft.id} className="grid grid-cols-1 gap-3 bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl border border-slate-100 sm:grid-cols-3">
+ <div className="sm:col-span-3 flex items-center justify-between gap-3">
+ <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+ {t('common.add', 'Add')} {idx + 1}
+ </p>
+ <button
+ type="button"
+ onClick={() => handleRemovePrescriptionInsert(draft.id)}
+ className="text-slate-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors"
+ aria-label={t('soap.remove_medication', 'Remove medication')}
+ title={t('soap.remove_medication', 'Remove medication')}
+ >
+ <Trash2 className="w-4 h-4" />
+ </button>
+ </div>
+
  <div>
  <label className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">
  {t('soap.medication_name')}
  </label>
  <input
  type="text"
- value={medName}
- onChange={(e) => setMedName(e.target.value)}
+ value={draft.medication_name}
+ onChange={(e) => updatePrescriptionDraft(draft.id, 'medication_name', e.target.value)}
  placeholder={t('soap.medication_name_placeholder')}
  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-sky-500 focus:outline-none"
  />
@@ -639,8 +707,8 @@ export default function SoapNotePage({ params: paramsPromise }: { params: Promis
  </label>
  <input
  type="text"
- value={activeIng}
- onChange={(e) => setActiveIng(e.target.value)}
+ value={draft.active_ingredient}
+ onChange={(e) => updatePrescriptionDraft(draft.id, 'active_ingredient', e.target.value)}
  placeholder={t('soap.active_ingredient_placeholder')}
  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-sky-500 focus:outline-none"
  />
@@ -652,8 +720,8 @@ export default function SoapNotePage({ params: paramsPromise }: { params: Promis
  </label>
  <input
  type="text"
- value={dosage}
- onChange={(e) => setDosage(e.target.value)}
+ value={draft.dosage}
+ onChange={(e) => updatePrescriptionDraft(draft.id, 'dosage', e.target.value)}
  placeholder={t('soap.dosage_placeholder')}
  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-sky-500 focus:outline-none"
  />
@@ -665,8 +733,8 @@ export default function SoapNotePage({ params: paramsPromise }: { params: Promis
  </label>
  <input
  type="text"
- value={frequency}
- onChange={(e) => setFrequency(e.target.value)}
+ value={draft.frequency}
+ onChange={(e) => updatePrescriptionDraft(draft.id, 'frequency', e.target.value)}
  placeholder={t('soap.frequency_placeholder')}
  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-sky-500 focus:outline-none"
  />
@@ -678,8 +746,8 @@ export default function SoapNotePage({ params: paramsPromise }: { params: Promis
  </label>
  <input
  type="number"
- value={duration}
- onChange={(e) => setDuration(e.target.value)}
+ value={draft.duration}
+ onChange={(e) => updatePrescriptionDraft(draft.id, 'duration', e.target.value)}
  placeholder={t('soap.duration_placeholder')}
  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-sky-500 focus:outline-none"
  />
@@ -691,24 +759,35 @@ export default function SoapNotePage({ params: paramsPromise }: { params: Promis
  </label>
  <input
  type="text"
- value={instructions}
- onChange={(e) => setInstructions(e.target.value)}
+ value={draft.instructions}
+ onChange={(e) => updatePrescriptionDraft(draft.id, 'instructions', e.target.value)}
  placeholder={t('soap.instructions_placeholder')}
  className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-sky-500 focus:outline-none"
  />
  </div>
 
- <div className="sm:col-span-3 flex justify-end pt-2">
+ <div className="sm:col-span-3 flex justify-end gap-2 pt-2">
  <button
  type="button"
- onClick={handleAddMedication}
- disabled={!medName || !dosage || !frequency || !duration}
- className="flex items-center gap-1.5 text-xs font-semibold px-4 py-2 bg-sky-500 hover:bg-sky-500 disabled:opacity-50 text-white rounded-xl transition-all shadow-sm"
+ onClick={handleAddPrescriptionInsert}
+ className="flex items-center gap-1.5 text-xs font-semibold px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-xl transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
  >
  <Plus className="w-3.5 h-3.5" />
- {t('soap.add_to_prescription')}
+ {t('common.add', 'Add')}
+ </button>
+ <button
+ type="button"
+ onClick={() => handleSaveMedication(draft.id)}
+ disabled={!canSaveDraft}
+ className="flex items-center gap-1.5 text-xs font-semibold px-4 py-2 bg-sky-500 hover:bg-sky-500 disabled:opacity-50 text-white rounded-xl transition-all shadow-sm"
+ >
+ <CheckCircle className="w-3.5 h-3.5" />
+ {t('common.save', 'Save')}
  </button>
  </div>
+ </div>
+ );
+ })}
  </div>
 
  {/* Prescriptions List Table */}

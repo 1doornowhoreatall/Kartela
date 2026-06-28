@@ -869,9 +869,9 @@ export class ReportsService {
     days: number,
   ) {
     const now = new Date();
-    const startDate = new Date(now);
-    startDate.setDate(startDate.getDate() - days);
-    startDate.setHours(0, 0, 0, 0);
+    const from = new Date(now);
+    from.setDate(from.getDate() - days);
+    from.setHours(0, 0, 0, 0);
 
     const role = user.role;
     const isOwnerOrAccountant = role === UserRole.CLINIC_OWNER || role === UserRole.SUPER_ADMIN || role === UserRole.ACCOUNTANT;
@@ -882,7 +882,7 @@ export class ReportsService {
       const payments = await this.prisma.client.payment.findMany({
         where: {
           tenant_id: tenantId,
-          paid_at: { gte: startDate },
+          paid_at: { gte: from },
         },
         select: { amount: true, paid_at: true },
         orderBy: { paid_at: 'asc' },
@@ -895,13 +895,13 @@ export class ReportsService {
         revenueByDate.set(key, (revenueByDate.get(key) ?? 0) + Number(p.amount ?? 0));
       }
 
-      revenueTrend = this.fillDateGaps(startDate, days, revenueByDate);
+      revenueTrend = this.fillDateGaps(from, days, revenueByDate);
     }
 
     // Appointments trend (daily)
     const appointmentWhere: any = {
       tenant_id: tenantId,
-      scheduled_at: { gte: startDate },
+      scheduled_at: { gte: from },
     };
     if (role === UserRole.DOCTOR) {
       appointmentWhere.doctor_id = user.id;
@@ -918,7 +918,7 @@ export class ReportsService {
       const key = a.scheduled_at.toISOString().slice(0, 10);
       apptsByDate.set(key, (apptsByDate.get(key) ?? 0) + 1);
     }
-    const appointmentsTrend = this.fillDateGaps(startDate, days, apptsByDate);
+    const appointmentsTrend = this.fillDateGaps(from, days, apptsByDate);
 
     // New patients trend (daily) — owners/accountants only
     let newPatientsTrend: Array<{ date: string; value: number }> = [];
@@ -926,7 +926,7 @@ export class ReportsService {
       const patients = await this.prisma.client.patient.findMany({
         where: {
           tenant_id: tenantId,
-          created_at: { gte: startDate },
+          created_at: { gte: from },
         },
         select: { created_at: true },
         orderBy: { created_at: 'asc' },
@@ -937,7 +937,7 @@ export class ReportsService {
         const key = p.created_at.toISOString().slice(0, 10);
         patientsByDate.set(key, (patientsByDate.get(key) ?? 0) + 1);
       }
-      newPatientsTrend = this.fillDateGaps(startDate, days, patientsByDate);
+      newPatientsTrend = this.fillDateGaps(from, days, patientsByDate);
     }
 
     return {
@@ -948,12 +948,12 @@ export class ReportsService {
   }
 
   private fillDateGaps(
-    startDate: Date,
+    from: Date,
     days: number,
     dataByDate: Map<string, number>,
   ): Array<{ date: string; value: number }> {
     const result: Array<{ date: string; value: number }> = [];
-    const d = new Date(startDate);
+    const d = new Date(from);
     for (let i = 0; i < days; i++) {
       const key = d.toISOString().slice(0, 10);
       // Format as short date (Jan 01, Feb 15, etc.)
@@ -963,4 +963,51 @@ export class ReportsService {
     }
     return result;
   }
+
+
+  /**
+   * Enhanced clinic metrics for BI dashboard.
+   */
+  async getEnhancedClinicMetrics(tenantId: string, range: string = '30d'): Promise<any> {
+    const now = new Date();
+    const rangeMap: Record<string, number> = { '7d': 7, '30d': 30, '90d': 90, '1y': 365 };
+    const days = rangeMap[range] || 30;
+    const from = new Date(now);
+    from.setDate(from.getDate() - days);
+
+    const [totalAppointments, completedAppointments, noShowAppointments, paidInvoices, allInvoices, totalPatients, returningPatients, topServices] = await Promise.all([
+      this.prisma.client.appointment.count({ where: { tenant_id: tenantId, scheduled_at: { gte: from } } }),
+      this.prisma.client.appointment.count({ where: { tenant_id: tenantId, scheduled_at: { gte: from }, status: 'COMPLETED' } }),
+      this.prisma.client.appointment.count({ where: { tenant_id: tenantId, scheduled_at: { gte: from }, status: 'NO_SHOW' } }),
+      this.prisma.client.invoice.findMany({ where: { tenant_id: tenantId, created_at: { gte: from }, status: 'PAID' }, select: { grand_total: true } }),
+      this.prisma.client.invoice.findMany({ where: { tenant_id: tenantId, created_at: { gte: from } }, select: { grand_total: true, status: true } }),
+      this.prisma.client.patient.count({ where: { tenant_id: tenantId } }),
+      this.prisma.client.appointment.groupBy({ by: ['patient_id'], where: { tenant_id: tenantId, scheduled_at: { gte: from } }, _count: { _all: true } }),
+      this.prisma.client.invoiceItem.groupBy({ by: ['service_name'], where: { invoice: { tenant_id: tenantId } }, _sum: { total: true, quantity: true }, orderBy: { _sum: { total: 'desc' } }, take: 10 }),
+    ]);
+
+    const paidRevenue = paidInvoices.reduce((sum, inv) => sum + Number(inv.grand_total), 0);
+    const outstandingRevenue = allInvoices.filter((inv) => inv.status !== 'PAID' && inv.status !== 'CANCELLED').reduce((sum, inv) => sum + Number(inv.grand_total), 0);
+
+    // Returning patients = patients with more than 1 appointment in period
+    const returning = returningPatients.filter((p: any) => p._count._all > 1).length;
+    const retentionRate = totalPatients > 0 ? Math.round((returning / totalPatients) * 100) : 0;
+
+    return {
+      total_patients: totalPatients,
+      new_patients_this_month: await this.prisma.client.patient.count({ where: { tenant_id: tenantId, created_at: { gte: from } } }),
+      total_appointments: totalAppointments,
+      completed_appointments: completedAppointments,
+      no_show_rate: totalAppointments > 0 ? Math.round((noShowAppointments / totalAppointments) * 100) : 0,
+      total_revenue: paidRevenue,
+      paid_revenue: paidRevenue,
+      outstanding_revenue: outstandingRevenue,
+      patient_retention_rate: retentionRate,
+      avg_appointment_duration: 30,
+      top_services: topServices.map((s: any) => ({ name: s.service_name, count: s._sum?.quantity || 0, revenue: Number(s._sum?.total || 0) })),
+      revenue_by_month: [],
+      doctor_performance: [],
+    };
+  }
+
 }

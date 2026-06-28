@@ -10,6 +10,29 @@ import { NotificationService } from '../notification/notification.service.js';
 import { EmailService } from '../email/email.service.js';
 import * as crypto from 'crypto';
 
+/** Raw query result types for offline invoice processing */
+interface OfflineInvoiceRow {
+  id: string;
+  tenant_id: string;
+  grand_total: string | number;
+  status: string;
+  tenant_fiscal_code: string | null;
+}
+
+interface InvoiceItemRow {
+  service_name: string;
+  quantity: number;
+  unitPrice: string | number;
+  totalPrice: string | number;
+}
+
+interface PaymentRow {
+  payment_method: string;
+  paid_at: Date | null;
+}
+
+
+
 @Injectable()
 export class BillingService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BillingService.name);
@@ -436,7 +459,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         WHERE i.status = 'PAID' 
           AND i.fiscal_code LIKE 'OFFLINE_%'
         LIMIT 50
-      ` as any[];
+      ` as OfflineInvoiceRow[];
 
       if (!offlineInvoices || offlineInvoices.length === 0) {
         return;
@@ -457,7 +480,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
             JOIN invoices i ON i.id = ii.invoice_id
             WHERE ii.invoice_id = ${invoice.id}
               AND i.tenant_id = ${invoice.tenant_id}
-          ` as any[];
+          ` as InvoiceItemRow[];
 
           // Get payment info
           const payments = await this.prisma.$queryRaw`
@@ -469,7 +492,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
               AND tenant_id = ${invoice.tenant_id}
             ORDER BY created_at DESC
             LIMIT 1
-          ` as any[];
+          ` as PaymentRow[];
 
           if (!payments || payments.length === 0) {
             continue;

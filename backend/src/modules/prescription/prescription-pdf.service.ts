@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { PrescriptionService } from './prescription.service.js';
-import { BrandingHelperService, TenantBranding } from '../pdf-branding/branding-helper.service.js';
+import { BrandingHelperService, TenantBranding, PDF_COLORS } from '../pdf-branding/branding-helper.service.js';
+import { PdfFormatHelperService } from '../pdf-branding/pdf-format-helper.service.js';
 
 interface PrescriptionPdfUser {
   role: string;
@@ -36,11 +37,15 @@ interface PrescriptionPdfData {
   }>;
 }
 
+const TABLE_WIDTH = 497;
+const TABLE_X = 48;
+
 @Injectable()
 export class PrescriptionPdfService {
   constructor(
     private readonly prescriptionService: PrescriptionService,
     private readonly brandingHelper: BrandingHelperService,
+    private readonly pdfFormatHelper: PdfFormatHelperService,
   ) {}
 
   async generatePrescriptionPdf(tenantId: string, prescriptionId: string, user?: PrescriptionPdfUser): Promise<Buffer> {
@@ -66,6 +71,16 @@ export class PrescriptionPdfService {
       const doctorName = this.joinName(prescription.doctor?.first_name, prescription.doctor?.last_name) || 'Mjeku';
       const patientName = prescription.patient?.full_name || 'Pacienti';
       const shortId = prescription.id.slice(0, 8).toUpperCase();
+      const clinicName = branding.name || 'KARTELA.AL';
+      const watermarkText = clinicName.toUpperCase().includes('KARTELA') ? 'KARTELA.AL' : clinicName.toUpperCase();
+
+      // Set PDF document metadata
+      this.pdfFormatHelper.setMetadata(doc, {
+        title: `Recete ${shortId} - ${patientName}`,
+        author: clinicName,
+        subject: 'Recete Mjekesore - EMR',
+        keywords: `prescription, ${shortId}, ${patientName}, Kartela.al, EMR`,
+      });
 
       this.drawHeader(doc, shortId, prescription.is_cancelled === true, branding);
       this.drawPatientAndDoctorBlock(doc, {
@@ -82,6 +97,9 @@ export class PrescriptionPdfService {
       this.drawMedicationTable(doc, prescription.items || []);
       this.drawSignatureBlock(doc, doctorName, prescription.digital_signature, signedAt);
       this.drawFooter(doc, generatedAt, branding);
+
+      // Apply page numbers and watermark to all buffered pages
+      this.pdfFormatHelper.finalizeBufferedPages(doc, watermarkText);
 
       doc.end();
     });
@@ -119,7 +137,7 @@ export class PrescriptionPdfService {
       doc.font('Helvetica-Bold').fontSize(9).fillColor('#ffffff').text('E ANULUAR / CANCELLED', 405, 85);
     }
 
-    doc.fillColor('#0f172a');
+    doc.fillColor(PDF_COLORS.textPrimary);
   }
 
   private drawPatientAndDoctorBlock(
@@ -154,28 +172,35 @@ export class PrescriptionPdfService {
 
   private drawMedicationTable(doc: PDFKit.PDFDocument, items: PrescriptionPdfData['items']) {
     const top = 312;
-    doc.font('Helvetica-Bold').fontSize(12).fillColor('#0f172a').text('Medikamentet', 48, top);
-    doc.font('Helvetica').fontSize(8).fillColor('#64748b').text('Lista e barnave, doza, frekuenca dhe udhezimet per pacientin.', 48, top + 17);
+    doc.font('Helvetica-Bold').fontSize(12).fillColor(PDF_COLORS.textPrimary).text('Medikamentet', 48, top);
+    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textMuted).text('Lista e barnave, doza, frekuenca dhe udhezimet per pacientin.', 48, top + 17);
 
     const tableTop = top + 42;
-    doc.roundedRect(48, tableTop, 497, 28, 8).fill('#f1f5f9');
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#334155');
+    const headerHeight = 28;
+
+    // Table header row with border
+    doc.rect(TABLE_X, tableTop, TABLE_WIDTH, headerHeight).fill(PDF_COLORS.tableHeaderBg);
+    doc.rect(TABLE_X, tableTop, TABLE_WIDTH, headerHeight).lineWidth(0.5).stroke(PDF_COLORS.tableHeaderBorder);
+
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textSecondary);
     doc.text('Medikamenti', 62, tableTop + 10, { width: 130 });
     doc.text('Doza', 196, tableTop + 10, { width: 70 });
     doc.text('Frekuenca', 274, tableTop + 10, { width: 75 });
     doc.text('Dite', 358, tableTop + 10, { width: 35, align: 'right' });
     doc.text('Udhezime', 408, tableTop + 10, { width: 120 });
 
-    let y = tableTop + 42;
+    let y = tableTop + headerHeight + 14;
     const rows = items && items.length > 0 ? items : [];
 
     if (rows.length === 0) {
-      doc.font('Helvetica').fontSize(9).fillColor('#64748b').text('Nuk ka medikamente te regjistruara.', 62, y);
+      doc.font('Helvetica').fontSize(9).fillColor(PDF_COLORS.textMuted).text('Nuk ka medikamente te regjistruara.', 62, y);
+      doc.moveTo(TABLE_X, y - 8).lineTo(TABLE_X + TABLE_WIDTH, y - 8).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
       return;
     }
 
     rows.forEach((item, index) => {
       if (y > 690) {
+        doc.moveTo(TABLE_X, y - 8).lineTo(TABLE_X + TABLE_WIDTH, y - 8).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
         doc.addPage();
         y = 64;
       }
@@ -187,11 +212,14 @@ export class PrescriptionPdfService {
       ) + 12;
 
       if (index % 2 === 0) {
-        doc.roundedRect(48, y - 8, 497, rowHeight, 6).fill('#fafafa');
+        doc.rect(TABLE_X, y - 8, TABLE_WIDTH, rowHeight).fill(PDF_COLORS.tableRowAltBg);
       }
 
-      doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f172a').text(this.medicationName(item), 62, y, { width: 130 });
-      doc.font('Helvetica').fontSize(8).fillColor('#334155');
+      // Row border
+      doc.rect(TABLE_X, y - 8, TABLE_WIDTH, rowHeight).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
+
+      doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(this.medicationName(item), 62, y, { width: 130 });
+      doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textSecondary);
       doc.text(item.dosage, 196, y, { width: 70 });
       doc.text(item.frequency, 274, y, { width: 75 });
       doc.text(String(item.duration_days), 358, y, { width: 35, align: 'right' });
@@ -199,6 +227,9 @@ export class PrescriptionPdfService {
 
       y += rowHeight;
     });
+
+    // Final bottom border
+    doc.moveTo(TABLE_X, y - 8).lineTo(TABLE_X + TABLE_WIDTH, y - 8).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
 
     doc.y = y + 18;
   }
@@ -211,7 +242,7 @@ export class PrescriptionPdfService {
 
     const blockY = doc.y > 650 ? doc.y : 650;
     doc.moveTo(48, blockY).lineTo(545, blockY).stroke('#cbd5e1');
-    doc.font('Helvetica-Bold').fontSize(10).fillColor('#0f172a').text('Nenshkrimi digjital', 48, blockY + 18);
+    doc.font('Helvetica-Bold').fontSize(10).fillColor(PDF_COLORS.textPrimary).text('Nenshkrimi digjital', 48, blockY + 18);
     doc.font('Helvetica').fontSize(8).fillColor('#475569').text(
       'Ky dokument eshte gjeneruar nga Kartela.al dhe permban gjurme digjitale per verifikim klinik.',
       48,
@@ -219,12 +250,12 @@ export class PrescriptionPdfService {
       { width: 310 },
     );
 
-    doc.font('Helvetica').fontSize(8).fillColor('#64748b').text('Mjeku:', 390, blockY + 18);
-    doc.font('Helvetica-Bold').fontSize(9).fillColor('#0f172a').text(doctorName, 390, blockY + 32, { width: 155 });
-    doc.font('Helvetica').fontSize(8).fillColor('#64748b').text(`Data: ${this.formatDateTime(signedAt || new Date())}`, 390, blockY + 49, { width: 155 });
+    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textMuted).text('Mjeku:', 390, blockY + 18);
+    doc.font('Helvetica-Bold').fontSize(9).fillColor(PDF_COLORS.textPrimary).text(doctorName, 390, blockY + 32, { width: 155 });
+    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textMuted).text(`Data: ${this.formatDateTime(signedAt || new Date())}`, 390, blockY + 49, { width: 155 });
 
     const signatureText = signature ? `${signature.slice(0, 24)}...${signature.slice(-8)}` : '-';
-    doc.font('Helvetica').fontSize(7).fillColor('#64748b').text(`Hash: ${signatureText}`, 48, blockY + 67, { width: 497 });
+    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textMuted).text(`Hash: ${signatureText}`, 48, blockY + 67, { width: 497 });
   }
 
   private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date, branding: TenantBranding) {
@@ -233,8 +264,8 @@ export class PrescriptionPdfService {
       ? `${branding.pdf_footer_text} — Kartela.al, ${this.formatDateTime(generatedAt)}`
       : `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Per perdorim klinik nga personeli i autorizuar.`;
 
-    doc.moveTo(48, footerY).lineTo(545, footerY).stroke('#e2e8f0');
-    doc.font('Helvetica').fontSize(7).fillColor('#94a3b8').text(
+    doc.moveTo(48, footerY).lineTo(545, footerY).stroke(PDF_COLORS.cardBorder);
+    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textFaint).text(
       footerLine,
       48,
       footerY + 10,
@@ -252,14 +283,14 @@ export class PrescriptionPdfService {
   }
 
   private drawCard(doc: PDFKit.PDFDocument, x: number, y: number, width: number, height: number, title: string) {
-    doc.roundedRect(x, y, width, height, 12).fill('#ffffff').stroke('#e2e8f0');
-    doc.roundedRect(x, y, width, 26, 12).fill('#f8fafc');
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f766e').text(title, x + 18, y + 10);
+    doc.roundedRect(x, y, width, height, 12).fill(PDF_COLORS.cardBg).stroke(PDF_COLORS.cardBorder);
+    doc.roundedRect(x, y, width, 26, 12).fill(PDF_COLORS.cardHeaderBg);
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.accentTeal).text(title, x + 18, y + 10);
   }
 
   private keyValue(doc: PDFKit.PDFDocument, key: string, value: string, x: number, y: number) {
-    doc.font('Helvetica').fontSize(7).fillColor('#64748b').text(`${key}:`, x, y, { width: 70 });
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f172a').text(value, x + 74, y, { width: 145 });
+    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textMuted).text(`${key}:`, x, y, { width: 70 });
+    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(value, x + 74, y, { width: 145 });
   }
 
   private medicationName(item: NonNullable<PrescriptionPdfData['items']>[number]) {

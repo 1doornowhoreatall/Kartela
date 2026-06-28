@@ -23,9 +23,6 @@ import {
   CreditCard,
   Video,
   RefreshCw,
-  Clock3,
-  ShieldCheck,
-  Wifi,
 } from 'lucide-react';
 import { PageLoader } from '@/components/ui/page-loader';
 import { NotificationPanel } from '@/components/dashboard/notification-panel';
@@ -499,89 +496,29 @@ export default function DashboardPage() {
   const roleTitle = formatRole(role);
   const recentActivity = dashboardData?.recent_activity ?? [];
   const priorityItems = dashboardData?.priority_items ?? [];
-  const updatedLabel = lastUpdated
-    ? lastUpdated.toLocaleTimeString(lang === 'sq' ? 'sq-AL' : 'en-US', { hour: '2-digit', minute: '2-digit' })
-    : t('common.never', 'Never');
-  const criticalCount = priorityItems.length || Number(dashboardData?.pending_labs ?? 0) + Number(dashboardData?.vitals_pending ?? 0) + Number(dashboardData?.overdue_invoices_count ?? 0);
-
-  const workspaceHealth = [
-    {
-      label: t('dashboard.workspace_status', 'Workspace status'),
-      value: error ? t('dashboard.needs_attention', 'Needs attention') : t('dashboard.operational', 'Operational'),
-      detail: error || t('dashboard.workspace_status_desc', 'API, session and dashboard data are responding.'),
-      icon: Wifi,
-      tone: error ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    },
-    {
-      label: t('dashboard.data_freshness', 'Data freshness'),
-      value: updatedLabel,
-      detail: t('dashboard.data_freshness_desc', 'Last successful dashboard sync.'),
-      icon: Clock3,
-      tone: 'border-sky-200 bg-sky-50 text-sky-700',
-    },
-    {
-      label: t('dashboard.action_queue', 'Action queue'),
-      value: criticalCount.toString(),
-      detail: t('dashboard.action_queue_desc', 'Pending labs, vitals or overdue invoices.'),
-      icon: AlertCircle,
-      tone: criticalCount > 0 ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-slate-200 bg-slate-50 text-slate-700',
-    },
-    {
-      label: t('dashboard.privacy_guard', 'Privacy guard'),
-      value: t('dashboard.enabled', 'Enabled'),
-      detail: t('dashboard.privacy_guard_desc', 'Role-based navigation and tenant isolation are active.'),
-      icon: ShieldCheck,
-      tone: 'border-violet-200 bg-violet-50 text-violet-700',
-    },
-  ];
 
   return (
     <div className="space-y-6">
-      {/* Executive header */}
-      <section className={`relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br ${roleTone.accent} p-6 text-white shadow-xl ${roleTone.ring}`}>
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.28),transparent_34%),radial-gradient(circle_at_bottom_left,rgba(15,23,42,0.22),transparent_32%)]" />
-        <div className="relative flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/15 text-2xl font-bold shadow-lg backdrop-blur">
-              {initials || 'U'}
-            </div>
-            <div>
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-white/90 backdrop-blur">
-                  {t('dashboard.role_view', '{{role}} Dashboard', { role: roleTitle })}
-                </span>
-                <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white/80">
-                  {t('dashboard.secure_workspace', 'Secure clinical workspace')}
-                </span>
-              </div>
-              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                {t('dashboard.welcome', 'Welcome')}, {honorific}{displayName || t('dashboard.team_member', 'Team member')}
-              </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-white/80">
-                {t('dashboard.professional_subtitle', 'Your role-based command center for patient care, operations, finance, and follow-up work.')}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[auto_auto_auto]">
-            <button
-              onClick={() => loadDashboardData('refresh')}
-              disabled={refreshing}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 shadow-lg shadow-slate-900/10 transition hover:-translate-y-0.5 hover:bg-white/95 disabled:cursor-not-allowed disabled:opacity-70"
-            >
-              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-              {refreshing ? t('common.refreshing', 'Refreshing...') : t('common.refresh', 'Refresh')}
-            </button>
-            <div className="rounded-2xl border border-white/20 bg-white/15 px-4 py-3 backdrop-blur">
-              <p className="text-xs font-medium text-white/70">{t('common.today', 'Today')}</p>
-              <p className="mt-1 text-sm font-bold capitalize text-white">{today}</p>
-            </div>
-            <div className="rounded-2xl border border-white/20 bg-white/15 p-2 backdrop-blur">
-              <NotificationPanel />
-            </div>
-          </div>
+      {/* Compact header — refresh + date */}
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
+            {t('dashboard.welcome', 'Welcome')}, {honorific}{displayName || t('dashboard.team_member', 'Team member')}
+          </h1>
+          <p className="mt-1 text-sm capitalize text-slate-500 dark:text-slate-400">{today}</p>
         </div>
-      </section>
+        <div className="flex items-center gap-2">
+          <NotificationPanel />
+          <button
+            onClick={() => loadDashboardData('refresh')}
+            disabled={refreshing}
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-sky-300 hover:text-sky-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-sky-600"
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? t('common.refreshing', 'Refreshing...') : t('common.refresh', 'Refresh')}
+          </button>
+        </div>
+      </div>
 
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -597,88 +534,6 @@ export default function DashboardPage() {
           </button>
         </div>
       )}
-
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {workspaceHealth.map((item) => {
-          const Icon = item.icon;
-          return (
-            <div key={item.label} className="group rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm shadow-slate-200/70 backdrop-blur transition hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900/80 dark:shadow-black/20">
-              <div className="flex items-start gap-3">
-                <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ${item.tone} shadow-sm`}>
-                  <Icon className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{item.label}</p>
-                  <p className="mt-1 text-lg font-black text-slate-950 dark:text-white">{item.value}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{item.detail}</p>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </section>
-
-
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="rounded-[1.5rem] border border-slate-200/70 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-                {t('dashboard.today_focus', 'Today\'s focus')}
-              </p>
-              <h2 className="mt-2 text-xl font-black text-slate-950 dark:text-white">
-                {role === 'PATIENT'
-                  ? t('dashboard.focus_patient', 'Stay informed and prepared')
-                  : role === 'ACCOUNTANT'
-                    ? t('dashboard.focus_accountant', 'Protect cash flow')
-                    : role === 'LABORATORY_STAFF'
-                      ? t('dashboard.focus_lab', 'Keep diagnostics moving')
-                      : t('dashboard.focus_clinical', 'Keep care on schedule')}
-              </h2>
-            </div>
-            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border ${roleTone.badge}`}>
-              <Activity className="h-6 w-6" />
-            </div>
-          </div>
-          <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            {t('dashboard.today_focus_desc', 'Prioritize the work queue, review exceptions, and use quick actions to complete the next task without leaving the dashboard.')}
-          </p>
-        </div>
-
-        <div className="rounded-[1.5rem] border border-slate-200/70 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-            {t('dashboard.operational_snapshot', 'Operational snapshot')}
-          </p>
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-950/60">
-              <p className="text-xs text-slate-500 dark:text-slate-400">{t('dashboard.open_work', 'Open work')}</p>
-              <p className="mt-1 text-2xl font-black text-slate-950 dark:text-white">{criticalCount}</p>
-            </div>
-            <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-950/60">
-              <p className="text-xs text-slate-500 dark:text-slate-400">{t('dashboard.quick_actions', 'Quick Actions')}</p>
-              <p className="mt-1 text-2xl font-black text-slate-950 dark:text-white">{quickActions.length}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-[1.5rem] border border-slate-200/70 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-            {t('dashboard.compliance_posture', 'Compliance posture')}
-          </p>
-          <div className="mt-4 space-y-3">
-            {[
-              t('dashboard.compliance_rbac', 'Role-based access active'),
-              t('dashboard.compliance_tenant', 'Tenant-scoped workspace'),
-              t('dashboard.compliance_audit', 'Audit trail visible'),
-            ].map((item) => (
-              <div key={item} className="flex items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-200">
-                <CheckCircle2 className="h-4 w-4" />
-                {item}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* Quick Actions Panel */}
       {quickActions.length > 0 && (
