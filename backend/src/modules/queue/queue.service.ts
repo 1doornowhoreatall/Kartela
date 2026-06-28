@@ -147,6 +147,131 @@ export class QueueService {
   }
 
   /**
+   * Get waiting room analytics for charts.
+   * Computes avg wait time (CHECKED_IN → IN_CONSULTATION) by hour,
+   * queue length by hour, and a 7-day heatmap of peak hours.
+   */
+  async getQueueAnalytics(tenantId: string, dateStr?: string): Promise<any> {
+    const date = dateStr ? new Date(dateStr) : new Date();
+    const startOfDay = new Date(date);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    // Fetch status history for current day's appointments
+    const historyRecords = await this.prisma.appointmentStatusHistory.findMany({
+      where: {
+        tenant_id: tenantId,
+        changed_at: { gte: startOfDay, lte: endOfDay },
+      },
+      orderBy: [{ changed_at: 'asc' }],
+    });
+
+    // Compute avg wait time by hour: CHECKED_IN → IN_CONSULTATION
+    const waitTimeByHour: { hour: string; avg_wait_min: number; queue_length: number }[] = [];
+    const hourBuckets: Record<number, { waits: number[]; queueLen: number }> = {};
+    for (let h = 7; h <= 20; h++) {
+      hourBuckets[h] = { waits: [], queueLen: 0 };
+    }
+
+    // Group history by appointment
+    const apptHistory: Record<string, { checkedInAt?: Date; inConsultAt?: Date }> = {};
+    for (const rec of historyRecords) {
+      if (!apptHistory[rec.appointment_id]) {
+        apptHistory[rec.appointment_id] = {};
+      }
+      if (rec.to_status === 'CHECKED_IN') {
+        apptHistory[rec.appointment_id].checkedInAt = rec.changed_at;
+      }
+      if (rec.to_status === 'IN_CONSULTATION') {
+        apptHistory[rec.appointment_id].inConsultAt = rec.changed_at;
+      }
+    }
+
+    // Calculate wait times
+    for (const [apptId, times] of Object.entries(apptHistory)) {
+      if (times.checkedInAt && times.inConsultAt) {
+        const waitMin = Math.round((times.inConsultAt.getTime() - times.checkedInAt.getTime()) / 60000);
+        const hour = times.checkedInAt.getHours();
+        if (hourBuckets[hour]) {
+          hourBuckets[hour].waits.push(waitMin);
+        }
+      }
+    }
+
+    // Count appointments per hour for queue length (from the day's appointments)
+    const dayAppts = await this.prisma.appointment.findMany({
+      where: {
+        tenant_id: tenantId,
+        scheduled_at: { gte: startOfDay, lte: endOfDay },
+        status: { not: 'CANCELLED' },
+      },
+      select: { scheduled_at: true, status: true },
+    });
+
+    for (const apt of dayAppts) {
+      const hour = apt.scheduled_at.getHours();
+      if (hourBuckets[hour]) {
+        hourBuckets[hour].queueLen += 1;
+      }
+    }
+
+    for (let h = 7; h <= 20; h++) {
+      const bucket = hourBuckets[h];
+      waitTimeByHour.push({
+        hour: `${String(h).padStart(2, '0')}:00`,
+        avg_wait_min: bucket.waits.length > 0
+          ? Math.round(bucket.waits.reduce((a, b) => a + b, 0) / bucket.waits.length)
+          : 0,
+        queue_length: bucket.queueLen,
+      });
+    }
+
+    // Compute overall avg wait
+    const allWaits = Object.values(hourBuckets).flatMap((b) => b.waits);
+    const overallAvgWait = allWaits.length > 0
+      ? Math.round(allWaits.reduce((a, b) => a + b, 0) / allWaits.length)
+      : 0;
+
+    // Compute heatmap: appointments per day/hour over last 7 days
+    const heatmap: { day: string; hour: string; value: number }[] = [];
+    const dayNames = ['E diel', 'E hënë', 'E martë', 'E mërkurë', 'E enjte', 'E premte', 'E shtunë'];
+    for (let dayOffset = 6; dayOffset >= 0; dayOffset--) {
+      const d = new Date(date);
+      d.setDate(d.getDate() - dayOffset);
+      const dayStart = new Date(d);
+      dayStart.setHours(0, 0, 0, 0);
+      const dayEnd = new Date(d);
+      dayEnd.setHours(23, 59, 59, 999);
+
+      const dayApptsForHeat = await this.prisma.appointment.findMany({
+        where: {
+          tenant_id: tenantId,
+          scheduled_at: { gte: dayStart, lte: dayEnd },
+          status: { not: 'CANCELLED' },
+        },
+        select: { scheduled_at: true },
+      });
+
+      const hourCounts: Record<string, number> = {};
+      for (const apt of dayApptsForHeat) {
+        const h = `${String(apt.scheduled_at.getHours()).padStart(2, '0')}:00`;
+        hourCounts[h] = (hourCounts[h] || 0) + 1;
+      }
+
+      for (const [hour, count] of Object.entries(hourCounts)) {
+        heatmap.push({ day: dayNames[d.getDay()], hour, value: count });
+      }
+    }
+
+    return {
+      waitTimeByHour,
+      heatmap,
+      overallAvgWait,
+    };
+  }
+
+  /**
    * Update appointment status with validation.
    */
   async updateStatus(

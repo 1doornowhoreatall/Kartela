@@ -75,7 +75,8 @@
     "sms": "SMS",
     "subscription": "Abonimi",
     "telemedicine": "Telemedicina",
-    "users": "Menaxhimi i stafit"
+    "users": "Menaxhimi i stafit",
+    "recall": "Rikujtimi"
   },
   "login": {
     "signin": "Hyni në llogari",
@@ -1558,5 +1559,41 @@
     "laboratory_staff": "Staf Laboratori",
     "super_admin": "Super Admin",
     "patient": "Pacient"
-  }
+  },
+  "recall": {
+    "title": "Rikujtim Pacientësh",
+    "subtitle": "Pacientë që kanë kaluar afatin e kontrollit të fundit dhe duhen kujtuar.",
+    "eyebrow": "Menaxhimi i rikujtave",
+    "total_due": "Pacientë për rikujtim",
+    "avg_days": "Mesatarja e ditëve",
+    "selected": "Të zgjedhur",
+    "send_reminders": "Dërgo Rikujtaret",
+    "sending": "Duke dërguar...",
+    "send_success": "{{count}} rikujtesa u dërgua me sukses.",
+    "send_partial": "{{count}} dështuan.",
+    "send_failed": "Dërgimi i rikujtave dështoi.",
+    "fetch_failed": "Ndodhi një gabim gjatë marrjes së pacientëve.",
+    "select_at_least": "Ju lutemi zgjidhni të paktën një pacient.",
+    "no_patients": "Nuk ka pacientë për rikujtim në këtë moment.",
+    "due_list": "Lista e pacientëve për rikujtim",
+    "select_all": "Zgjidh të gjithë",
+    "deselect_all": "Çzgjidh të gjithë",
+    "col_patient": "Pacienti",
+    "col_doctor": "Doktori",
+    "col_last_visit": "Vizita e fundit",
+    "col_days": "Ditë nga vizita",
+    "col_contact": "Kontakti",
+    "days": "ditë",
+    "channel_in_app": "Njoftim në aplikacion",
+    "channel_sms": "SMS",
+    "channel_both": "SMS + Njoftim",
+    "last_result": "Rezultati i fundit",
+    "total_processed": "Total: {{n}}",
+    "sent_count": "Të dërguara: {{n}}",
+    "failed_count": "Të dështuara: {{n}}",
+    "footer_info": "Pacientët shfaqen kur kanë kaluar më shumë se {{days}} ditë nga vizita e fundit e përfunduar. Pragu mund të konfigurohet në cilësimet e tenantit."
+  },
+  "recurring": "Takime të Përsëritura",
+  "intake": "Formularë Intake",
+  "payment_plans": "Plan Pagese"
 }

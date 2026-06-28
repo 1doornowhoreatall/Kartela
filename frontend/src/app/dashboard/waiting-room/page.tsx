@@ -1,8 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import apiClient, { getTenantId } from '@/lib/api-client';
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  LineChart, Line, Legend, AreaChart, Area,
+} from 'recharts';
 
 interface QueueItem {
   id: string;
@@ -29,6 +32,18 @@ interface QueueStats {
   next_available?: string;
 }
 
+interface WaitTimeData {
+  hour: string;
+  avg_wait_min: number;
+  queue_length: number;
+}
+
+interface HeatmapData {
+  hour: string;
+  day: string;
+  value: number;
+}
+
 const statusLabels: Record<string, string> = {
   BOOKED: 'Rezervuar',
   CHECKED_IN: 'E regjistruar',
@@ -47,12 +62,17 @@ const statusColors: Record<string, string> = {
   CANCELLED: 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-500',
 };
 
+const ALBANIAN_DAYS = ['E diel', 'E hënë', 'E martë', 'E mërkurë', 'E enjte', 'E premte', 'E shtunë'];
+
 export default function WaitingRoomPage() {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [stats, setStats] = useState<QueueStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
-  const [filterDoctor, setFilterDoctor] = useState<string>('');
+  const [filterDoctor, setFilterDoctorId] = useState<string>('');
+  const [waitTimeData, setWaitTimeData] = useState<WaitTimeData[]>([]);
+  const [heatmapData, setHeatmapData] = useState<HeatmapData[]>([]);
+  const [overallAvgWait, setOverallAvgWait] = useState<number>(0);
   const refreshInterval = 30000; // 30 seconds
 
   const loadQueue = useCallback(async () => {
@@ -75,14 +95,71 @@ export default function WaitingRoomPage() {
     }
   }, [selectedDate]);
 
+  // Load analytics data (wait times from appointment_status_history)
+  const loadAnalytics = useCallback(async () => {
+    try {
+      // Fetch analytics from the dedicated endpoint
+      const res = await apiClient.get('/queue/analytics', { params: { date: selectedDate } });
+      const data = res.data?.data || res.data || {};
+      setWaitTimeData(data.waitTimeByHour || []);
+      setHeatmapData(data.heatmap || []);
+      setOverallAvgWait(data.overallAvgWait || 0);
+    } catch (err) {
+      // Fallback: compute from queue data if endpoint not available
+      console.warn('Analytics endpoint unavailable, computing from queue data');
+      computeAnalyticsFromQueue();
+    }
+  }, [selectedDate]);
+
+  const computeAnalyticsFromQueue = () => {
+    // Compute wait time by hour from queue items that have checked_in_at
+    const hourMap: Record<number, { total: number; count: number; queueLen: number }> = {};
+    for (let h = 7; h <= 20; h++) {
+      hourMap[h] = { total: 0, count: 0, queueLen: 0 };
+    }
+
+    queue.forEach((item) => {
+      if (item.checked_in_at && item.wait_time_minutes > 0) {
+        const hour = new Date(item.checked_in_at).getHours();
+        if (hourMap[hour]) {
+          hourMap[hour].total += item.wait_time_minutes;
+          hourMap[hour].count += 1;
+        }
+      }
+      const schedHour = new Date(item.scheduled_at).getHours();
+      if (hourMap[schedHour]) {
+        hourMap[schedHour].queueLen += 1;
+      }
+    });
+
+    const chartData: WaitTimeData[] = Object.entries(hourMap).map(([hour, val]) => ({
+      hour: `${hour}:00`,
+      avg_wait_min: val.count > 0 ? Math.round(val.total / val.count) : 0,
+      queue_length: val.queueLen,
+    }));
+    setWaitTimeData(chartData);
+
+    // Compute overall avg
+    const totalWait = queue.reduce((sum, q) => sum + (q.wait_time_minutes || 0), 0);
+    const checkedInCount = queue.filter(q => q.checked_in_at).length;
+    setOverallAvgWait(checkedInCount > 0 ? Math.round(totalWait / checkedInCount) : 0);
+  };
+
   useEffect(() => {
     const load = async () => {
       setLoading(true);
-      await Promise.all([loadQueue(), loadStats()]);
+      await Promise.all([loadQueue(), loadStats(), loadAnalytics()]);
       setLoading(false);
     };
     load();
-  }, [loadQueue, loadStats]);
+  }, [loadQueue, loadStats, loadAnalytics]);
+
+  // Re-compute analytics when queue changes (fallback mode)
+  useEffect(() => {
+    if (waitTimeData.length === 0 && queue.length > 0) {
+      computeAnalyticsFromQueue();
+    }
+  }, [queue]);
 
   // Auto-refresh
   useEffect(() => {
@@ -96,7 +173,7 @@ export default function WaitingRoomPage() {
   const handleStatusUpdate = async (id: string, action: string) => {
     try {
       await apiClient.post(`/queue/${id}/${action}`);
-      await Promise.all([loadQueue(), loadStats()]);
+      await Promise.all([loadQueue(), loadStats(), loadAnalytics()]);
     } catch (err: any) {
       alert(err.response?.data?.message || 'Operacioni dështoi');
     }
@@ -105,6 +182,42 @@ export default function WaitingRoomPage() {
   const formatTime = (dateStr: string) => {
     return new Date(dateStr).toLocaleTimeString('sq-AL', { hour: '2-digit', minute: '2-digit' });
   };
+
+  // Prepare heatmap matrix for display
+  const heatmapMatrix = useMemo(() => {
+    const matrix: Record<string, Record<string, number>> = {};
+    heatmapData.forEach((d) => {
+      if (!matrix[d.day]) matrix[d.day] = {};
+      matrix[d.day][d.hour] = d.value;
+    });
+    return matrix;
+  }, [heatmapData]);
+
+  const heatmapHours = useMemo(() => {
+    const hours = new Set<string>();
+    heatmapData.forEach((d) => hours.add(d.hour));
+    return Array.from(hours).sort();
+  }, [heatmapData]);
+
+  const heatmapDays = useMemo(() => {
+    const days = new Set<string>();
+    heatmapData.forEach((d) => days.add(d.day));
+    return Array.from(days);
+  }, [heatmapData]);
+
+  const getHeatColor = (value: number, max: number) => {
+    if (max === 0 || value === 0) return 'bg-slate-100 dark:bg-slate-800';
+    const intensity = value / max;
+    if (intensity > 0.8) return 'bg-red-500 text-white';
+    if (intensity > 0.6) return 'bg-orange-400 text-white';
+    if (intensity > 0.4) return 'bg-amber-300 text-slate-800';
+    if (intensity > 0.2) return 'bg-yellow-200 text-slate-700';
+    return 'bg-green-200 text-slate-700';
+  };
+
+  const maxHeatValue = useMemo(() => {
+    return Math.max(...heatmapData.map((d) => d.value), 1);
+  }, [heatmapData]);
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
@@ -122,7 +235,7 @@ export default function WaitingRoomPage() {
             className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm"
           />
           <button
-            onClick={() => { loadQueue(); loadStats(); }}
+            onClick={() => { loadQueue(); loadStats(); loadAnalytics(); }}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm font-medium"
           >
             Rifresko
@@ -153,9 +266,9 @@ export default function WaitingRoomPage() {
             <p className="text-2xl font-bold text-red-600">{stats.no_shows}</p>
             <p className="text-xs text-slate-500 dark:text-slate-400">Nuk u paraqit</p>
           </div>
-          <div className="bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 p-4 text-center">
-            <p className="text-2xl font-bold text-slate-600">{stats.avg_wait_minutes}m</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Mesatarja</p>
+          <div className="bg-white dark:bg-slate-800 rounded-lg border border-sky-200 dark:border-sky-800 p-4 text-center">
+            <p className="text-2xl font-bold text-sky-600">{overallAvgWait || stats.avg_wait_minutes}m</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Mesatarja e pritjes</p>
           </div>
           <div className="bg-white dark:bg-slate-800 rounded-lg border border-blue-200 dark:border-blue-800 p-4 text-center">
             <p className="text-2xl font-bold text-blue-600">{stats.cancelled}</p>
@@ -163,6 +276,114 @@ export default function WaitingRoomPage() {
           </div>
         </div>
       )}
+
+      {/* Analytics Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        {/* Average Wait Time Chart */}
+        <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1">Koha Mesatare e Pritjes</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">CHECKED_IN → IN_CONSULTATION (minuta sipas orës)</p>
+          {waitTimeData.length > 0 ? (
+            <ResponsiveContainer width="100%" height={220}>
+              <AreaChart data={waitTimeData} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="waitGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.4} />
+                    <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="hour" tick={{ fontSize: 10 }} stroke="#94a3b8" />
+                <YAxis tick={{ fontSize: 10 }} stroke="#94a3b8" unit=" min" />
+                <Tooltip
+                  contentStyle={{ fontSize: 12, borderRadius: 8 }}
+                  formatter={(value: number) => [`${value} min`, 'Kohë mesatare']}
+                />
+                <Area type="monotone" dataKey="avg_wait_min" stroke="#0ea5e9" fill="url(#waitGrad)" strokeWidth={2} name="Kohë mesatare (min)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-[220px] flex items-center justify-center text-slate-400 text-sm">
+              Nuk ka të dhëna për këtë ditë
+            </div>
+          )}
+        </div>
+
+        {/* Queue Length by Hour */}
+        <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1">Gjatësia e Radhës sipas Orës</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Numri i pacientëve në radhë për çdo orë</p>
+          {waitTimeData.length > 0 ? (
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={waitTimeData} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="hour" tick={{ fontSize: 10 }} stroke="#94a3b8" />
+                <YAxis tick={{ fontSize: 10 }} stroke="#94a3b8" />
+                <Tooltip
+                  contentStyle={{ fontSize: 12, borderRadius: 8 }}
+                  formatter={(value: number) => [`${value} pacientë`, 'Gjatësia e radhës']}
+                />
+                <Bar dataKey="queue_length" fill="#6366f1" radius={[4, 4, 0, 0]} name="Pacientë në radhë" />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-[220px] flex items-center justify-center text-slate-400 text-sm">
+              Nuk ka të dhëna për këtë ditë
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Peak Hours Heatmap */}
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 mb-6">
+        <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1">Harta e Orëve Më të Ngarkuara (Peak Hours)</h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Intensiteti i radhës sipas ditës dhe orës — ngjyrë më e fortë = më shumë pacientë</p>
+
+        {heatmapData.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr>
+                  <th className="px-2 py-1 text-left text-slate-500 dark:text-slate-400 font-medium">Dita</th>
+                  {heatmapHours.map((h) => (
+                    <th key={h} className="px-2 py-1 text-center text-slate-500 dark:text-slate-400 font-medium">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {heatmapDays.map((day) => (
+                  <tr key={day} className="border-t border-slate-100 dark:border-slate-700">
+                    <td className="px-2 py-1.5 font-medium text-slate-700 dark:text-slate-300">{day}</td>
+                    {heatmapHours.map((hour) => {
+                      const val = heatmapMatrix[day]?.[hour] || 0;
+                      return (
+                        <td key={hour} className="px-1 py-1">
+                          <div className={'rounded-md text-center py-1.5 font-semibold ' + getHeatColor(val, maxHeatValue)}>
+                            {val > 0 ? val : '—'}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {/* Legend */}
+            <div className="flex items-center gap-2 mt-3 text-[10px] text-slate-500 dark:text-slate-400">
+              <span>Ulët:</span>
+              <span className="px-2 py-0.5 rounded bg-green-200 text-slate-700">1-20%</span>
+              <span className="px-2 py-0.5 rounded bg-yellow-200 text-slate-700">20-40%</span>
+              <span className="px-2 py-0.5 rounded bg-amber-300 text-slate-800">40-60%</span>
+              <span className="px-2 py-0.5 rounded bg-orange-400 text-white">60-80%</span>
+              <span className="px-2 py-0.5 rounded bg-red-500 text-white">80-100%</span>
+            </div>
+          </div>
+        ) : (
+          <div className="h-32 flex items-center justify-center text-slate-400 text-sm">
+            Nuk ka të dhëna historike për hartën e ngjarjeve. Të dhënat do të shfaqen pas disa ditëve pune.
+          </div>
+        )}
+      </div>
 
       {/* Queue Table */}
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -189,7 +410,7 @@ export default function WaitingRoomPage() {
               ) : queue.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
-                    Ka takime për këtë ditë.
+                    Nuk ka takime për këtë ditë.
                   </td>
                 </tr>
               ) : (

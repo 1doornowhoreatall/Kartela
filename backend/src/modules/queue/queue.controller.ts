@@ -66,6 +66,16 @@ export class QueueController {
     return this.queueService.updateStatus(tenantId, id, 'COMPLETED');
   }
 
+  /** Get waiting room analytics: avg wait time by hour, queue length heatmap */
+  @Get('analytics')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  async getQueueAnalytics(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Query('date') date?: string,
+  ) {
+    return this.queueService.getQueueAnalytics(tenantId, date);
+  }
+
   /** Mark as no-show (BOOKED → NO_SHOW) */
   @Post(':id/noshow')
   @Roles(UserRole.CLINIC_OWNER, UserRole.RECEPTIONIST, UserRole.NURSE)

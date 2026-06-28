@@ -115,6 +115,15 @@ export class PatientController {
     return this.patientService.addVitalSigns(tenantId, id, dto, userId);
   }
 
+  @Get(':id/visits')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  async getVisits(
+    @CurrentUser() user: any,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.patientService.getVisits(user.tenant_id, id, user);
+  }
+
   @Get(':id/export')
   @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SUPER_ADMIN, UserRole.PATIENT)
   async exportPatientData(

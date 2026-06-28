@@ -195,8 +195,15 @@ model Tenant {
   doctor_availabilities DoctorAvailability[] @relation("TenantAvailabilities")
   doctor_time_offs      DoctorTimeOff[]    @relation("TenantTimeOffs")
   doctor_breaks        DoctorBreak[]      @relation("TenantBreaks")
+  recurring_appointments RecurringAppointment[]
+  intake_forms         PatientIntakeForm[]
+  payment_plans        InvoicePaymentPlan[]
+  recall_logs          RecallLog[]
 
   preferred_paper  String             @default("A4") // "A4" | "A5" | "THERMAL_80MM" — per-clinic print preference
+
+  // Recall/Reminder configuration
+  recall_days      Int                @default(90) // Days after last completed appointment to consider patient due for recall
 
   @@map("tenants")
 }
@@ -233,6 +240,7 @@ model User {
   ordered_labs       LabOrder[]         @relation("LabOrdersCreated")
   ordered_images     ImagingOrder[]     @relation("ImagingOrdersCreated")
   appointments       Appointment[]      @relation("DoctorAppointments")
+  recurring_appointments RecurringAppointment[] @relation("DoctorRecurringAppointments")
   notifications      Notification[]
   notification_preference NotificationPreference?
   inventory_movements InventoryMovement[]
@@ -295,6 +303,9 @@ model Patient {
   imaging_orders           ImagingOrder[]
   invoices                 Invoice[]
   documents                Document[]
+  intake_forms             PatientIntakeForm[]
+  recurring_appointments   RecurringAppointment[]
+  recall_logs              RecallLog[]
 
   @@unique([tenant_id, national_id])
   @@index([tenant_id])
@@ -374,6 +385,8 @@ model Appointment {
   lab_orders       LabOrder[]
   invoices         Invoice[]
   tele_session     TelemedicineSession?
+  recurring_appointment_id String?
+  recurring_appointment RecurringAppointment? @relation(fields: [recurring_appointment_id], references: [id], onDelete: SetNull)
 
   @@index([tenant_id])
   @@index([tenant_id, status])
@@ -667,6 +680,7 @@ model Invoice {
   appointment      Appointment?  @relation(fields: [appointment_id], references: [id])
   items            InvoiceItem[]
   payments         Payment[]
+  payment_plan     InvoicePaymentPlan?
 
   @@unique([tenant_id, invoice_number])
   @@index([tenant_id])
@@ -1040,4 +1054,129 @@ model AppointmentStatusHistory {
   @@index([appointment_id])
   @@index([tenant_id])
   @@map("appointment_status_history")
+}
+
+model RecurringAppointment {
+  id               String   @id @default(uuid())
+  tenant_id        String
+  patient_id       String
+  doctor_id        String
+  frequency        String   // WEEKLY, BIWEEKLY, MONTHLY, QUARTERLY, YEARLY
+  interval_days    Int      // computed: 7, 14, 30, 90, 365
+  start_date       DateTime // first appointment date
+  end_date         DateTime? // null = indefinite
+  occurrences      Int      @default(0) // total appointments to generate
+  generated_count  Int      @default(0) // how many already created
+  reason           String?
+  duration_minutes Int      @default(30)
+  active           Boolean  @default(true)
+  
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+  created_by       String?
+
+  tenant           Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient          Patient  @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  doctor           User     @relation("DoctorRecurringAppointments", fields: [doctor_id], references: [id], onDelete: SetNull)
+  appointments     Appointment[]
+
+  @@index([tenant_id])
+  @@index([doctor_id])
+  @@index([active])
+  @@map("recurring_appointments")
+}
+
+model PatientIntakeForm {
+  id               String   @id @default(uuid())
+  tenant_id        String
+  patient_id       String
+  appointment_id   String?
+  form_data        Json     // { chief_complaint, current_medications, allergies, medical_history, surgical_history, family_history, social_history }
+  status           String   @default("PENDING") // PENDING, COMPLETED, REVIEWED
+  completed_at     DateTime?
+  reviewed_by      String?
+  
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+  created_by       String?
+
+  tenant           Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient          Patient  @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+
+  @@index([tenant_id])
+  @@index([patient_id])
+  @@index([appointment_id])
+  @@map("patient_intake_forms")
+}
+
+model InvoicePaymentPlan {
+  id               String   @id @default(uuid())
+  tenant_id        String
+  invoice_id       String
+  total_amount     Decimal  @db.Decimal(12, 2)
+  installments     Int      // number of payments
+  installment_amount Decimal @db.Decimal(12, 2)
+  paid_installments Int     @default(0)
+  next_due_date    DateTime
+  status           String   @default("ACTIVE") // ACTIVE, COMPLETED, DEFAULTED, CANCELLED
+  
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+  created_by       String?
+
+  tenant           Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  invoice          Invoice  @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  payments         PaymentPlanInstallment[]
+
+  @@unique([invoice_id])
+
+  @@index([tenant_id])
+  @@index([invoice_id])
+  @@index([status])
+  @@map("invoice_payment_plans")
+}
+
+model PaymentPlanInstallment {
+  id               String   @id @default(uuid())
+  payment_plan_id  String
+  installment_number Int
+  amount           Decimal  @db.Decimal(12, 2)
+  due_date         DateTime
+  paid_at          DateTime?
+  status           String   @default("PENDING") // PENDING, PAID, OVERDUE, CANCELLED
+  
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  payment_plan     InvoicePaymentPlan @relation(fields: [payment_plan_id], references: [id], onDelete: Cascade)
+
+  @@index([payment_plan_id])
+  @@index([due_date])
+  @@index([status])
+  @@map("payment_plan_installments")
+}
+
+/// Patient Recall Log — tracks when recall reminders are sent to patients
+/// due for follow-up checkups based on their last completed appointment.
+model RecallLog {
+  id                String    @id @default(uuid())
+  tenant_id         String
+  patient_id        String
+  doctor_id         String?          // Last attended doctor (from most recent completed appointment)
+  last_appointment_id String?        // Reference to the last completed appointment
+  last_appointment_date DateTime?    // Date of last completed appointment
+  days_since_last   Int              // Days elapsed since last completed appointment
+  recall_threshold  Int              // Configured recall_days threshold at the time of trigger
+  channel           String           // IN_APP, SMS, BOTH
+  status            String           @default("SENT") // SENT, FAILED, SUPPRESSED
+  error             String?
+  created_at        DateTime         @default(now())
+
+  tenant            Tenant           @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient           Patient          @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+
+  @@index([tenant_id])
+  @@index([patient_id])
+  @@index([created_at])
+  @@map("recall_logs")
 }

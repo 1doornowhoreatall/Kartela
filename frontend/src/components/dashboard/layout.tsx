@@ -35,6 +35,9 @@ import {
   Palette,
   Stethoscope,
   TrendingUp,
+  BellRing,
+  RefreshCw,
+  Wallet,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Logo } from '@/components/brand/logo';
@@ -83,6 +86,10 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'nav_group.management',
     items: [
+      { key: 'recall', href: '/dashboard/recall', icon: BellRing, roles: ['CLINIC_OWNER', 'DOCTOR', 'RECEPTIONIST', 'SUPER_ADMIN'] },
+      { key: 'recurring', href: '/dashboard/recurring', icon: RefreshCw, roles: ['CLINIC_OWNER', 'DOCTOR', 'RECEPTIONIST', 'SUPER_ADMIN'] },
+      { key: 'intake', href: '/dashboard/intake', icon: ClipboardList, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'SUPER_ADMIN'] },
+      { key: 'payment_plans', href: '/dashboard/payment-plans', icon: Wallet, roles: ['CLINIC_OWNER', 'ACCOUNTANT', 'SUPER_ADMIN'] },
       { key: 'billing', href: '/dashboard/billing', icon: CreditCard, roles: ['CLINIC_OWNER', 'DOCTOR', 'RECEPTIONIST', 'ACCOUNTANT', 'SUPER_ADMIN', 'PATIENT'] },
       { key: 'inventory', href: '/dashboard/inventory', icon: Package, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'ACCOUNTANT', 'SUPER_ADMIN'] },
       { key: 'reports', href: '/dashboard/reports', icon: BarChart3, roles: ['CLINIC_OWNER', 'DOCTOR', 'ACCOUNTANT', 'SUPER_ADMIN'] },

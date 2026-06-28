@@ -384,6 +384,38 @@ export class PatientService {
     return alerts;
   }
 
+  async getVisits(tenantId: string, patientId: string, user?: any) {
+    // PATIENT role can only access their own visits
+    if (user?.role === 'PATIENT' && user?.patient_id && user.patient_id !== patientId) {
+      throw new NotFoundException('The requested record was not found');
+    }
+
+    const appointments = await this.prisma.client.appointment.findMany({
+      where: {
+        tenant_id: tenantId,
+        patient_id: patientId,
+        status: 'COMPLETED',
+      },
+      orderBy: { scheduled_at: 'desc' },
+      take: 5,
+      select: {
+        id: true,
+        scheduled_at: true,
+        reason: true,
+        doctor: {
+          select: { first_name: true, last_name: true },
+        },
+      },
+    });
+
+    return appointments.map((apt) => ({
+      id: apt.id,
+      date: apt.scheduled_at,
+      doctor_name: apt.doctor ? `Dr. ${apt.doctor.first_name} ${apt.doctor.last_name}` : 'N/A',
+      type: apt.reason || 'Konsultë',
+    }));
+  }
+
   async searchByPhone(tenantId: string, phone: string) {
     return this.prisma.client.patient.findMany({
       where: {

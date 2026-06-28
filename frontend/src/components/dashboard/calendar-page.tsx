@@ -1,7 +1,19 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  closestCorners,
+  DragStartEvent,
+  DragEndEvent,
+  useDraggable,
+  useDroppable,
+} from '@dnd-kit/core';
 import { useTranslation } from 'react-i18next';
 import apiClient from '@/lib/api-client';
 import { toast } from '@/store/use-toast-store';
@@ -20,25 +32,134 @@ import {
   X,
   Trash2,
   CheckCircle,
-  HelpCircle,
   UserCheck,
   PlayCircle,
   CalendarClock,
+  GripVertical,
 } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
 
+interface Appointment {
+  id: string;
+  patient_id?: string;
+  doctor_id?: string;
+  scheduled_at: string;
+  duration_minutes: number;
+  status: string;
+  reason?: string;
+  notes?: string;
+  patient?: { full_name: string; national_id?: string; date_of_birth?: string };
+  doctor?: { first_name: string; last_name: string };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Draggable appointment pill                                         */
+/* ------------------------------------------------------------------ */
+function DraggableApptPill({ appt, lang }: { appt: Appointment; lang: string }) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: appt.id,
+    data: { appt },
+  });
+
+  const style = transform
+    ? { transform: `translate(${transform.x}px, ${transform.y}px)`, zIndex: 9999 }
+    : undefined;
+
+  const colorClass =
+    appt.status === 'COMPLETED'
+      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
+      : appt.status === 'CANCELLED'
+      ? 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400 border-red-200 dark:border-red-800'
+      : appt.status === 'CHECKED_IN'
+      ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800'
+      : 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 border-blue-200 dark:border-blue-800';
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`flex items-center gap-0.5 text-[10px] px-1 py-0.5 rounded font-medium border cursor-grab active:cursor-grabbing select-none ${colorClass} ${isDragging ? 'opacity-50' : ''}`}
+      {...listeners}
+      {...attributes}
+      title={`${formatTime(appt.scheduled_at)} - ${appt.patient?.full_name || 'Pacient'} (tërhiqe për riplanifikim)`}
+    >
+      <GripVertical className="w-2.5 h-2.5 flex-shrink-0 opacity-60" />
+      <span className="truncate">{formatTime(appt.scheduled_at)} {appt.patient?.full_name?.split(' ')[0] || ''}</span>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Droppable calendar day cell                                        */
+/* ------------------------------------------------------------------ */
+function DroppableDayCell({
+  day,
+  monthYear,
+  dayAppts,
+  isToday,
+  isSelected,
+  onSelect,
+  lang,
+  dragLoading,
+}: {
+  day: number;
+  monthYear: Date;
+  dayAppts: Appointment[];
+  isToday: boolean;
+  isSelected: boolean;
+  onSelect: (d: number) => void;
+  lang: string;
+  dragLoading: boolean;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: `day-${day}` });
+
+  return (
+    <div
+      ref={setNodeRef}
+      onClick={() => onSelect(day)}
+      className={`h-36 p-1.5 border border-slate-100 bg-white hover:bg-slate-50 dark:bg-slate-900 dark:border-slate-800 transition-all cursor-pointer relative group ${
+        isSelected ? 'ring-2 ring-indigo-500 z-10' : ''
+      } ${isOver ? 'ring-2 ring-sky-400 bg-sky-50 dark:bg-sky-950/20' : ''} ${dragLoading ? 'pointer-events-none' : ''}`}
+    >
+      <span
+        className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
+          isToday ? 'bg-sky-500 text-white shadow-md' : 'text-slate-700 dark:text-slate-300'
+        }`}
+      >
+        {day}
+      </span>
+
+      <div className="mt-1 space-y-0.5 overflow-y-auto max-h-[80%] scrollbar-none">
+        {dayAppts.slice(0, 4).map((appt) => (
+          <DraggableApptPill key={appt.id} appt={appt} lang={lang} />
+        ))}
+        {dayAppts.length > 4 && (
+          <div className="text-[9px] text-slate-400 font-bold text-center">
+            + {dayAppts.length - 4} më shumë
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Main Calendar Component                                            */
+/* ------------------------------------------------------------------ */
 export default function CalendarPage() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
 
   const [loading, setLoading] = useState(true);
-  const [appointments, setAppointments] = useState<any[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [patients, setPatients] = useState<any[]>([]);
   const [doctors, setDoctors] = useState<any[]>([]);
   const [error, setError] = useState('');
+  const [dragLoading, setDragLoading] = useState(false);
+  const [activeDragAppt, setActiveDragAppt] = useState<Appointment | null>(null);
 
-  // Calendar view states — separate displayed month from selected day
+  // Calendar view states
   const [view, setView] = useState<'month' | 'day'>('month');
   const [displayedMonth, setDisplayedMonth] = useState(() => {
     const now = new Date();
@@ -78,8 +199,13 @@ export default function CalendarPage() {
   const [rescheduleSubmitting, setRescheduleSubmitting] = useState(false);
   const [rescheduleError, setRescheduleError] = useState('');
 
+  // DnD sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
+  );
+
   // Fetch all initial data
-  async function fetchCalendarData() {
+  const fetchCalendarData = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
@@ -100,20 +226,15 @@ export default function CalendarPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [t]);
 
   useEffect(() => {
     fetchCalendarData();
-  }, []);
+  }, [fetchCalendarData]);
 
   // Helpers for calendar calculation
-  const getDaysInMonth = (date: Date) => {
-    return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-  };
-
-  const getFirstDayOfMonth = (date: Date) => {
-    return new Date(date.getFullYear(), date.getMonth(), 1).getDay();
-  };
+  const getDaysInMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  const getFirstDayOfMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth(), 1).getDay();
 
   const handlePrevMonth = () => {
     setDisplayedMonth(new Date(displayedMonth.getFullYear(), displayedMonth.getMonth() - 1, 1));
@@ -136,6 +257,55 @@ export default function CalendarPage() {
     setDisplayedMonth(new Date(today.getFullYear(), today.getMonth(), 1));
   };
 
+  // Drag handlers
+  const handleDragStart = (event: DragStartEvent) => {
+    const { active } = event;
+    const appt = appointments.find((a) => a.id === active.id);
+    if (appt) setActiveDragAppt(appt);
+  };
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+    setActiveDragAppt(null);
+
+    if (!over) return;
+
+    const apptId = active.id as string;
+    const targetDay = over.id as string;
+
+    if (!targetDay.startsWith('day-')) return;
+
+    const dayNum = parseInt(targetDay.replace('day-', ''), 10);
+    if (isNaN(dayNum)) return;
+
+    const appt = appointments.find((a) => a.id === apptId);
+    if (!appt) return;
+
+    // Build new scheduled_at: same time, new date
+    const oldDate = new Date(appt.scheduled_at);
+    const newDate = new Date(displayedMonth.getFullYear(), displayedMonth.getMonth(), dayNum,
+      oldDate.getHours(), oldDate.getMinutes(), 0, 0);
+
+    // Don't reschedule if same day
+    const oldDay = new Date(oldDate.getFullYear(), oldDate.getMonth(), oldDate.getDate()).toDateString();
+    const newDay = newDate.toDateString();
+    if (oldDay === newDay) return;
+
+    try {
+      setDragLoading(true);
+      await apiClient.post(`/appointments/${apptId}/reschedule`, {
+        scheduled_at: newDate.toISOString(),
+        duration_minutes: appt.duration_minutes,
+      });
+      toast.success(t('calendar.reschedule_success', 'Takimi u riplanifikua me sukses'));
+      await fetchCalendarData();
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || t('calendar.reschedule_error', 'Dështoi riplanifikimi'));
+    } finally {
+      setDragLoading(false);
+    }
+  };
+
   // Create Appointment
   const handleBookSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,20 +326,11 @@ export default function CalendarPage() {
       await apiClient.post('/appointments', payload);
 
       setIsBookModalOpen(false);
-      setBookForm({
-        ...bookForm,
-        patient_id: '',
-        doctor_id: '',
-        reason: '',
-        notes: '',
-      });
-
+      setBookForm({ ...bookForm, patient_id: '', doctor_id: '', reason: '', notes: '' });
       fetchCalendarData();
     } catch (err: any) {
       const msg = err.response?.data?.message;
-      setSubmitError(
-        Array.isArray(msg) ? msg.join(', ') : msg || t('calendar.failed_book')
-      );
+      setSubmitError(Array.isArray(msg) ? msg.join(', ') : msg || t('calendar.failed_book'));
     } finally {
       setSubmitting(false);
     }
@@ -180,32 +341,28 @@ export default function CalendarPage() {
     try {
       setUpdatingStatus(true);
       await apiClient.post(`/appointments/${apptId}/status`, { status: newStatus });
-      toast.success(t('calendar.status_updated', 'Appointment status updated'));
+      toast.success(t('calendar.status_updated', 'Statusi i takimit u përditësua'));
       setSelectedAppt(null);
       await fetchCalendarData();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('calendar.status_update_error', 'Failed to update status'));
+      toast.error(err.response?.data?.message || t('calendar.status_update_error', 'Dështoi përditësimi i statusit'));
     } finally {
       setUpdatingStatus(false);
     }
   };
 
   const statusWorkflow = [
-    { status: 'BOOKED', label: t('calendar.booked', 'Booked'), icon: CalendarIcon },
-    { status: 'CHECKED_IN', label: t('calendar.check_in', 'Check in'), icon: UserCheck },
-    { status: 'IN_CONSULTATION', label: t('calendar.consultation', 'Consultation'), icon: PlayCircle },
-    { status: 'COMPLETED', label: t('calendar.complete', 'Complete'), icon: CheckCircle },
+    { status: 'BOOKED', label: t('calendar.booked', 'Rezervuar'), icon: CalendarIcon },
+    { status: 'CHECKED_IN', label: t('calendar.check_in', 'Regjistrim'), icon: UserCheck },
+    { status: 'IN_CONSULTATION', label: t('calendar.consultation', 'Konsultim'), icon: PlayCircle },
+    { status: 'COMPLETED', label: t('calendar.complete', 'Kryer'), icon: CheckCircle },
   ];
 
   const terminalStatuses = new Set(['COMPLETED', 'CANCELLED', 'NO_SHOW']);
-  const nextStatus = (status: string) => {
-    const index = statusWorkflow.findIndex((step) => step.status === status);
-    if (index < 0 || index >= statusWorkflow.length - 1) return null;
-    return statusWorkflow[index + 1];
-  };
 
   const QuickStatusButton = ({ appt }: { appt: any }) => {
-    const next = nextStatus(appt.status);
+    const index = statusWorkflow.findIndex((step) => step.status === appt.status);
+    const next = index >= 0 && index < statusWorkflow.length - 1 ? statusWorkflow[index + 1] : null;
     if (!next || terminalStatuses.has(appt.status)) return null;
     const Icon = next.icon;
     return (
@@ -252,13 +409,13 @@ export default function CalendarPage() {
         reason: rescheduleForm.reason || undefined,
       });
 
-      toast.success(t('calendar.reschedule_success', 'Appointment rescheduled'));
+      toast.success(t('calendar.reschedule_success', 'Takimi u riplanifikua me sukses'));
       setIsRescheduleOpen(false);
       setSelectedAppt(null);
       fetchCalendarData();
     } catch (err: any) {
       const msg = err.response?.data?.message;
-      setRescheduleError(Array.isArray(msg) ? msg.join(', ') : msg || t('calendar.reschedule_error', 'Failed to reschedule'));
+      setRescheduleError(Array.isArray(msg) ? msg.join(', ') : msg || t('calendar.reschedule_error', 'Dështoi riplanifikimi'));
     } finally {
       setRescheduleSubmitting(false);
     }
@@ -266,8 +423,8 @@ export default function CalendarPage() {
 
   // Delete/Cancel Appointment
   const handleDeleteAppointment = async (apptId: string) => {
-    setConfirmTitle(t('calendar.delete_title', 'Delete Appointment'));
-    setConfirmMessage(t('calendar.delete_confirm', 'Are you sure you want to delete this appointment?'));
+    setConfirmTitle(t('calendar.delete_title', 'Fshi Takimin'));
+    setConfirmMessage(t('calendar.delete_confirm', 'A jeni i sigurt që dëshironi të fshini këtë takim?'));
     setConfirmAction(() => async () => {
       try {
         setUpdatingStatus(true);
@@ -275,7 +432,7 @@ export default function CalendarPage() {
         setSelectedAppt(null);
         fetchCalendarData();
       } catch (err: any) {
-        toast.error(err.response?.data?.message || t('calendar.delete_error', 'Failed to delete appointment'));
+        toast.error(err.response?.data?.message || t('calendar.delete_error', 'Dështoi fshirja e takimit'));
       } finally {
         setUpdatingStatus(false);
       }
@@ -319,88 +476,30 @@ export default function CalendarPage() {
   const firstDay = getFirstDayOfMonth(displayedMonth);
   const monthName = displayedMonth.toLocaleString(lang === 'sq' ? 'sq' : 'en', { month: 'long', year: 'numeric' });
 
-  const calendarDays = [];
-  for (let i = 0; i < firstDay; i++) {
-    calendarDays.push(<div key={`empty-${i}`} className="h-28 bg-slate-50 border border-slate-100 opacity-40"></div>);
-  }
-  for (let day = 1; day <= daysInMonth; day++) {
-    const loopDate = new Date(displayedMonth.getFullYear(), displayedMonth.getMonth(), day);
-    const dateStr = loopDate.toDateString();
-    const dayAppts = filteredAppointments.filter((a) => new Date(a.scheduled_at).toDateString() === dateStr);
-    const isToday = new Date().toDateString() === dateStr;
-    const isSelected = selectedDate.toDateString() === dateStr;
-
-    calendarDays.push(
-      <div
-        key={`day-${day}`}
-        onClick={() => handleSelectDay(day)}
-        className={`h-28 p-2 border border-slate-100 bg-white hover:bg-slate-50 dark:hover:bg-slate-800 transition-all cursor-pointer relative group ${
-          isSelected ? 'ring-2 ring-indigo-500 z-10' : ''
-        }`}
-      >
-        <span
-          className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
-            isToday ? 'bg-sky-500 text-white shadow-md shadow-indigo-500' : 'text-slate-700'
-          }`}
-        >
-          {day}
-        </span>
-
-        <div className="mt-2 space-y-1 overflow-y-auto max-h-[70%] scrollbar-none">
-          {dayAppts.slice(0, 3).map((appt) => (
-            <div
-              key={appt.id}
-              className={`text-[10px] px-1.5 py-0.5 rounded truncate font-medium border ${
-                appt.status === 'COMPLETED'
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
-                  : appt.status === 'CANCELLED'
-                  ? 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400 border-red-200 dark:border-red-800'
-                  : appt.status === 'CHECKED_IN'
-                  ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800'
-                  : 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 border-blue-200 dark:border-blue-800'
-              }`}
-            >
-              {formatTime(appt.scheduled_at)} - {appt.patient?.full_name}
-            </div>
-          ))}
-          {dayAppts.length > 3 && (
-            <div className="text-[9px] text-slate-400 font-bold text-center">
-              + {dayAppts.length - 3} {t('calendar.more')}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
+  const dayNames = [t('calendar.sun', 'Die'), t('calendar.mon', 'Hën'), t('calendar.tue', 'Mar'), t('calendar.wed', 'Mër'), t('calendar.thu', 'Enj'), t('calendar.fri', 'Pre'), t('calendar.sat', 'Sht')];
 
   return (
     <div className="space-y-6">
-      <Breadcrumbs items={[{ label: t('calendar.title', 'Calendar') }]} />
+      <Breadcrumbs items={[{ label: t('calendar.title', 'Kalendari') }]} />
 
       {/* Top action header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1
-            className="text-2xl font-bold text-slate-900"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
-            {t('calendar.title')}
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
+            {t('calendar.title', 'Kalendari i Takimeve')}
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {view === 'month'
-              ? monthName
-              : formatDate(selectedDate)}
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            {view === 'month' ? monthName : formatDate(selectedDate)}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Doctor filter */}
           <select
             value={filterDoctorId}
             onChange={(e) => setFilterDoctorId(e.target.value)}
-            className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
           >
-            <option value="">{t('calendar.all_doctors', 'All Doctors')}</option>
+            <option value="">{t('calendar.all_doctors', 'Të gjithë mjekët')}</option>
             {doctors.map((d) => (
               <option key={d.id} value={d.id}>
                 Dr. {d.first_name} {d.last_name}
@@ -408,23 +507,22 @@ export default function CalendarPage() {
             ))}
           </select>
 
-          {/* View Toggle */}
-          <div className="flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+          <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
             <button
               onClick={() => setView('month')}
               className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                view === 'month' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                view === 'month' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              {t('calendar.month_view')}
+              {t('calendar.month_view', 'Muaji')}
             </button>
             <button
               onClick={() => setView('day')}
               className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                view === 'day' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                view === 'day' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              {t('calendar.day_view')}
+              {t('calendar.day_view', 'Dita')}
             </button>
           </div>
 
@@ -433,7 +531,7 @@ export default function CalendarPage() {
             className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600"
           >
             <Plus className="w-4 h-4" />
-            {t('calendar.book_appointment')}
+            {t('calendar.book_appointment', '+ Rezervo Takim')}
           </button>
         </div>
       </div>
@@ -449,13 +547,10 @@ export default function CalendarPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-              {t('calendar.workflow_title', 'Appointment Workflow')}
+              {t('calendar.workflow_title', 'Rrjedha e Takimeve')}
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {t(
-                'calendar.workflow_desc',
-                'Move patients from booking to check-in, consultation, and completion without leaving the schedule.'
-              )}
+              {t('calendar.workflow_desc', 'Lëvizni pacientët nga rezervimi te check-in, konsultimi dhe përfundimi.')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -463,9 +558,7 @@ export default function CalendarPage() {
               const Icon = step.icon;
               return (
                 <div key={step.status} className="flex items-center gap-2">
-                  <span
-                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${getStatusColor(step.status)}`}
-                  >
+                  <span className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${getStatusColor(step.status)}`}>
                     <Icon className="h-3.5 w-3.5" />
                     {step.label}
                   </span>
@@ -477,127 +570,178 @@ export default function CalendarPage() {
         </div>
       </section>
 
-      {loading ? (
-        <div className="flex h-96 items-center justify-center">
-          <Loader2 className="w-8 h-8 text-sky-600 animate-spin" />
-        </div>
-      ) : (
-        <div className="bg-white rounded-3xl border border-slate-200/60 shadow-sm overflow-hidden">
-          {/* Navigation bar */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <CalendarIcon className="w-5 h-5 text-sky-600" />
-              <span className="font-bold text-slate-800">
-                {view === 'month'
-                  ? monthName
-                  : formatDate(selectedDate)}
-              </span>
-            </div>
+      {/* Drag-and-drop hint */}
+      <div className="bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 rounded-xl px-4 py-2.5 text-xs text-indigo-700 dark:text-indigo-300 flex items-center gap-2">
+        <GripVertical className="w-4 h-4 flex-shrink-0" />
+        <span><strong>Tërhiqni një takim dhe lëreni në një ditë tjetër</strong> për ta riplanifikuar menjëherë. Koha e takitive mbahet e njëjtë.</span>
+      </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                onClick={view === 'month' ? handlePrevMonth : () => setSelectedDate(new Date(selectedDate.getTime() - 86400000))}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 transition-colors"
-                aria-label={view === 'month' ? t('calendar.prev_month', 'Previous month') : t('calendar.prev_day', 'Previous day')}
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                onClick={handleToday}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-              >
-                {t('common.today')}
-              </button>
-              <button
-                onClick={view === 'month' ? handleNextMonth : () => setSelectedDate(new Date(selectedDate.getTime() + 86400000))}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 transition-colors"
-                aria-label={view === 'month' ? t('calendar.next_month', 'Next month') : t('calendar.next_day', 'Next day')}
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+      >
+        {loading ? (
+          <div className="flex h-96 items-center justify-center">
+            <Loader2 className="w-8 h-8 text-sky-600 animate-spin" />
           </div>
+        ) : (
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/60 dark:border-slate-700 shadow-sm overflow-hidden">
+            {/* Navigation bar */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <CalendarIcon className="w-5 h-5 text-sky-600" />
+                <span className="font-bold text-slate-800 dark:text-slate-200">
+                  {view === 'month' ? monthName : formatDate(selectedDate)}
+                </span>
+              </div>
 
-          {/* Month View Grid */}
-          {view === 'month' && (
-            <div className="flex flex-col">
-              <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50">
-                {[t('calendar.sun'), t('calendar.mon'), t('calendar.tue'), t('calendar.wed'), t('calendar.thu'), t('calendar.fri'), t('calendar.sat')].map(
-                  (d, i) => (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={view === 'month' ? handlePrevMonth : () => setSelectedDate(new Date(selectedDate.getTime() - 86400000))}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 transition-colors"
+                  aria-label={t('calendar.prev_month', 'Muaji i mëparshëm')}
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={handleToday}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                >
+                  {t('common.today', 'Sot')}
+                </button>
+                <button
+                  onClick={view === 'month' ? handleNextMonth : () => setSelectedDate(new Date(selectedDate.getTime() + 86400000))}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 transition-colors"
+                  aria-label={t('calendar.next_month', 'Muaji i ardhshëm')}
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Month View Grid with Drag & Drop */}
+            {view === 'month' && (
+              <div className="flex flex-col">
+                <div className="grid grid-cols-7 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
+                  {dayNames.map((d, i) => (
                     <div key={i} className="py-2.5 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       {d}
                     </div>
-                  )
-                )}
-              </div>
-              <div className="grid grid-cols-7">{calendarDays}</div>
-            </div>
-          )}
-
-          {/* Day View list */}
-          {view === 'day' && (
-            <div className="p-6 space-y-4">
-              <h3 className="text-sm font-bold uppercase text-slate-400 tracking-wider">
-                {t('calendar.daily_schedule')}
-              </h3>
-
-              {dailyAppointments.length === 0 ? (
-                <div className="py-16 text-center text-slate-400">
-                  {t('calendar.no_appointments_day')}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {dailyAppointments.map((appt) => (
-                    <div
-                      key={appt.id}
-                      onClick={() => setSelectedAppt(appt)}
-                      className="flex items-center justify-between p-4 bg-slate-50 border border-slate-200 rounded-2xl hover:border-indigo-500 cursor-pointer transition-all"
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-xl bg-sky-50 flex items-center justify-center text-sky-600">
-                          <Stethoscope className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h4 className="font-semibold text-slate-900">{appt.patient?.full_name}</h4>
-                          <div className="flex items-center gap-3 mt-1 text-xs text-slate-500">
-                            <span className="flex items-center gap-1">
-                              <Clock className="w-3 h-3" />
-                              {formatTime(appt.scheduled_at)} ({appt.duration_minutes}m)
-                            </span>
-                            <span>&middot;</span>
-                            <span className="flex items-center gap-1">
-                              <User className="w-3 h-3" />
-                              Dr. {appt.doctor?.first_name} {appt.doctor?.last_name}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <QuickStatusButton appt={appt} />
-                        <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusColor(appt.status)}`}>
-                          {appt.status.replace('_', ' ')}
-                        </span>
-                      </div>
-                    </div>
                   ))}
                 </div>
-              )}
+                <div className="grid grid-cols-7">
+                  {/* Empty cells for days before month start */}
+                  {Array.from({ length: firstDay }).map((_, i) => (
+                    <div key={`empty-${i}`} className="h-36 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 opacity-40"></div>
+                  ))}
+                  {/* Day cells with droppable areas */}
+                  {Array.from({ length: daysInMonth }).map((_, i) => {
+                    const day = i + 1;
+                    const loopDate = new Date(displayedMonth.getFullYear(), displayedMonth.getMonth(), day);
+                    const dateStr = loopDate.toDateString();
+                    const dayAppts = filteredAppointments.filter(
+                      (a) => {
+                        const aDate = new Date(a.scheduled_at);
+                        return aDate.getFullYear() === loopDate.getFullYear() &&
+                          aDate.getMonth() === loopDate.getMonth() &&
+                          aDate.getDate() === loopDate.getDate();
+                      }
+                    );
+                    const isToday = new Date().toDateString() === dateStr;
+                    const isSelected = selectedDate.toDateString() === dateStr;
+
+                    return (
+                      <DroppableDayCell
+                        key={`day-${day}`}
+                        day={day}
+                        monthYear={displayedMonth}
+                        dayAppts={dayAppts}
+                        isToday={isToday}
+                        isSelected={isSelected}
+                        onSelect={handleSelectDay}
+                        lang={lang}
+                        dragLoading={dragLoading}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Day View list */}
+            {view === 'day' && (
+              <div className="p-6 space-y-4">
+                <h3 className="text-sm font-bold uppercase text-slate-400 tracking-wider">
+                  {t('calendar.daily_schedule', 'Takimet e ditës')}
+                </h3>
+
+                {dailyAppointments.length === 0 ? (
+                  <div className="py-16 text-center text-slate-400">
+                    {t('calendar.no_appointments_day', 'Nuk ka takime të planifikuara për këtë ditë.')}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {dailyAppointments.map((appt) => (
+                      <div
+                        key={appt.id}
+                        onClick={() => setSelectedAppt(appt)}
+                        className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl hover:border-indigo-500 cursor-pointer transition-all"
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-900/20 flex items-center justify-center text-sky-600">
+                            <Stethoscope className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <h4 className="font-semibold text-slate-900 dark:text-white">{appt.patient?.full_name}</h4>
+                            <div className="flex items-center gap-3 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                              <span className="flex items-center gap-1">
+                                <Clock className="w-3 h-3" />
+                                {formatTime(appt.scheduled_at)} ({appt.duration_minutes}m)
+                              </span>
+                              <span>·</span>
+                              <span className="flex items-center gap-1">
+                                <User className="w-3 h-3" />
+                                Dr. {appt.doctor?.first_name} {appt.doctor?.last_name}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <QuickStatusButton appt={appt} />
+                          <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusColor(appt.status)}`}>
+                            {appt.status.replace('_', ' ')}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Drag Overlay */}
+        <DragOverlay dropAnimation={null}>
+          {activeDragAppt ? (
+            <div className="bg-sky-600 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-xl flex items-center gap-2 cursor-grabbing">
+              <GripVertical className="w-3.5 h-3.5" />
+              {formatTime(activeDragAppt.scheduled_at)} {activeDragAppt.patient?.full_name}
             </div>
-          )}
-        </div>
-      )}
+          ) : null}
+        </DragOverlay>
+      </DndContext>
 
       {/* Book Appointment Modal */}
       {isBookModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-xl shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
-              <h2
-                className="text-lg font-bold text-slate-900"
-                style={{ fontFamily: 'var(--font-heading)' }}
-              >
-                {t('calendar.book_title')}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-xl shadow-2xl">
+            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 dark:border-slate-800">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
+                {t('calendar.book_title', 'Rezervo Takim të Ri')}
               </h2>
               <button onClick={() => setIsBookModalOpen(false)} className="text-slate-400 hover:text-slate-700">
                 <X className="w-5 h-5" />
@@ -612,15 +756,15 @@ export default function CalendarPage() {
               )}
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-500">{t('calendar.patient_label')}</label>
+                <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.patient_label', 'Pacienti *')}</label>
                 <select
                   required
                   name="patient_id"
                   value={bookForm.patient_id}
                   onChange={(e) => setBookForm({ ...bookForm, patient_id: e.target.value })}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-900"
+                  className="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-900 dark:text-white"
                 >
-                  <option value="">{t('calendar.select_patient')}</option>
+                  <option value="">{t('calendar.select_patient', '-- Zgjidh Pacientin --')}</option>
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.full_name} ({p.national_id || p.phone || t('calendar.no_id')})
@@ -630,15 +774,15 @@ export default function CalendarPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-500">{t('calendar.doctor_label')}</label>
+                <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.doctor_label', 'Mjeku *')}</label>
                 <select
                   required
                   name="doctor_id"
                   value={bookForm.doctor_id}
                   onChange={(e) => setBookForm({ ...bookForm, doctor_id: e.target.value })}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-900"
+                  className="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-900 dark:text-white"
                 >
-                  <option value="">{t('calendar.select_doctor')}</option>
+                  <option value="">{t('calendar.select_doctor', '-- Zgjidh Mjekun --')}</option>
                   {doctors.map((d) => (
                     <option key={d.id} value={d.id}>
                       Dr. {d.first_name} {d.last_name}
@@ -649,69 +793,69 @@ export default function CalendarPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500">{t('calendar.date')}</label>
+                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.date', 'Data *')}</label>
                   <input
                     type="date"
                     required
                     value={bookForm.date}
                     onChange={(e) => setBookForm({ ...bookForm, date: e.target.value })}
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    className="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500">{t('calendar.time')}</label>
+                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.time', 'Koha *')}</label>
                   <input
                     type="time"
                     required
                     value={bookForm.time}
                     onChange={(e) => setBookForm({ ...bookForm, time: e.target.value })}
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    className="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-1.5 col-span-1">
-                  <label className="text-xs font-semibold text-slate-500">{t('calendar.duration')}</label>
+                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.duration', 'Kohëzgjatja *')}</label>
                   <input
                     type="number"
                     required
                     min={5}
                     value={bookForm.duration_minutes}
                     onChange={(e) => setBookForm({ ...bookForm, duration_minutes: Number(e.target.value) })}
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    className="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
                 <div className="space-y-1.5 col-span-2">
-                  <label className="text-xs font-semibold text-slate-500">{t('calendar.reason')}</label>
+                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.reason', 'Arsyeja')}</label>
                   <input
                     type="text"
                     value={bookForm.reason}
                     onChange={(e) => setBookForm({ ...bookForm, reason: e.target.value })}
                     placeholder={t('calendar.reason_placeholder')}
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    className="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-500">{t('calendar.notes')}</label>
+                <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.notes', 'Shënime Shtesë')}</label>
                 <textarea
                   name="notes"
                   rows={2}
                   value={bookForm.notes}
                   onChange={(e) => setBookForm({ ...bookForm, notes: e.target.value })}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none"
+                  className="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsBookModalOpen(false)}
-                  className="px-5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-500 hover:bg-slate-50 transition-colors"
+                  className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 >
-                  {t('common.cancel')}
+                  {t('common.cancel', 'Anulo')}
                 </button>
                 <button
                   type="submit"
@@ -719,7 +863,7 @@ export default function CalendarPage() {
                   className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 text-white text-sm font-semibold disabled:opacity-50 transition-all shadow-md"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {t('calendar.book_btn')}
+                  {t('calendar.book_btn', 'Rezervo')}
                 </button>
               </div>
             </form>
@@ -730,13 +874,10 @@ export default function CalendarPage() {
       {/* Appointment Detail Modal */}
       {selectedAppt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-md shadow-2xl overflow-hidden">
-            <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
-              <h2
-                className="text-md font-bold text-slate-900"
-                style={{ fontFamily: 'var(--font-heading)' }}
-              >
-                {t('calendar.details_title')}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-md shadow-2xl overflow-hidden">
+            <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <h2 className="text-md font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
+                {t('calendar.details_title', 'Detajet e Takimit')}
               </h2>
               <button onClick={() => setSelectedAppt(null)} className="text-slate-400 hover:text-slate-700">
                 <X className="w-5 h-5" />
@@ -744,12 +885,11 @@ export default function CalendarPage() {
             </div>
 
             <div className="p-6 space-y-6">
-              {/* Patient and Status */}
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900">{selectedAppt.patient?.full_name}</h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    NID: {selectedAppt.patient?.national_id || '-'} &middot; DOB: {formatDate(selectedAppt.patient?.date_of_birth)}
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">{selectedAppt.patient?.full_name}</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    NID: {selectedAppt.patient?.national_id || '-'} · DOB: {formatDate(selectedAppt.patient?.date_of_birth)}
                   </p>
                 </div>
                 <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusColor(selectedAppt.status)}`}>
@@ -757,95 +897,34 @@ export default function CalendarPage() {
                 </span>
               </div>
 
-              {/* Time and Doctor */}
-              <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                <div className="flex items-center gap-3 text-sm text-slate-700">
+              <div className="space-y-3 bg-slate-50 dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+                <div className="flex items-center gap-3 text-sm text-slate-700 dark:text-slate-300">
                   <Clock className="w-4 h-4 text-sky-500" />
-                  <span>
-                    {formatDateTime(selectedAppt.scheduled_at)} ({selectedAppt.duration_minutes}m)
-                  </span>
+                  <span>{formatDateTime(selectedAppt.scheduled_at)} ({selectedAppt.duration_minutes}m)</span>
                 </div>
-                <div className="flex items-center gap-3 text-sm text-slate-700">
+                <div className="flex items-center gap-3 text-sm text-slate-700 dark:text-slate-300">
                   <Stethoscope className="w-4 h-4 text-sky-500" />
-                  <span>
-                    Dr. {selectedAppt.doctor?.first_name} {selectedAppt.doctor?.last_name}
-                  </span>
+                  <span>Dr. {selectedAppt.doctor?.first_name} {selectedAppt.doctor?.last_name}</span>
                 </div>
                 {selectedAppt.reason && (
-                  <div className="flex items-start gap-3 text-sm text-slate-700 border-t border-slate-200 pt-2 mt-2">
+                  <div className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300 border-t border-slate-200 dark:border-slate-700 pt-2 mt-2">
                     <ClipboardList className="w-4 h-4 text-sky-500 mt-0.5" />
                     <div>
-                      <p className="font-semibold text-xs text-slate-400">{t('calendar.reason_label')}</p>
+                      <p className="font-semibold text-xs text-slate-400">{t('calendar.reason_label', 'ARSYEJA')}</p>
                       <p className="mt-0.5">{selectedAppt.reason}</p>
                     </div>
                   </div>
                 )}
-                {selectedAppt.notes && (
-                  <div className="flex items-start gap-3 text-sm text-slate-700">
-                    <AlertCircle className="w-4 h-4 text-sky-500 mt-0.5" />
-                    <div>
-                      <p className="font-semibold text-xs text-slate-400">{t('calendar.notes_label')}</p>
-                      <p className="mt-0.5">{selectedAppt.notes}</p>
-                    </div>
-                  </div>
-                )}
               </div>
 
-              {/* Status transition commands */}
-              <div className="space-y-3">
-                <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                  {t('calendar.change_status')}
-                </h4>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {statusWorkflow.slice(1).map((step) => {
-                      const Icon = step.icon;
-                      const active = selectedAppt.status === step.status;
-                      return (
-                        <button
-                          key={step.status}
-                          disabled={updatingStatus || active || terminalStatuses.has(selectedAppt.status)}
-                          onClick={() => handleUpdateStatus(selectedAppt.id, step.status)}
-                          className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2 ${
-                            active
-                              ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                              : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-50'
-                          }`}
-                        >
-                          <Icon className="h-4 w-4" />
-                          {step.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200 pt-3">
-                    <button
-                      disabled={updatingStatus || terminalStatuses.has(selectedAppt.status)}
-                      onClick={() => handleUpdateStatus(selectedAppt.id, 'CANCELLED')}
-                      className="min-h-11 rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
-                    >
-                      {t('calendar.cancel_status')}
-                    </button>
-                    <button
-                      disabled={updatingStatus || terminalStatuses.has(selectedAppt.status)}
-                      onClick={() => handleUpdateStatus(selectedAppt.id, 'NO_SHOW')}
-                      className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-                    >
-                      {t('calendar.no_show')}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action buttons footer */}
-              <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+              <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
                 <button
                   disabled={updatingStatus}
                   onClick={() => handleDeleteAppointment(selectedAppt.id)}
                   className="flex items-center gap-1.5 text-xs text-red-500 hover:text-red-700 font-bold transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  {t('calendar.delete_title')}
+                  {t('calendar.delete_title', 'Fshi')}
                 </button>
 
                 {!terminalStatuses.has(selectedAppt.status) && (
@@ -854,15 +933,15 @@ export default function CalendarPage() {
                     className="flex items-center gap-1.5 text-xs text-sky-600 hover:text-sky-800 font-bold transition-colors"
                   >
                     <CalendarClock className="w-3.5 h-3.5" />
-                    {t('calendar.reschedule', 'Reschedule')}
+                    {t('calendar.reschedule', 'Riplanifiko')}
                   </button>
                 )}
 
                 <button
                   onClick={() => setSelectedAppt(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 hover:bg-slate-200 transition-colors"
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-400 hover:bg-slate-200 transition-colors"
                 >
-                  {t('common.close')}
+                  {t('common.close', 'Mbyll')}
                 </button>
               </div>
             </div>
@@ -873,10 +952,10 @@ export default function CalendarPage() {
       {/* Reschedule Modal */}
       {isRescheduleOpen && rescheduleAppt && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-md shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
-              <h2 className="text-lg font-bold text-slate-900" style={{ fontFamily: 'var(--font-heading)' }}>
-                {t('calendar.reschedule_title', 'Reschedule Appointment')}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-md shadow-2xl">
+            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 dark:border-slate-800">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
+                {t('calendar.reschedule_title', 'Riplanifiko Takimin')}
               </h2>
               <button onClick={() => setIsRescheduleOpen(false)} className="text-slate-400 hover:text-slate-700">
                 <X className="w-5 h-5" />
@@ -890,65 +969,43 @@ export default function CalendarPage() {
                 </div>
               )}
 
-              <p className="text-sm text-slate-500">
-                {t('calendar.reschedule_patient', 'Patient')}: <strong>{rescheduleAppt.patient?.full_name}</strong>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Pacienti: <strong>{rescheduleAppt.patient?.full_name}</strong>
               </p>
               <p className="text-xs text-slate-400">
-                {t('calendar.reschedule_current', 'Current')}: {formatDateTime(rescheduleAppt.scheduled_at)}
+                Aktualisht: {formatDateTime(rescheduleAppt.scheduled_at)}
               </p>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500">{t('calendar.date')}</label>
+                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.date', 'Data')}</label>
                   <input
                     type="date"
                     required
                     value={rescheduleForm.date}
                     onChange={(e) => setRescheduleForm({ ...rescheduleForm, date: e.target.value })}
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    className="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500">{t('calendar.time')}</label>
+                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.time', 'Koha')}</label>
                   <input
                     type="time"
                     required
                     value={rescheduleForm.time}
                     onChange={(e) => setRescheduleForm({ ...rescheduleForm, time: e.target.value })}
-                    className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    className="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-500">{t('calendar.duration')}</label>
-                <input
-                  type="number"
-                  min={5}
-                  value={rescheduleForm.duration_minutes}
-                  onChange={(e) => setRescheduleForm({ ...rescheduleForm, duration_minutes: Number(e.target.value) })}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-500">{t('calendar.reason', 'Reason')}</label>
-                <input
-                  type="text"
-                  value={rescheduleForm.reason}
-                  onChange={(e) => setRescheduleForm({ ...rescheduleForm, reason: e.target.value })}
-                  placeholder={t('calendar.reschedule_reason_placeholder', 'Reason for rescheduling')}
-                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsRescheduleOpen(false)}
-                  className="px-5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-500 hover:bg-slate-50 transition-colors"
+                  className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 >
-                  {t('common.cancel')}
+                  {t('common.cancel', 'Anulo')}
                 </button>
                 <button
                   type="submit"
@@ -956,7 +1013,7 @@ export default function CalendarPage() {
                   className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 text-white text-sm font-semibold disabled:opacity-50 transition-all shadow-md"
                 >
                   {rescheduleSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {t('calendar.reschedule_btn', 'Reschedule')}
+                  {t('calendar.reschedule_btn', 'Riplanifiko')}
                 </button>
               </div>
             </form>

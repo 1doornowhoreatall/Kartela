@@ -25,6 +25,7 @@ describe('PatientController', () => {
       updateMedicalInfo: jest.fn(),
       addVitalSigns: jest.fn(),
       timeline: jest.fn(),
+      getVisits: jest.fn(),
     };
 
     patientPdfService = {

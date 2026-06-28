@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { AppointmentReminderService } from '../appointment/appointment-reminder.service.js';
 import { AuditRetentionService } from '../audit/audit-retention.service.js';
+import { RecallService } from '../recall/recall.service.js';
 
 /**
  * Cron Controller — internal endpoints triggered by cron scripts.
@@ -19,6 +20,7 @@ export class CronController {
     private readonly configService: ConfigService,
     private readonly reminderService: AppointmentReminderService,
     private readonly retentionService: AuditRetentionService,
+    private readonly recallService: RecallService,
   ) {
     this.cronSecret = this.configService.get<string>('CRON_SECRET', 'internal-cron-secret');
   }
@@ -49,6 +51,16 @@ export class CronController {
     this.verifySecret(secret);
     this.logger.log('Cron: audit log purge triggered');
     const result = await this.retentionService.purgeOldLogs();
+    return { status: 'ok', result };
+  }
+
+  @Public()
+  @Post('recall-sweep')
+  @HttpCode(HttpStatus.OK)
+  async triggerRecallSweep(@Headers('x-cron-secret') secret?: string) {
+    this.verifySecret(secret);
+    this.logger.log('Cron: recall sweep triggered');
+    const result = await this.recallService.processRecallSweep();
     return { status: 'ok', result };
   }
 }

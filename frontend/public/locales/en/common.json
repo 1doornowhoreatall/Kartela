@@ -75,7 +75,8 @@
     "subscription": "Subscription",
     "telemedicine": "Telemedicine",
     "sms": "SMS",
-    "availability": "Availability"
+    "availability": "Availability",
+    "recall": "Recall"
   },
   "login": {
     "signin": "Sign In to Account",
@@ -1558,5 +1559,41 @@
     "laboratory_staff": "Lab Staff",
     "super_admin": "Super Admin",
     "patient": "Patient"
-  }
+  },
+  "recall": {
+    "title": "Patient Recall",
+    "subtitle": "Patients who have passed their last check-up threshold and need to be reminded.",
+    "eyebrow": "Recall Management",
+    "total_due": "Patients Due",
+    "avg_days": "Avg Days Since",
+    "selected": "Selected",
+    "send_reminders": "Send Reminders",
+    "sending": "Sending...",
+    "send_success": "{{count}} reminder(s) sent successfully.",
+    "send_partial": "{{count}} failed.",
+    "send_failed": "Failed to send reminders.",
+    "fetch_failed": "An error occurred while fetching patients.",
+    "select_at_least": "Please select at least one patient.",
+    "no_patients": "No patients due for recall at this time.",
+    "due_list": "Patients Due for Recall",
+    "select_all": "Select All",
+    "deselect_all": "Deselect All",
+    "col_patient": "Patient",
+    "col_doctor": "Doctor",
+    "col_last_visit": "Last Visit",
+    "col_days": "Days Since",
+    "col_contact": "Contact",
+    "days": "days",
+    "channel_in_app": "In-App Notification",
+    "channel_sms": "SMS",
+    "channel_both": "SMS + In-App",
+    "last_result": "Last Result",
+    "total_processed": "Total: {{n}}",
+    "sent_count": "Sent: {{n}}",
+    "failed_count": "Failed: {{n}}",
+    "footer_info": "Patients are shown when they have passed {{days}} days since their last completed appointment. The threshold can be configured in tenant settings."
+  },
+  "recurring": "Recurring Appointments",
+  "intake": "Intake Forms",
+  "payment_plans": "Payment Plans"
 }
