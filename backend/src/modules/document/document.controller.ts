@@ -35,7 +35,7 @@ export class DocumentController {
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
     @CurrentUser() user: any,
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile() file: any,
     @Body('patient_id') patientId: string,
     @Body('category') category: string,
   ) {
