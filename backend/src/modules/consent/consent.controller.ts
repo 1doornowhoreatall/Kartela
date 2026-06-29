@@ -8,6 +8,7 @@ import {
   HttpStatus,
   ParseUUIDPipe,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import { ConsentService } from './consent.service.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
@@ -16,8 +17,10 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { UseInterceptors } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
+import { GenericRateLimitGuard } from '../../common/guards/generic-rate-limit.guard.js';
 
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
+@UseGuards(GenericRateLimitGuard)
 @Controller('consent')
 export class ConsentController {
   constructor(private readonly consentService: ConsentService) {}
