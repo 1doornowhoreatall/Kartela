@@ -31,27 +31,32 @@ export class AvailabilityService {
     });
     if (!doctor) throw new NotFoundException('Doctor not found');
 
-    // Upsert each day
-    const results = await this.prisma.client.$transaction(
-      schedules.map((day: WeeklyScheduleDto) =>
-        this.prisma.client.doctorAvailability.upsert({
-          where: { doctor_id_day_of_week: { doctor_id, day_of_week: day.day_of_week } },
-          create: {
-            tenant_id: tenantId,
-            doctor_id,
-            day_of_week: day.day_of_week,
-            start_time: day.start_time,
-            end_time: day.end_time,
-            is_active: day.is_active ?? true,
-          },
-          update: {
-            start_time: day.start_time,
-            end_time: day.end_time,
-            is_active: day.is_active ?? true,
-          },
-        }),
-      ),
-    );
+    // Use TenantContext tx so RLS session vars are inherited (avoids $transaction pitfall)
+    const { TenantContext } = await import('../../common/context/tenant-context.js');
+    const ctx = TenantContext.getStore();
+    const tx = ctx?.tx ?? this.prisma.client;
+
+    // Upsert each day sequentially
+    const results: DoctorAvailability[] = [];
+    for (const day of schedules) {
+      const result = await tx.doctorAvailability.upsert({
+        where: { doctor_id_day_of_week: { doctor_id, day_of_week: day.day_of_week } },
+        create: {
+          tenant_id: tenantId,
+          doctor_id,
+          day_of_week: day.day_of_week,
+          start_time: day.start_time,
+          end_time: day.end_time,
+          is_active: day.is_active ?? true,
+        },
+        update: {
+          start_time: day.start_time,
+          end_time: day.end_time,
+          is_active: day.is_active ?? true,
+        },
+      });
+      results.push(result);
+    }
 
     return results;
   }
