@@ -199,6 +199,7 @@ model Tenant {
   intake_forms         PatientIntakeForm[]
   payment_plans        InvoicePaymentPlan[]
   recall_logs          RecallLog[]
+  consent_signatures  ConsentSignature[]
 
   preferred_paper  String             @default("A4") // "A4" | "A5" | "THERMAL_80MM" — per-clinic print preference
 
@@ -306,6 +307,7 @@ model Patient {
   intake_forms             PatientIntakeForm[]
   recurring_appointments   RecurringAppointment[]
   recall_logs              RecallLog[]
+  consent_signatures      ConsentSignature[]
 
   @@unique([tenant_id, national_id])
   @@index([tenant_id])
@@ -1179,4 +1181,28 @@ model RecallLog {
   @@index([patient_id])
   @@index([created_at])
   @@map("recall_logs")
+}
+
+/// Digital signatures captured for patient consent forms.
+/// Stores base64-encoded PNG signature images linked to a patient and optionally an appointment.
+model ConsentSignature {
+  id             String   @id @default(uuid())
+  tenant_id      String
+  patient_id     String
+  appointment_id String?
+  signature_data String   // base64-encoded PNG image data (data URI)
+  consent_type   String   @default("GENERAL") // GENERAL, PROCEDURE, DATA_PROCESSING, TELEMEDICINE, RESEARCH
+  signed_at      DateTime @default(now())
+  ip_address     String?
+
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  tenant         Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient        Patient  @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+
+  @@index([tenant_id])
+  @@index([patient_id])
+  @@index([appointment_id])
+  @@map("consent_signatures")
 }

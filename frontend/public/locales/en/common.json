@@ -36,6 +36,8 @@
     "create": "Create",
     "notifications": "Notifications",
     "toggle_language": "Toggle language",
+    "lang_sq": "Shqip",
+    "lang_en": "English",
     "verify_email": "Verify Email",
     "verify_email_desc": "Please check your email and click the verification link to activate your account.",
     "terms_accept": "I accept the Terms and Conditions",

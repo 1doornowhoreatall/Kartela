@@ -15,17 +15,17 @@ export class IntakeController {
   @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
   async create(
     @CurrentUser("tenant_id") tenantId: string,
-    @Body() body: any,
+    @Body() body: Record<string, unknown>,
     @CurrentUser() user: any,
   ) {
-    return this.intakeService.create(tenantId, body, user?.id);
+    return this.intakeService.create(tenantId, body as any, user?.id);
   }
 
   @Post(':id/submit')
   async submit(
     @CurrentUser("tenant_id") tenantId: string,
     @Param('id') id: string,
-    @Body() body: any,
+    @Body() body: { form_data: Record<string, unknown> },
   ) {
     return this.intakeService.submit(tenantId, id, body.form_data);
   }

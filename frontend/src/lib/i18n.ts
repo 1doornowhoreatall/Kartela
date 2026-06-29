@@ -21,6 +21,8 @@ i18n
       lookupCookie: 'i18nextLng',
       lookupLocalStorage: 'i18nextLng',
       caches: ['cookie', 'localStorage'],
+      cookieMinutes: 525600, // 1 year
+      cookieOptions: { path: '/', sameSite: 'lax' },
     },
     interpolation: {
       escapeValue: false,

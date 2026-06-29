@@ -37,6 +37,7 @@ import { RecallModule } from './modules/recall/recall.module.js';
 import { RecurringModule } from './modules/recurring/recurring.module.js';
 import { IntakeModule } from './modules/intake/intake.module.js';
 import { PaymentPlanModule } from './modules/payment-plan/payment-plan.module.js';
+import { ConsentModule } from './modules/consent/consent.module.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/rbac.guard.js';
 import { TenantHeaderGuard } from './common/guards/tenant-header.guard.js';
@@ -93,6 +94,7 @@ import configuration from './config/configuration.js';
     RecurringModule,
     IntakeModule,
     PaymentPlanModule,
+    ConsentModule,
   ],
   providers: [
     EnvValidationService,

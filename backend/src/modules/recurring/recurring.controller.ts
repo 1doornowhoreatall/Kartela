@@ -15,10 +15,10 @@ export class RecurringController {
   @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.RECEPTIONIST)
   async create(
     @CurrentUser('tenant_id') tenantId: string,
-    @Body() body: any,
+    @Body() body: Record<string, unknown>,
     @CurrentUser() user: any,
   ) {
-    return this.recurringService.create(tenantId, body, user?.id);
+    return this.recurringService.create(tenantId, body as any, user?.id);
   }
 
   @Get()

@@ -36,6 +36,8 @@
     "create": "Krijo",
     "notifications": "Njoftimet",
     "toggle_language": "Ndrysho Gjuhën",
+    "lang_sq": "Shqip",
+    "lang_en": "English",
     "verify_email": "Verifiko Email-in",
     "verify_email_desc": "Ju lutemi kontrolloni email-in tuaj dhe klikoni lidhjen e verifikimit për të aktivizuar llogarinë tuaj.",
     "terms_accept": "Unë pranoj Kushtet dhe Rregullat",
