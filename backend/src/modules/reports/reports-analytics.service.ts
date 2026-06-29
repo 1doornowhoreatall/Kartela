@@ -1,13 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
-interface RevenueDataPoint {
+export interface RevenueDataPoint {
   month: string;
   revenue: number;
   appointments: number;
 }
 
-interface RetentionMetrics {
+export interface RetentionMetrics {
   total_patients: number;
   new_patients: number;
   returning_patients: number;
