@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import apiClient, { getTenantId } from '@/lib/api-client';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -9,6 +10,7 @@ import {
 
 interface QueueItem {
   id: string;
+  patient_id?: string;
   patient_name: string;
   patient_phone?: string;
   doctor_name: string;
@@ -65,6 +67,7 @@ const statusColors: Record<string, string> = {
 const ALBANIAN_DAYS = ['E diel', 'E hënë', 'E martë', 'E mërkurë', 'E enjte', 'E premte', 'E shtunë'];
 
 export default function WaitingRoomPage() {
+  const router = useRouter();
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [stats, setStats] = useState<QueueStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -170,10 +173,14 @@ export default function WaitingRoomPage() {
     return () => clearInterval(interval);
   }, [loadQueue, loadStats]);
 
-  const handleStatusUpdate = async (id: string, action: string) => {
+  const handleStatusUpdate = async (id: string, action: string, patientId?: string) => {
     try {
       await apiClient.post(`/queue/${id}/${action}`);
       await Promise.all([loadQueue(), loadStats(), loadAnalytics()]);
+      // After starting consultation, navigate to the patient's SOAP page
+      if (action === 'start' && patientId) {
+        router.push(`/dashboard/patients/${patientId}/soap`);
+      }
     } catch (err: any) {
       alert(err.response?.data?.message || 'Operacioni dështoi');
     }
@@ -426,7 +433,16 @@ export default function WaitingRoomPage() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-medium text-slate-900 dark:text-white text-sm">{item.patient_name}</p>
+                      {item.patient_id ? (
+                        <button
+                          onClick={() => router.push(`/dashboard/patients/${item.patient_id}/soap`)}
+                          className="font-medium text-sky-700 dark:text-sky-400 text-sm hover:underline text-left"
+                        >
+                          {item.patient_name}
+                        </button>
+                      ) : (
+                        <p className="font-medium text-slate-900 dark:text-white text-sm">{item.patient_name}</p>
+                      )}
                       {item.patient_phone && (
                         <p className="text-xs text-slate-500 dark:text-slate-400">{item.patient_phone}</p>
                       )}
@@ -461,7 +477,7 @@ export default function WaitingRoomPage() {
                         )}
                         {item.status === 'CHECKED_IN' && (
                           <button
-                            onClick={() => handleStatusUpdate(item.id, 'start')}
+                            onClick={() => handleStatusUpdate(item.id, 'start', item.patient_id)}
                             className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition"
                           >
                             Fillo

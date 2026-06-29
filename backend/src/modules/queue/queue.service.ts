@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 
 export interface QueueItem {
   id: string;
+  patient_id?: string;
   patient_name: string;
   patient_phone?: string | null;
   doctor_name: string;
@@ -52,7 +53,7 @@ export class QueueService {
         status: { in: ['BOOKED', 'CHECKED_IN', 'IN_CONSULTATION', 'COMPLETED', 'NO_SHOW'] },
       },
       include: {
-        patient: { select: { full_name: true, phone: true } },
+        patient: { select: { id: true, full_name: true, phone: true } },
         doctor: { select: { first_name: true, last_name: true } },
       },
       orderBy: [{ scheduled_at: 'asc' }],
@@ -74,6 +75,7 @@ export class QueueService {
 
       return {
         id: apt.id,
+        patient_id: apt.patient.id,
         patient_name: apt.patient.full_name,
         patient_phone: apt.patient.phone ?? undefined,
         doctor_name: `${apt.doctor.first_name} ${apt.doctor.last_name}`,
