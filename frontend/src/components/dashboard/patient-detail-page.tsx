@@ -33,6 +33,9 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  const [editOpen, setEditOpen] = useState(false);
  const [vitalsOpen, setVitalsOpen] = useState(false);
 
+ // Get session user BEFORE early returns (Rules of Hooks)
+ const { user } = useSessionStore();
+
  const fetchPatient = async () => {
  try {
  setLoading(true);
@@ -71,7 +74,6 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  }
 
  // Doctor/Owner gets unified workspace
- const { user } = useSessionStore();
  if (user?.role === 'DOCTOR' || user?.role === 'CLINIC_OWNER') {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
