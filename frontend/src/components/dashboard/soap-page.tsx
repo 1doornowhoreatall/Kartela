@@ -112,6 +112,23 @@ export default function SoapNotePage({ params: paramsPromise }: { params: Promis
  const [vitalsSuccess, setVitalsSuccess] = useState(false);
  const [errorMsg, setErrorMsg] = useState('');
 
+ // Per-section save states
+ const [sectionSaving, setSectionSaving] = useState<Record<string, boolean>>({
+   vitals: false,
+   soap: false,
+   prescriptions: false,
+ });
+ const [sectionSaved, setSectionSaved] = useState<Record<string, boolean>>({
+   vitals: false,
+   soap: false,
+   prescriptions: false,
+ });
+ const [sectionError, setSectionError] = useState<Record<string, string>>({
+   vitals: '',
+   soap: '',
+   prescriptions: '',
+ });
+
  // Load patient
  useEffect(() => {
  async function load() {
@@ -314,7 +331,115 @@ export default function SoapNotePage({ params: paramsPromise }: { params: Promis
  }
  };
 
- // Search filter for ICD-10 list
+ // ── Independent section saves ───────────────────────────────────────────────
+const setSectionState = (section: string, update: Partial<{ saving: boolean; saved: boolean; error: string }>) => {
+  if ('saving' in update) setSectionSaving(prev => ({ ...prev, [section]: update.saving! }));
+  if ('saved' in update) setSectionSaved(prev => ({ ...prev, [section]: update.saved! }));
+  if ('error' in update) setSectionError(prev => ({ ...prev, [section]: update.error! }));
+};
+
+const handleSaveVitals = async () => {
+  const hasAny = weightKg || heightCm || systolicBp || diastolicBp || heartRate || bodyTempC || oxygenSaturation;
+  if (!hasAny) {
+    setSectionState('vitals', { error: 'Fill in at least one vital sign.' });
+    return;
+  }
+  setSectionState('vitals', { saving: true, error: '' });
+  try {
+    await apiClient.post(`/patients/${params.id}/vitals`, {
+      weight_kg: weightKg ? parseFloat(weightKg) : undefined,
+      height_cm: heightCm ? parseFloat(heightCm) : undefined,
+      systolic_bp: systolicBp ? parseInt(systolicBp) : undefined,
+      diastolic_bp: diastolicBp ? parseInt(diastolicBp) : undefined,
+      heart_rate: heartRate ? parseInt(heartRate) : undefined,
+      body_temp_c: bodyTempC ? parseFloat(bodyTempC) : undefined,
+      oxygen_saturation: oxygenSaturation ? parseInt(oxygenSaturation) : undefined,
+    });
+    setSectionState('vitals', { saving: false, saved: true });
+    setVitalsSuccess(true);
+  } catch (err: any) {
+    setSectionState('vitals', { saving: false, error: err.response?.data?.message || 'Failed to save vitals' });
+  }
+};
+
+const handleSaveSoapNote = async () => {
+  if (!subjective.trim() || !objective.trim() || !assessment.trim() || !plan.trim()) {
+    setSectionState('soap', { error: 'All SOAP fields (S, O, A, P) are required.' });
+    return;
+  }
+  setSectionState('soap', { saving: true, error: '' });
+  try {
+    await apiClient.post('/emr/soap', {
+      patient_id: params.id,
+      subjective,
+      objective,
+      assessment,
+      plan,
+      follow_up_date: followUpDate || undefined,
+      diagnoses: selectedDiagnoses.map((d) => ({
+        icd10_code: d.code,
+        description: d.description,
+      })),
+    });
+    setSectionState('soap', { saving: false, saved: true });
+    setSoapSuccess(true);
+  } catch (err: any) {
+    setSectionState('soap', { saving: false, error: err.response?.data?.message || 'Failed to save SOAP note' });
+  }
+};
+
+const handleSavePrescriptions = async () => {
+  if (prescriptions.length === 0) {
+    setSectionState('prescriptions', { error: 'Add at least one medication before saving.' });
+    return;
+  }
+  setSectionState('prescriptions', { saving: true, error: '' });
+  try {
+    await apiClient.post('/prescriptions', {
+      patient_id: params.id,
+      items: prescriptions,
+    });
+    setSectionState('prescriptions', { saving: false, saved: true });
+    setPrescriptionSuccess(true);
+  } catch (err: any) {
+    setSectionState('prescriptions', { saving: false, error: err.response?.data?.message || 'Failed to save prescriptions' });
+  }
+};
+
+// Reusable per-section save button
+function SectionSaveButton({ section, label }: { section: string; label: string }) {
+  const saving = sectionSaving[section];
+  const saved = sectionSaved[section];
+  const error = sectionError[section];
+  return (
+    <div className="flex items-center gap-2 flex-wrap">
+      {saved && !saving && (
+        <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
+          <CheckCircle className="h-3.5 w-3.5" />
+          Saved
+        </span>
+      )}
+      {error && (
+        <span className="text-xs text-red-500">{error}</span>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          if (section === 'vitals') handleSaveVitals();
+          else if (section === 'soap') handleSaveSoapNote();
+          else if (section === 'prescriptions') handleSavePrescriptions();
+        }}
+        disabled={saving}
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 shadow-sm transition hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle className="h-3.5 w-3.5" />}
+        {label}
+      </button>
+    </div>
+  );
+}
+
+// Search filter for ICD-10 list
  const filteredIcd = ICD10_DATABASE.filter(
  (item) =>
  item.code.toLowerCase().includes(icdSearch.toLowerCase()) ||
@@ -424,10 +549,13 @@ export default function SoapNotePage({ params: paramsPromise }: { params: Promis
  
  {/* Section 1: Objective Vitals Logging */}
  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 p-5 shadow-sm space-y-4">
+ <div className="flex items-center justify-between">
  <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
  <Activity className="w-4 h-4 text-sky-500" />
  {t('soap.vitals_entry')}
  </h2>
+ <SectionSaveButton section="vitals" label={t('common.save', 'Save')} />
+ </div>
  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
  <div>
  <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
