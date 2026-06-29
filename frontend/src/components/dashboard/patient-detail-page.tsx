@@ -3,6 +3,8 @@
 import { useState, useEffect, use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from 'next/navigation';
+import { useSessionStore } from '@/store/use-session-store';
+import DoctorWorkspace from '@/components/dashboard/doctor-workspace';
 import apiClient from '@/lib/api-client';
 import { VitalsTrendChart } from '@/components/dashboard/vitals-trend-chart';
 import { Heart, Thermometer, Activity, FileText, ArrowLeft, Plus, Loader2, AlertTriangle, Upload, Trash2, Download, File, Calendar, Pill, Receipt, Clock, Edit3, ShieldAlert, Stethoscope, History, FileDown } from 'lucide-react';
@@ -10,7 +12,6 @@ import Breadcrumbs from '@/components/ui/breadcrumbs';
 import Modal from '@/components/ui/modal';
 import ShareButton from '@/components/ui/share-button';
 import { toast } from '@/store/use-toast-store';
-
 const calculateAge = (dobString?: string) => {
  if (!dobString) return '-';
  const birthDate = new Date(dobString);
@@ -62,11 +63,22 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  }
 
  if (error || !patient) {
- return (
- <div className="bg-red-50 border border-red-500 text-red-600 p-4 rounded-xl text-sm font-medium">
- {error || t('patient_file.not_found')}
- </div>
- );
+  return (
+    <div className="bg-red-50 border border-red-500 text-red-600 p-4 rounded-xl text-sm font-medium">
+      {error || t('patient_file.not_found')}
+    </div>
+  );
+ }
+
+ // Doctor/Owner gets unified workspace
+ const { user } = useSessionStore();
+ if (user?.role === 'DOCTOR' || user?.role === 'CLINIC_OWNER') {
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto">
+      <Breadcrumbs items={[{ label: t('patient_file.patients'), href: '/dashboard/patients' }, { label: patient.full_name }]} />
+      <DoctorWorkspace patientId={params.id} originalPatient={patient} originalTimeline={timeline} />
+    </div>
+  );
  }
 
  const vitalsSigns = patient.vital_signs || [];

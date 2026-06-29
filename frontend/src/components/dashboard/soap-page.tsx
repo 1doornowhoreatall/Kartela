@@ -651,10 +651,13 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
 
  {/* Section 2: SOAP Text Fields */}
  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 p-5 shadow-sm space-y-4">
+ <div className="flex items-center justify-between">
  <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
  <FileText className="w-4 h-4 text-sky-500" />
  {t('patient_file.soap_editor')}
  </h2>
+ <SectionSaveButton section="soap" label={t('common.save', 'Save')} />
+ </div>
 
  {/* Subjective */}
  <div>
@@ -785,10 +788,13 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
 
  {/* Section 3: Prescription Composer */}
  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 p-5 shadow-sm space-y-4">
+ <div className="flex items-center justify-between">
  <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
  <Pill className="w-4 h-4 text-sky-500" />
  {t('soap.prescription_composer')}
  </h2>
+ <SectionSaveButton section="prescriptions" label={t('common.save', 'Save')} />
+ </div>
 
  {/* Medication drafting form */}
  <div className="space-y-3">
