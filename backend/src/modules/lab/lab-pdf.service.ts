@@ -14,24 +14,26 @@ interface LabPdfOrder {
   status?: string;
   notes?: string | null;
   created_at?: Date | string;
+  sample_collected_at?: Date | string | null;
+  completed_at?: Date | string | null;
   patient?: {
     id?: string;
     full_name?: string;
     national_id?: string | null;
     date_of_birth?: Date | string | null;
+    address?: string | null;
     gender?: string | null;
   } | null;
   ordered_by?: {
     first_name?: string | null;
     last_name?: string | null;
-    email?: string | null;
   } | null;
   results?: Array<{
     test_name: string;
     value: string;
     unit?: string | null;
     reference_range?: string | null;
-    is_abnormal?: boolean;
+    vleresim?: string | null;
     created_at?: Date | string;
     updated_at?: Date | string;
   }>;
@@ -68,6 +70,10 @@ export class LabPdfService {
       const clinicName = branding.name || 'KARTELA.AL';
       const watermarkText = clinicName.toUpperCase().includes('KARTELA') ? 'KARTELA.AL' : clinicName.toUpperCase();
 
+      // Calculate age from DOB
+      const patientDob = order.patient?.date_of_birth;
+      const patientAge = patientDob ? this.calculateAge(new Date(patientDob)) : null;
+
       // Set PDF document metadata
       this.pdfFormatHelper.setMetadata(doc, {
         title: `Raport Laboratori ${shortId} - ${patientName}`,
@@ -80,11 +86,14 @@ export class LabPdfService {
       this.drawOrderContext(doc, {
         patientName,
         patientNationalId: order.patient?.national_id,
-        patientBirthDate: order.patient?.date_of_birth,
+        patientBirthDate: patientDob,
+        patientAge,
+        patientAddress: order.patient?.address || null,
         patientGender: order.patient?.gender,
         doctorName,
-        doctorEmail: order.ordered_by?.email,
         orderedAt,
+        sampleCollectedAt: order.sample_collected_at || null,
+        completedAt: order.completed_at || null,
         status: order.status || 'ORDERED',
       });
       this.drawResultsTable(doc, order.results || []);
@@ -138,30 +147,36 @@ export class LabPdfService {
       patientName: string;
       patientNationalId?: string | null;
       patientBirthDate?: Date | string | null;
+      patientAge?: number | null;
+      patientAddress?: string | null;
       patientGender?: string | null;
       doctorName: string;
-      doctorEmail?: string | null;
       orderedAt: Date;
+      sampleCollectedAt?: Date | string | null;
+      completedAt?: Date | string | null;
       status: string;
     },
   ) {
     const y = 146;
-    this.drawCard(doc, 48, y, 240, 128, 'PACIENTI');
+    this.drawCard(doc, 48, y, 240, 168, 'PACIENTI');
     this.keyValue(doc, 'Emri', details.patientName, 66, y + 34);
     this.keyValue(doc, 'ID Kombetar', details.patientNationalId || '-', 66, y + 54);
     this.keyValue(doc, 'Datelindja', this.formatDate(details.patientBirthDate), 66, y + 74);
-    this.keyValue(doc, 'Gjinia', details.patientGender || '-', 66, y + 94);
+    this.keyValue(doc, 'Mosha', details.patientAge != null ? `${details.patientAge} vjeç` : '-', 66, y + 94);
+    this.keyValue(doc, 'Adresa', details.patientAddress || '-', 66, y + 114);
+    this.keyValue(doc, 'Gjinia', details.patientGender || '-', 66, y + 134);
 
-    this.drawCard(doc, 306, y, 239, 128, 'URDHERI LABORATORIK');
-    this.keyValue(doc, 'Mjeku', details.doctorName, 324, y + 34);
-    this.keyValue(doc, 'Email', details.doctorEmail || '-', 324, y + 54);
-    this.keyValue(doc, 'Data', this.formatDateTime(details.orderedAt), 324, y + 74);
-    this.keyValue(doc, 'Statusi', details.status.replace(/_/g, ' '), 324, y + 94);
+    this.drawCard(doc, 306, y, 239, 168, 'URDHERI LABORATORIK');
+    this.keyValue(doc, 'Mjeku', details.doctorName || '-', 324, y + 34);
+    this.keyValue(doc, 'Data', this.formatDateTime(details.orderedAt) || '-', 324, y + 54);
+    this.keyValue(doc, 'Marrja e mostres', this.formatDateTime(details.sampleCollectedAt) || '-', 324, y + 74);
+    this.keyValue(doc, 'Perfundimi', this.formatDateTime(details.completedAt) || '-', 324, y + 94);
+    this.keyValue(doc, 'Statusi', (details.status || 'UNKNOWN').replace(/_/g, ' '), 324, y + 114);
   }
 
   private drawResultsTable(doc: PDFKit.PDFDocument, results: NonNullable<LabPdfOrder['results']>) {
-    const top = 306;
-    const abnormalCount = results.filter((result) => result.is_abnormal && result.value !== 'PENDING').length;
+    const top = 346;
+    const abnormalCount = results.filter((result) => result.vleresim && result.vleresim !== 'Normal' && result.value !== 'PENDING').length;
     doc.font('Helvetica-Bold').fontSize(12).fillColor(PDF_COLORS.textPrimary).text('Rezultatet', 48, top);
     doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textMuted).text(
       `${results.length} analiza te regjistruara${abnormalCount > 0 ? `, ${abnormalCount} jashte references` : ''}.`,
@@ -172,8 +187,7 @@ export class LabPdfService {
     const tableTop = top + 42;
     const headerHeight = 28;
 
-    // Table header row with border
-    doc.rect(TABLE_X, tableTop, TABLE_WIDTH, headerHeight).fill(PDF_COLORS.tableHeaderBg);
+    // Table header row with border(TABLE_X, tableTop, TABLE_WIDTH, headerHeight).fill(PDF_COLORS.tableHeaderBg);
     doc.rect(TABLE_X, tableTop, TABLE_WIDTH, headerHeight).lineWidth(0.5).stroke(PDF_COLORS.tableHeaderBorder);
 
     doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textSecondary);
@@ -181,7 +195,7 @@ export class LabPdfService {
     doc.text('Rezultati', 210, tableTop + 10, { width: 92 });
     doc.text('Njesia', 306, tableTop + 10, { width: 70 });
     doc.text('Referenca', 382, tableTop + 10, { width: 82 });
-    doc.text('Statusi', 466, tableTop + 10, { width: 62 });
+    doc.text('Vlerësimi', 466, tableTop + 10, { width: 62 });
 
     let y = tableTop + headerHeight + 14;
     if (results.length === 0) {
@@ -198,7 +212,8 @@ export class LabPdfService {
       }
 
       const pending = result.value === 'PENDING';
-      const abnormal = Boolean(result.is_abnormal && !pending);
+      const vleresim = result.vleresim;
+      const abnormal = Boolean(vleresim && vleresim !== 'Normal' && !pending);
       const rowHeight = Math.max(
         doc.heightOfString(result.test_name, { width: 142 }),
         doc.heightOfString(result.reference_range || '-', { width: 82 }),
@@ -219,7 +234,7 @@ export class LabPdfService {
       doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textSecondary).text(result.unit || '-', 306, y, { width: 70 });
       doc.text(result.reference_range || '-', 382, y, { width: 82 });
       doc.font('Helvetica-Bold').fontSize(7).fillColor(abnormal ? '#dc2626' : pending ? PDF_COLORS.textMuted : PDF_COLORS.accentGreen).text(
-        abnormal ? 'JASHTE' : pending ? 'NE PRITJE' : 'NORMAL',
+        pending ? 'NE PRITJE' : (vleresim || 'Normal'),
         466,
         y,
         { width: 62 },
@@ -288,12 +303,23 @@ export class LabPdfService {
     return [first, last].filter(Boolean).join(' ').trim();
   }
 
+  private calculateAge(dob: Date): number {
+    const today = new Date();
+    let age = today.getFullYear() - dob.getFullYear();
+    const monthDiff = today.getMonth() - dob.getMonth();
+    if (0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+      age--;
+    }
+    return age;
+  }
+
   private formatDate(value?: Date | string | null) {
     if (!value) return '-';
     return new Date(value).toLocaleDateString('sq-AL');
   }
 
-  private formatDateTime(value: Date | string) {
+  private formatDateTime(value?: Date | string | null) {
+    if (!value) return null;
     return new Date(value).toLocaleString('sq-AL', {
       dateStyle: 'medium',
       timeStyle: 'short',

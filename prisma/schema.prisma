@@ -200,6 +200,8 @@ model Tenant {
   payment_plans        InvoicePaymentPlan[]
   recall_logs          RecallLog[]
   consent_signatures  ConsentSignature[]
+  billing_items        BillingItem[]
+  invoice_share_logs  InvoiceShareLog[]
 
   preferred_paper  String             @default("A4") // "A4" | "A5" | "THERMAL_80MM" — per-clinic print preference
 
@@ -547,7 +549,9 @@ model Prescription {
   digital_signature String?            // Hash or base64 cryptographic signature
   signed_at         DateTime?
   is_cancelled      Boolean            @default(false)
-  
+  // DRAFT, FINALIZED, CANCELLED
+  prescription_status String           @default("DRAFT")
+
   created_at        DateTime           @default(now())
   updated_at        DateTime           @updatedAt
   created_by        String?
@@ -558,6 +562,7 @@ model Prescription {
   soap_note         SOAPNote?          @relation(fields: [soap_note_id], references: [id])
   doctor            User               @relation("DoctorPrescriptions", fields: [doctor_id], references: [id], onDelete: SetNull)
   items             PrescriptionItem[]
+  audits            PrescriptionAudit[]
 
   @@unique([tenant_id, prescription_number])
   @@index([tenant_id])
@@ -583,6 +588,22 @@ model PrescriptionItem {
   @@map("prescription_items")
 }
 
+model PrescriptionAudit {
+  id              String   @id @default(uuid())
+  prescription_id String
+  tenant_id       String
+  action          String   // CREATED, UPDATED, FINALIZED, EDITED_AFTER_FINAL
+  changes         Json     // { field: { old, new } }
+  performed_by    String   // user id
+  performed_at    DateTime @default(now())
+
+  prescription    Prescription @relation(fields: [prescription_id], references: [id], onDelete: Cascade)
+
+  @@index([prescription_id])
+  @@index([tenant_id])
+  @@map("prescription_audits")
+}
+
 model LabOrder {
   id             String         @id @default(uuid())
   tenant_id      String
@@ -591,6 +612,8 @@ model LabOrder {
   ordered_by_id  String
   status         LabOrderStatus @default(ORDERED)
   notes          String?
+  sample_collected_at DateTime?
+  completed_at   DateTime?
   
   created_at     DateTime       @default(now())
   updated_at     DateTime       @updatedAt
@@ -616,7 +639,7 @@ model LabResult {
   value           String
   unit            String?
   reference_range String?
-  is_abnormal     Boolean  @default(false)
+  vleresim        String?  // 'I ulët', 'Normal', 'I lartë'
   pdf_url         String?
   
   created_at      DateTime @default(now())
@@ -667,6 +690,8 @@ model Invoice {
   total_amount     Decimal       @default(0) @db.Decimal(12, 2)
   vat_amount       Decimal       @default(0) @db.Decimal(12, 2)
   grand_total      Decimal       @default(0) @db.Decimal(12, 2)
+  discount_percent Decimal       @default(0) @db.Decimal(5, 2)
+  discount_amount  Decimal       @default(0) @db.Decimal(12, 2)
   fiscal_code      String?       // NSLF / NIPT-Tax auth transaction code (Fiskalizimi in Albania)
   fiscal_url       String?       // Verification URL for tax invoice QR Code
   invoice_number   String?       // Fiscal invoice sequential numbering
@@ -683,6 +708,7 @@ model Invoice {
   items            InvoiceItem[]
   payments         Payment[]
   payment_plan     InvoicePaymentPlan?
+  share_logs       InvoiceShareLog[]
 
   @@unique([tenant_id, invoice_number])
   @@index([tenant_id])
@@ -1205,4 +1231,38 @@ model ConsentSignature {
   @@index([patient_id])
   @@index([appointment_id])
   @@map("consent_signatures")
+}
+
+model BillingItem {
+  id          String   @id @default(uuid())
+  tenant_id   String
+  name        String   // e.g. "Konsulta Mjekësore", "Ekograf", "Analizë Gjaku"
+  code        String?  // optional billing code
+  unit_price  Decimal  @db.Decimal(12, 2)
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  tenant      Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+
+  @@unique([tenant_id, name])
+  @@index([tenant_id])
+  @@map("billing_items")
+}
+
+model InvoiceShareLog {
+  id          String   @id @default(uuid())
+  invoice_id  String
+  tenant_id   String
+  share_method String  // PDF, EMAIL, SMS, LINK
+  shared_with String?  // email or phone
+  shared_by   String   // user id
+  created_at  DateTime @default(now())
+
+  invoice     Invoice  @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+
+  @@index([invoice_id])
+  @@index([tenant_id])
+  @@map("invoice_share_logs")
 }

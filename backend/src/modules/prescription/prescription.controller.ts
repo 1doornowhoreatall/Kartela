@@ -82,14 +82,35 @@ export class PrescriptionController {
     res.end(pdfBuffer);
   }
 
+  @Post(':id/finalize')
+  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @HttpCode(HttpStatus.OK)
+  async finalizePrescription(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.prescriptionService.finalizePrescription(tenantId, id, userId);
+  }
+
+  @Get(':id/audits')
+  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  async getPrescriptionAudits(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.prescriptionService.getPrescriptionAudits(tenantId, id);
+  }
+
   @Patch(':id')
   @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
   async updatePrescription(
     @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UpdatePrescriptionDto,
   ) {
-    return this.prescriptionService.updatePrescription(tenantId, id, dto);
+    return this.prescriptionService.updatePrescription(tenantId, id, dto, userId);
   }
 
   @Delete(':id')

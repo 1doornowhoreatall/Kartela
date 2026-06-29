@@ -20,7 +20,7 @@ export class InventoryController {
   // ─── Categories ────────────────────────────────────────────────────────────
 
   @Get('categories')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
   async getCategories(@CurrentUser('tenant_id') tenantId: string) {
     return this.inventoryService.getCategories(tenantId);
   }
@@ -56,7 +56,7 @@ export class InventoryController {
   // ─── Items ─────────────────────────────────────────────────────────────────
 
   @Get('items')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
   async getItems(
     @CurrentUser('tenant_id') tenantId: string,
     @Query('categoryId') categoryId?: string,
@@ -72,13 +72,13 @@ export class InventoryController {
   }
 
   @Get('items/low-stock')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
   async getLowStock(@CurrentUser('tenant_id') tenantId: string) {
     return this.inventoryService.getLowStock(tenantId);
   }
 
   @Get('items/:id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
   async getItem(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -117,7 +117,7 @@ export class InventoryController {
   // ─── Movements ─────────────────────────────────────────────────────────────
 
   @Post('items/:id/movements')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
   async recordMovement(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -128,7 +128,7 @@ export class InventoryController {
   }
 
   @Get('items/:id/movements')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
   async getItemMovements(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -138,7 +138,7 @@ export class InventoryController {
   }
 
   @Get('movements')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
   async getMovements(
     @CurrentUser('tenant_id') tenantId: string,
     @Query('itemId') itemId?: string,

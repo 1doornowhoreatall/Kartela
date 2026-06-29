@@ -31,19 +31,20 @@ export class LabService {
         ordered_by_id: doctorId,
         status: 'ORDERED',
         notes: dto.notes ?? null,
+        sample_collected_at: dto.sample_collected_at ?? null,
         results: {
           create: dto.tests.map(test => ({
             tenant_id: tenantId,
             test_name: test.test_name,
             value: 'PENDING',
-            is_abnormal: false,
+            vleresim: null,
           })),
         },
       },
       include: {
         results: true,
         patient: {
-          select: { id: true, full_name: true },
+          select: { id: true, full_name: true, date_of_birth: true, address: true, gender: true },
         },
         ordered_by: {
           select: { id: true, first_name: true, last_name: true },
@@ -76,7 +77,7 @@ export class LabService {
         include: {
           results: true,
           patient: {
-            select: { id: true, full_name: true, date_of_birth: true },
+            select: { id: true, full_name: true, date_of_birth: true, address: true, gender: true },
           },
           ordered_by: {
             select: { id: true, first_name: true, last_name: true },
@@ -104,10 +105,10 @@ export class LabService {
       include: {
         results: true,
         patient: {
-          select: { id: true, full_name: true, date_of_birth: true, gender: true },
+          select: { id: true, full_name: true, date_of_birth: true, address: true, gender: true },
         },
         ordered_by: {
-          select: { id: true, first_name: true, last_name: true, email: true },
+          select: { id: true, first_name: true, last_name: true },
         },
       },
     });
@@ -131,6 +132,8 @@ export class LabService {
       data: {
         status: dto.status,
         notes: dto.notes,
+        sample_collected_at: dto.sample_collected_at,
+        completed_at: dto.completed_at,
       },
     });
 
@@ -148,7 +151,7 @@ export class LabService {
         value: dto.value,
         unit: dto.unit ?? null,
         reference_range: dto.reference_range ?? null,
-        is_abnormal: dto.is_abnormal ?? false,
+        vleresim: dto.vleresim ?? null,
         pdf_url: dto.pdf_url ?? null,
       },
     });
@@ -186,7 +189,7 @@ export class LabService {
         value: dto.value,
         unit: dto.unit ?? null,
         reference_range: dto.reference_range ?? null,
-        is_abnormal: dto.is_abnormal ?? false,
+        vleresim: dto.vleresim ?? null,
         pdf_url: dto.pdf_url ?? null,
       },
     });

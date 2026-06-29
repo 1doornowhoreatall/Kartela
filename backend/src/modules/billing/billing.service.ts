@@ -78,7 +78,11 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     });
 
     const vatAmount = 0.0;
-    const grandTotal = subtotal + vatAmount;
+
+    // Apply discount
+    const discountPercent = dto.discount_percent ?? 0;
+    const discountAmount = subtotal * (discountPercent / 100);
+    const grandTotal = subtotal - discountAmount + vatAmount;
 
     const dueDate = new Date();
     dueDate.setDate(dueDate.getDate() + 30); // 30 days default payment term
@@ -92,6 +96,8 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         total_amount: subtotal,
         vat_amount: vatAmount,
         grand_total: grandTotal,
+        discount_percent: discountPercent,
+        discount_amount: discountAmount,
         payment_due_date: dueDate,
         created_by: userId,
         items: {
@@ -418,6 +424,172 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     }
 
     return invoice;
+  }
+
+  // ── Billing Items ──────────────────────────────────────────────────────
+
+  async getBillingItems(tenantId: string) {
+    return this.prisma.client.billingItem.findMany({
+      where: { tenant_id: tenantId },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  async createBillingItem(tenantId: string, dto: import('./dto/create-billing-item.dto.js').CreateBillingItemDto) {
+    return this.prisma.client.billingItem.create({
+      data: {
+        tenant_id: tenantId,
+        name: dto.name,
+        code: dto.code || null,
+        unit_price: dto.unit_price,
+      },
+    });
+  }
+
+  async updateBillingItem(tenantId: string, id: string, dto: import('./dto/create-billing-item.dto.js').UpdateBillingItemDto) {
+    const item = await this.prisma.client.billingItem.findFirst({
+      where: { id, tenant_id: tenantId },
+    });
+    if (!item) {
+      throw new NotFoundException(`Billing item with ID ${id} not found`);
+    }
+    return this.prisma.client.billingItem.update({
+      where: { id },
+      data: {
+        ...(dto.name !== undefined && { name: dto.name }),
+        ...(dto.code !== undefined && { code: dto.code }),
+        ...(dto.unit_price !== undefined && { unit_price: dto.unit_price }),
+        ...(dto.isActive !== undefined && { is_active: dto.isActive }),
+      },
+    });
+  }
+
+  async deleteBillingItem(tenantId: string, id: string) {
+    const item = await this.prisma.client.billingItem.findFirst({
+      where: { id, tenant_id: tenantId },
+    });
+    if (!item) {
+      throw new NotFoundException(`Billing item with ID ${id} not found`);
+    }
+    await this.prisma.client.billingItem.delete({ where: { id } });
+    return { success: true };
+  }
+
+  // ── Mixed Payments ─────────────────────────────────────────────────────
+
+  async recordMixedPayment(
+    tenantId: string,
+    invoiceId: string,
+    dto: import('./dto/mixed-payment.dto.js').MixedPaymentDto,
+    userId: string,
+  ) {
+    const invoice = await this.findInvoice(tenantId, invoiceId);
+
+    if (invoice.status === InvoiceStatus.PAID) {
+      throw new BadRequestException('Invoice is already paid');
+    }
+
+    // Validate that payment allocations sum up to grand_total
+    const totalAllocated = dto.payments.reduce((sum, p) => sum + p.amount, 0);
+    const grandTotal = Number(invoice.grand_total);
+
+    if (Math.abs(totalAllocated - grandTotal) > 0.01) {
+      throw new BadRequestException(
+        `Payment total (${totalAllocated.toFixed(2)}) does not match invoice grand total (${grandTotal.toFixed(2)})`,
+      );
+    }
+
+    // Create a Payment record for each allocation
+    await this.prisma.client.$transaction(
+      dto.payments.map((allocation) =>
+        this.prisma.client.payment.create({
+          data: {
+            tenant_id: tenantId,
+            invoice_id: invoiceId,
+            amount: allocation.amount,
+            payment_method: allocation.payment_method,
+            transaction_ref: `MIXED-${crypto.randomUUID().slice(0, 8)}`,
+            created_by: userId,
+          },
+        }),
+      ),
+    );
+
+    // Update invoice status to PAID
+    await this.prisma.client.invoice.updateMany({
+      where: { id: invoiceId, tenant_id: tenantId },
+      data: {
+        status: InvoiceStatus.PAID,
+        updated_by: userId,
+      },
+    });
+
+    return this.findInvoice(tenantId, invoiceId);
+  }
+
+  // ── Invoice Share ──────────────────────────────────────────────────────
+
+  async shareInvoice(
+    tenantId: string,
+    invoiceId: string,
+    dto: import('./dto/share-invoice.dto.js').ShareInvoiceDto,
+    userId: string,
+  ) {
+    const invoice = await this.findInvoice(tenantId, invoiceId);
+
+    let result: Record<string, any> = { method: dto.method };
+
+    switch (dto.method) {
+      case 'PDF': {
+        // PDF generation is handled by controller returning buffer
+        result.message = 'PDF generated — use the /pdf endpoint to download';
+        break;
+      }
+      case 'EMAIL': {
+        const recipient = dto.recipient || invoice.patient?.email;
+        if (!recipient) {
+          throw new BadRequestException('No email recipient provided and patient has no email on file');
+        }
+        const tenant = await this.prisma.client.tenant.findUnique({
+          where: { id: tenantId },
+          select: { name: true },
+        });
+        const patientName = invoice.patient?.full_name || 'Pacienti';
+        const amount = Number(invoice.grand_total || 0).toLocaleString();
+        const invoiceNumber = invoice.invoice_number || invoiceId.slice(0, 8);
+        await this.email.sendInvoiceEmail(recipient, patientName, amount, invoiceNumber, tenant?.name || 'Klinika');
+        result.message = `Invoice emailed to ${recipient}`;
+        break;
+      }
+      case 'SMS': {
+        // SMS provider is stub — just log the share
+        const recipient = dto.recipient || invoice.patient?.phone;
+        result.message = `Invoice SMS share logged for ${recipient || 'no recipient'}`;
+        break;
+      }
+      case 'LINK': {
+        // Generate a secure token-based URL
+        const token = crypto.randomBytes(32).toString('hex');
+        const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+        result.share_url = `/billing/invoices/${invoiceId}/shared?token=${token}`;
+        result.expires_at = expiresAt.toISOString();
+        result.message = 'Secure share link generated';
+        break;
+      }
+    }
+
+    // Log to InvoiceShareLog
+    await this.prisma.client.invoiceShareLog.create({
+      data: {
+        invoice_id: invoiceId,
+        tenant_id: tenantId,
+        share_method: dto.method,
+        shared_with: dto.recipient || null,
+        shared_by: userId,
+      },
+    });
+
+    return result;
   }
 
   private async ensurePatientBelongsToTenant(tenantId: string, patientId: string) {

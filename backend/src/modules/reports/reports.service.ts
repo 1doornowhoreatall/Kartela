@@ -52,8 +52,8 @@ export class ReportsService {
           take: 3,
         }),
         this.prisma.client.labOrder.findMany({
-          where: { tenant_id: tenantId, results: { some: { is_abnormal: true } } },
-          include: { patient: { select: { full_name: true } }, results: { where: { is_abnormal: true }, take: 1 } },
+          where: { tenant_id: tenantId, results: { some: { vleresim: { in: ["I ulet", "I lartë", "I ulët", "I larte"] } } } },
+          include: { patient: { select: { full_name: true } }, results: { where: { vleresim: { in: ["I ulet", "I lartë", "I ulët", "I larte"] } }, take: 1 } },
           orderBy: { updated_at: 'desc' },
           take: 3,
         }),
@@ -108,8 +108,8 @@ export class ReportsService {
           take: 4,
         }),
         this.prisma.client.labOrder.findMany({
-          where: { tenant_id: tenantId, ordered_by_id: userId, results: { some: { is_abnormal: true } } },
-          include: { patient: { select: { id: true, full_name: true } }, results: { where: { is_abnormal: true }, take: 1 } },
+          where: { tenant_id: tenantId, ordered_by_id: userId, results: { some: { vleresim: { in: ["I ulet", "I lartë", "I ulët", "I larte"] } } } },
+          include: { patient: { select: { id: true, full_name: true } }, results: { where: { vleresim: { in: ["I ulet", "I lartë", "I ulët", "I larte"] } }, take: 1 } },
           orderBy: { updated_at: 'desc' },
           take: 3,
         }),
@@ -247,8 +247,8 @@ export class ReportsService {
           take: 3,
         }),
         this.prisma.client.labOrder.findMany({
-          where: { tenant_id: tenantId, patient_id: user.patient_id, results: { some: { is_abnormal: true } } },
-          include: { results: { where: { is_abnormal: true }, take: 1 } },
+          where: { tenant_id: tenantId, patient_id: user.patient_id, results: { some: { vleresim: { in: ["I ulet", "I lartë", "I ulët", "I larte"] } } } },
+          include: { results: { where: { vleresim: { in: ["I ulet", "I lartë", "I ulët", "I larte"] } }, take: 1 } },
           orderBy: { updated_at: 'desc' },
           take: 2,
         }),

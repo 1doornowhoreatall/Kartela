@@ -6,8 +6,15 @@ import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 
 const UPLOAD_DIR = process.env.LOCAL_UPLOAD_DIR || '/app/uploads';
-const ALLOWED_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'application/dicom'];
-const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB
+const ALLOWED_MIME_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+];
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 @Injectable()
 export class DocumentService {
@@ -43,10 +50,10 @@ export class DocumentService {
       );
     }
 
-    // Validate file size (20MB max)
+    // Validate file size (10MB max)
     if (file.size > MAX_FILE_SIZE) {
       throw new BadRequestException(
-        `File size ${(file.size / 1024 / 1024).toFixed(2)}MB exceeds the 20MB limit`
+        `File size ${(file.size / 1024 / 1024).toFixed(2)}MB exceeds the 10MB limit`
       );
     }
 
@@ -90,6 +97,75 @@ export class DocumentService {
 
     this.logger.log(`Uploaded: ${file.originalname} (${file.size} bytes)`);
     return doc;
+  }
+
+  async getDocument(tenantId: string, id: string) {
+    const doc = await this.prisma.client.document.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: {
+        id: true,
+        file_name: true,
+        file_type: true,
+        size_bytes: true,
+        category: true,
+        patient_id: true,
+        created_at: true,
+        file_url: true,
+      },
+    });
+    if (!doc) throw new NotFoundException('Document not found');
+
+    return {
+      id: doc.id,
+      file_name: doc.file_name,
+      mime_type: doc.file_type,
+      file_size: doc.size_bytes,
+      category: doc.category,
+      patient_id: doc.patient_id,
+      uploaded_at: doc.created_at,
+      url: `/documents/${doc.id}/download`,
+    };
+  }
+
+  async getPatientDocuments(tenantId: string, patientId: string, user?: { role: string; patient_id?: string | null }) {
+    // Patients can only view their own documents
+    if (user?.role === 'PATIENT') {
+      if (!user.patient_id) {
+        throw new BadRequestException('Patient profile not linked');
+      }
+      patientId = user.patient_id;
+    }
+
+    const patient = await this.prisma.client.patient.findFirst({
+      where: { id: patientId, tenant_id: tenantId },
+    });
+    if (!patient) throw new NotFoundException('Patient not found');
+
+    const docs = await this.prisma.client.document.findMany({
+      where: { patient_id: patientId, tenant_id: tenantId },
+      orderBy: { created_at: 'desc' },
+      select: {
+        id: true,
+        file_name: true,
+        file_type: true,
+        size_bytes: true,
+        category: true,
+        patient_id: true,
+        created_at: true,
+        file_url: true,
+      },
+    });
+
+    return docs.map((doc) => ({
+      id: doc.id,
+      file_name: doc.file_name,
+      mime_type: doc.file_type,
+      file_size: doc.size_bytes,
+      category: doc.category,
+      patient_id: doc.patient_id,
+      uploaded_at: doc.created_at,
+      url: `/documents/${doc.id}/download`,
+    }));
   }
 
   async findPatientDocuments(tenantId: string, patientId: string, user?: { role: string; patient_id?: string | null }) {

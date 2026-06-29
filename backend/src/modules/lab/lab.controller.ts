@@ -33,7 +33,7 @@ export class LabController {
   }
 
   @Get('orders')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF, UserRole.PATIENT)
+  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.LABORATORY_STAFF, UserRole.PATIENT)
   async findAllOrders(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,

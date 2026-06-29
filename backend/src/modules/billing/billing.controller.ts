@@ -5,6 +5,9 @@ import { InvoicePdfService } from './invoice-pdf.service.js';
 import { ThermalReceiptService } from './thermal-receipt.service.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import { UpdateInvoiceDto } from './dto/update-invoice.dto.js';
+import { MixedPaymentDto } from './dto/mixed-payment.dto.js';
+import { CreateBillingItemDto, UpdateBillingItemDto } from './dto/create-billing-item.dto.js';
+import { ShareInvoiceDto } from './dto/share-invoice.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
@@ -24,6 +27,8 @@ export class BillingController {
     private readonly invoicePdfService: InvoicePdfService,
     private readonly thermalReceiptService: ThermalReceiptService,
   ) {}
+
+  // ── Invoice endpoints ────────────────────────────────────────────────
 
   @Post('invoices')
   @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.DOCTOR, UserRole.RECEPTIONIST)
@@ -48,6 +53,30 @@ export class BillingController {
     // If paymentMethod is missing or invalid, default to CASH
     const actualPaymentMethod = paymentMethod || PaymentMethod.CASH;
     return this.billingService.fiscalizeInvoice(tenantId, id, actualPaymentMethod, userId, user);
+  }
+
+  @Post('invoices/:id/payments')
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST)
+  async recordMixedPayment(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: MixedPaymentDto,
+  ) {
+    return this.billingService.recordMixedPayment(tenantId, id, dto, userId);
+  }
+
+  @Post('invoices/:id/share')
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST)
+  async shareInvoice(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: ShareInvoiceDto,
+  ) {
+    return this.billingService.shareInvoice(tenantId, id, dto, userId);
   }
 
   @Get('invoices')
@@ -144,5 +173,44 @@ export class BillingController {
       });
       res.end(pdfBuffer);
     }
+  }
+
+  // ── Billing Items endpoints ──────────────────────────────────────────
+
+  @Get('items')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.DOCTOR, UserRole.RECEPTIONIST)
+  async getBillingItems(
+    @CurrentUser('tenant_id') tenantId: string,
+  ) {
+    return this.billingService.getBillingItems(tenantId);
+  }
+
+  @Post('items')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  async createBillingItem(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Body() dto: CreateBillingItemDto,
+  ) {
+    return this.billingService.createBillingItem(tenantId, dto);
+  }
+
+  @Patch('items/:id')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  async updateBillingItem(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateBillingItemDto,
+  ) {
+    return this.billingService.updateBillingItem(tenantId, id, dto);
+  }
+
+  @Delete('items/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Roles(UserRole.CLINIC_OWNER)
+  async deleteBillingItem(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    await this.billingService.deleteBillingItem(tenantId, id);
   }
 }

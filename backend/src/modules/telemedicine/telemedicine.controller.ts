@@ -17,7 +17,7 @@ export class TelemedicineController {
   constructor(private readonly telemedicineService: TelemedicineService) {}
 
   @Post()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
   async createSession(
     @CurrentUser('tenant_id') tenantId: string,
     @Body() dto: CreateTelemedicineSessionDto,
@@ -26,7 +26,7 @@ export class TelemedicineController {
   }
 
   @Get()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
   async getActiveSessions(
     @CurrentUser('tenant_id') tenantId: string,
     @Query() pagination?: PaginationDto,
@@ -35,7 +35,7 @@ export class TelemedicineController {
   }
 
   @Get('appointment/:appointmentId')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
   async getSessionByAppointment(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('appointmentId', new ParseUUIDPipe()) appointmentId: string,
@@ -44,7 +44,7 @@ export class TelemedicineController {
   }
 
   @Get('patient/:patientId')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
   async getPatientSessions(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('patientId', new ParseUUIDPipe()) patientId: string,
@@ -54,7 +54,7 @@ export class TelemedicineController {
   }
 
   @Get(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
   async getSession(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -72,7 +72,7 @@ export class TelemedicineController {
   }
 
   @Post(':id/messages')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.PATIENT)
   async sendMessage(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -83,7 +83,7 @@ export class TelemedicineController {
   }
 
   @Get(':id/messages')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.PATIENT)
   async getMessages(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,

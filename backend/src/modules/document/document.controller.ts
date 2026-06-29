@@ -1,8 +1,8 @@
 import {
   Controller, Get, Post, Delete, Param, Query, Res, UseInterceptors,
-  UploadedFile, Body, HttpCode, HttpStatus, ParseUUIDPipe, BadRequestException,
+  UploadedFiles, Body, HttpCode, HttpStatus, ParseUUIDPipe, BadRequestException,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FilesInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { DocumentService } from './document.service.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
@@ -10,8 +10,16 @@ import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { DocumentCategory, UserRole } from '@prisma/client';
+import { UploadDocumentDto } from './dto/upload-document.dto.js';
+import { DocumentResponseDto } from './dto/document-response.dto.js';
 
-const VALID_MIME = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const VALID_MIME = [
+  'image/jpeg',
+  'image/png',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+];
 const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
 
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
@@ -21,13 +29,13 @@ export class DocumentController {
 
   @Post()
   @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
-  @UseInterceptors(FileInterceptor('file', {
+  @UseInterceptors(FilesInterceptor('files', 20, {
     limits: { fileSize: MAX_SIZE },
     fileFilter: (_req, file, cb) => {
       if (VALID_MIME.includes(file.mimetype)) {
         cb(null, true);
       } else {
-        cb(new Error(`Invalid file type: ${file.mimetype}. Allowed: JPEG, PNG, WebP, PDF`), false);
+        cb(new Error(`Invalid file type: ${file.mimetype}. Allowed: JPEG, PNG, PDF, DOC, DOCX`), false);
       }
     },
   }))
@@ -35,19 +43,40 @@ export class DocumentController {
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
     @CurrentUser() user: any,
-    @UploadedFile() file: any,
-    @Body('patient_id') patientId: string,
-    @Body('category') category: string,
+    @UploadedFiles() files: any[],
+    @Body() body: UploadDocumentDto,
   ) {
-    if (!file) throw new BadRequestException('No file uploaded');
-    return this.documentService.uploadDocument(
-      tenantId,
-      patientId,
-      file,
-      (category as DocumentCategory) || DocumentCategory.OTHER,
-      userId,
-      user,
-    );
+    if (!files || files.length === 0) {
+      throw new BadRequestException('No files uploaded');
+    }
+
+    const patientId = body.patient_id;
+    const category = (body.category as DocumentCategory) || DocumentCategory.OTHER;
+
+    const results: DocumentResponseDto[] = [];
+    for (const file of files) {
+      const doc = await this.documentService.uploadDocument(
+        tenantId,
+        patientId,
+        file,
+        category,
+        userId,
+        user,
+      );
+
+      results.push({
+        id: doc.id,
+        file_name: doc.file_name,
+        mime_type: doc.file_type,
+        file_size: doc.size_bytes,
+        category: doc.category,
+        patient_id: doc.patient_id,
+        uploaded_at: doc.created_at,
+        url: `/documents/${doc.id}/download`,
+      });
+    }
+
+    return results;
   }
 
   @Get()

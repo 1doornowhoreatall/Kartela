@@ -157,17 +157,42 @@ export class PrescriptionService {
     return prescription;
   }
 
-  async updatePrescription(tenantId: string, id: string, dto: UpdatePrescriptionDto) {
+  async updatePrescription(tenantId: string, id: string, dto: UpdatePrescriptionDto, userId?: string) {
     const prescription = await this.findOnePrescription(tenantId, id);
 
     if (prescription.is_cancelled) {
       throw new BadRequestException('Cannot update a cancelled prescription');
     }
 
+    const isEditingFinal = prescription.prescription_status === 'FINALIZED';
+
+    // Build audit changes: capture diff of items
+    const changes: Record<string, { old?: any; new?: any }> = {};
+
     const timestamp = new Date();
     let newSignature: string | undefined;
+    let newItemsForSignature: any[] | null = null;
 
     if (dto.items) {
+      // Capture old items for audit
+      const oldItems = prescription.items.map(item => ({
+        medication_name: item.medication_name,
+        active_ingredient: item.active_ingredient,
+        dosage: item.dosage,
+        frequency: item.frequency,
+        duration_days: item.duration_days,
+        instructions: item.instructions,
+      }));
+      const newItems = dto.items.map(item => ({
+        medication_name: item.medication_name,
+        active_ingredient: item.active_ingredient || null,
+        dosage: item.dosage,
+        frequency: item.frequency,
+        duration_days: item.duration_days,
+        instructions: item.instructions || null,
+      }));
+      changes['items'] = { old: oldItems, new: newItems };
+
       // Re-compute digital signature when medication items change
       const medsString = dto.items
         .map(item => `${item.medication_name}_${item.dosage}_${item.frequency}_${item.duration_days}d`)
@@ -181,6 +206,7 @@ export class PrescriptionService {
         signedAt: timestamp,
       });
       newSignature = signatureResult.signature;
+      newItemsForSignature = dto.items;
 
       await this.prisma.client.prescriptionItem.deleteMany({
         where: { prescription_id: id, prescription: { tenant_id: tenantId } },
@@ -195,9 +221,9 @@ export class PrescriptionService {
       },
     });
 
-    if (dto.items) {
+    if (newItemsForSignature) {
       await this.prisma.client.prescriptionItem.createMany({
-        data: dto.items.map((item) => ({
+        data: newItemsForSignature.map((item) => ({
           prescription_id: prescription.id,
           medication_name: item.medication_name,
           active_ingredient: item.active_ingredient || null,
@@ -209,7 +235,63 @@ export class PrescriptionService {
       });
     }
 
+    // Create audit trail entry
+    if (Object.keys(changes).length > 0) {
+      await this.prisma.client.prescriptionAudit.create({
+        data: {
+          tenant_id: tenantId,
+          prescription_id: prescription.id,
+          action: isEditingFinal ? 'EDITED_AFTER_FINAL' : 'UPDATED',
+          performed_by: userId || prescription.doctor_id,
+          changes,
+        },
+      });
+    }
+
+    if (isEditingFinal) {
+      this.logger.warn(`Prescription ${prescription.id} was edited after finalization by user ${userId || prescription.doctor_id}`);
+    }
+
     return this.findOnePrescription(tenantId, prescription.id);
+  }
+
+  async finalizePrescription(tenantId: string, id: string, userId: string) {
+    const prescription = await this.findOnePrescription(tenantId, id);
+
+    if (prescription.prescription_status === 'FINALIZED') {
+      throw new BadRequestException('Prescription is already finalized');
+    }
+
+    if (prescription.prescription_status === 'CANCELLED' || prescription.is_cancelled) {
+      throw new BadRequestException('Cannot finalize a cancelled prescription');
+    }
+
+    await this.prisma.client.prescription.updateMany({
+      where: { id: prescription.id, tenant_id: tenantId },
+      data: { prescription_status: 'FINALIZED' },
+    });
+
+    // Create audit trail entry for finalization
+    await this.prisma.client.prescriptionAudit.create({
+      data: {
+        tenant_id: tenantId,
+        prescription_id: prescription.id,
+        action: 'FINALIZED',
+        performed_by: userId,
+        changes: { prescription_status: { old: 'DRAFT', new: 'FINALIZED' } },
+      },
+    });
+
+    return this.findOnePrescription(tenantId, prescription.id);
+  }
+
+  async getPrescriptionAudits(tenantId: string, prescriptionId: string) {
+    await this.findOnePrescription(tenantId, prescriptionId);
+
+    return this.prisma.client.prescriptionAudit.findMany({
+      where: { prescription_id: prescriptionId, tenant_id: tenantId },
+      orderBy: { performed_at: 'desc' },
+    });
   }
 
   async deletePrescription(tenantId: string, id: string) {

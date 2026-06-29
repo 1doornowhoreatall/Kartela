@@ -1,4 +1,4 @@
-import { ArrayMinSize, IsArray, IsNotEmpty, IsOptional, IsString, IsUUID, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsDate, IsNotEmpty, IsOptional, IsString, IsUUID, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class LabTestItemDto {
@@ -13,16 +13,17 @@ export class CreateLabOrderDto {
   patient_id!: string;
 
   @IsOptional()
-  @IsUUID('4', { message: 'Invalid doctor ID format' })
-  doctor_id?: string;
-
-  @IsOptional()
   @IsUUID('4', { message: 'Invalid appointment ID format' })
   appointment_id?: string;
 
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @IsOptional()
+  @IsDate()
+  @Type(() => Date)
+  sample_collected_at?: Date;
 
   @IsNotEmpty({ message: 'At least one test must be requested' })
   @IsArray()

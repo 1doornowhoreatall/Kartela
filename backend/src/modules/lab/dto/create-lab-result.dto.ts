@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsOptional, IsBoolean } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsIn } from 'class-validator';
 
 export class CreateLabResultDto {
   @IsNotEmpty({ message: 'Test name is required' })
@@ -18,8 +18,8 @@ export class CreateLabResultDto {
   reference_range?: string;
 
   @IsOptional()
-  @IsBoolean()
-  is_abnormal?: boolean;
+  @IsIn(['I ulët', 'Normal', 'I lartë'])
+  vleresim?: string;
 
   @IsOptional()
   @IsString()
