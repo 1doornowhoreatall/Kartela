@@ -9,7 +9,7 @@
  * on controllers. For full HTTP-level RBAC testing, use the e2e RBAC
  * script (see references/rbac-endpoint-audit.md in the audit skill).
  */
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Roles } from './common/decorators/roles.decorator.js';
 import { UserRole } from '@prisma/client';
 import 'reflect-metadata';
 
@@ -152,7 +152,7 @@ describe('RBAC Security — @Roles() Decorator Coverage', () => {
 
   describe('Critical endpoint role matrix', () => {
     // Document the expected role matrix for all critical endpoints
-    const EXPECTED_MATRIX = {
+    const EXPECTED_MATRIX: Record<string, UserRole[]> = {
       // Auth
       'POST /auth/register': [UserRole.PATIENT], // Public, but PATIENT is in the @Roles for post-registration flows
       'POST /auth/login': [UserRole.PATIENT], // Public

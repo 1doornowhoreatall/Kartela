@@ -221,7 +221,7 @@ describe('UserService', () => {
         data: { is_active: false },
         select: { id: true, is_active: true },
       });
-      expect(result.is_active).toBe(false);
+      expect(result?.is_active).toBe(false);
     });
 
     it('should throw NotFoundException if user is not found', async () => {

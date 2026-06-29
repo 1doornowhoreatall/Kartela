@@ -150,7 +150,7 @@ describe('AuthService', () => {
       };
       mockPrisma.runWithoutRls = jest.fn().mockImplementation((fn: any) => fn(userTx));
 
-      const dto: LoginDto = { email: 'nonexistent@clinic.al', password: 'password' };
+      const dto: LoginDto = { identifier: 'nonexistent@clinic.al', password: 'password' };
       await expect(service.login(dto)).rejects.toThrow(UnauthorizedException);
     });
 
@@ -161,7 +161,7 @@ describe('AuthService', () => {
       };
       mockPrisma.runWithoutRls = jest.fn().mockImplementation((fn: any) => fn(userTx));
 
-      const dto: LoginDto = { email: 'test@clinic.al', password: 'WrongPassword' };
+      const dto: LoginDto = { identifier: 'test@clinic.al', password: 'WrongPassword' };
       await expect(service.login(dto)).rejects.toThrow(UnauthorizedException);
     });
   });

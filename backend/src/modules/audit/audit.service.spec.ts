@@ -113,7 +113,7 @@ describe('AuditService', () => {
 
   describe('findTenantAuditLogs', () => {
     it('should return paginated audit logs', async () => {
-      const result = await service.findTenantAuditLogs('tenant-uuid-1');
+      const result = await service.findTenantAuditLogs('tenant-uuid-1', { id: 'u1', role: 'DOCTOR' as any });
 
       expect(mockPrismaClient.auditLog.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -133,7 +133,7 @@ describe('AuditService', () => {
     });
 
     it('should use custom pagination', async () => {
-      const result = await service.findTenantAuditLogs('tenant-uuid-1', {
+      const result = await service.findTenantAuditLogs('tenant-uuid-1', { id: 'u1', role: 'DOCTOR' as any }, {
         page: 2,
         limit: 10,
       });

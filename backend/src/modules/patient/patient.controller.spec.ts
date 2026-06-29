@@ -153,7 +153,7 @@ describe('PatientController', () => {
       const result = await controller.timeline({ tenant_id: 'tenant-1', role: 'DOCTOR' }, 'p1');
 
       expect(patientService.timeline).toHaveBeenCalledWith('tenant-1', 'p1', expect.any(Object));
-      expect(result.appointments).toBeDefined();
+      expect(Array.isArray(result)).toBe(true);
     });
   });
 
@@ -168,7 +168,7 @@ describe('PatientController', () => {
       );
 
       expect(gdprService.exportPatientData).toHaveBeenCalledWith('tenant-1', 'p1');
-      expect(result.patient.full_name).toBe('John Doe');
+      expect((result as any).patient.full_name).toBe("John Doe");
     });
 
     it('should allow PATIENT to export own data', async () => {
@@ -211,7 +211,7 @@ describe('PatientController', () => {
       const result = await controller.deletePatientData('tenant-1', 'p1');
 
       expect(gdprService.deletePatientData).toHaveBeenCalledWith('tenant-1', 'p1');
-      expect(result.success).toBe(true);
+      expect(result.deleted_at).toBeDefined();
     });
 
     it('should throw NotFound when patient does not exist', async () => {

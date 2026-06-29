@@ -83,7 +83,7 @@ describe('AdminController', () => {
       const result = await controller.logout(mockResponse);
 
       expect(mockResponse.clearCookie).toHaveBeenCalledWith('adminAccessToken', expect.any(Object));
-      expect(result.success).toBe(true);
+      expect(result).toEqual({ success: true });
     });
   });
 
@@ -269,7 +269,7 @@ describe('AdminController', () => {
       const result = await controller.deletePlan('p1', mockReq);
 
       expect(adminService.deletePlan).toHaveBeenCalledWith('p1', 'a1', '127.0.0.1', 'test');
-      expect(result.success).toBe(true);
+      expect(result).toEqual({ success: true });
     });
   });
 });

@@ -25,7 +25,7 @@ describe('LabService', () => {
     notes: null,
     created_at: new Date(),
     results: [
-      { id: resultId, lab_order_id: orderId, test_name: 'CBC', value: 'PENDING', is_abnormal: false },
+      { id: resultId, lab_order_id: orderId, test_name: 'CBC', value: 'PENDING', vleresim: "Normal" },
     ],
     patient: { id: patientId, full_name: 'John Doe' },
     ordered_by: { id: doctorId, first_name: 'Dr. Jane', last_name: 'Smith' },
@@ -39,7 +39,7 @@ describe('LabService', () => {
     value: '12.5',
     unit: 'g/dL',
     reference_range: '12.0-16.0',
-    is_abnormal: false,
+    vleresim: "Normal",
     pdf_url: null,
   };
 
@@ -163,7 +163,7 @@ describe('LabService', () => {
         value: '12.5',
         unit: 'g/dL',
         reference_range: '12.0-16.0',
-        is_abnormal: false,
+        vleresim: "Normal",
       };
 
       const result = await service.createResult(tenantId, orderId, dto);

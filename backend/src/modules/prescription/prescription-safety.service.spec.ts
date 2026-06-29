@@ -4,7 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 
 describe('PrescriptionSafetyService', () => {
   let service: PrescriptionSafetyService;
-  let prisma: Record<string, jest.Mock>;
+  let prisma: any;
 
   beforeEach(async () => {
     prisma = {

@@ -105,7 +105,7 @@ describe('UserController', () => {
       const result = await controller.remove('tenant-1', 'u1');
 
       expect(userService.remove).toHaveBeenCalledWith('tenant-1', 'u1');
-      expect(result.is_active).toBe(false);
+      expect(result?.is_active).toBe(false);
     });
   });
 });
