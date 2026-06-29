@@ -4,7 +4,7 @@ import { useEffect, useState, FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import apiClient from '@/lib/api-client';
 import { useSessionStore } from '@/store/use-session-store';
-import { AlertCircle, Building2, CheckCircle, Loader2, PlugZap, Printer, Shield, XCircle } from 'lucide-react';
+import { AlertCircle, Building2, CheckCircle, Loader2, PlugZap, Printer, Save, Shield, XCircle } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
 import { AlertBanner, PageHeader, PageShell, SectionCard } from '@/components/dashboard/pro-shell';
 
@@ -15,6 +15,18 @@ export default function SettingsPage() {
  const [integrations, setIntegrations] = useState<Record<string, any>>({});
  const [loading, setLoading] = useState(true);
  const [error, setError] = useState('');
+
+ // Per-section save states
+ const [sectionSaving, setSectionSaving] = useState<Record<string, boolean>>({ printer: false, password: false, mfa: false });
+ const [sectionSaved, setSectionSaved] = useState<Record<string, boolean>>({ printer: false, password: false, mfa: false });
+ const [sectionError, setSectionError] = useState<Record<string, string>>({ printer: '', password: '', mfa: '' });
+
+ const setSectionState = (section: string, update: Partial<{ saving: boolean; saved: boolean; error: string }>) => {
+   if ('saving' in update) setSectionSaving(prev => ({ ...prev, [section]: update.saving! }));
+   if ('saved' in update) setSectionSaved(prev => ({ ...prev, [section]: update.saved! }));
+   if ('error' in update) setSectionError(prev => ({ ...prev, [section]: update.error! }));
+ };
+
  const [passwordForm, setPasswordForm] = useState({ oldPassword: '', newPassword: '' });
  const [passwordMsg, setPasswordMsg] = useState('');
  const [mfaSetup, setMfaSetup] = useState<{ secret?: string; otpauthUrl?: string } | null>(null);
@@ -46,45 +58,61 @@ export default function SettingsPage() {
 
  const handleChangePassword = async (e: FormEvent) => {
  e.preventDefault();
+ setSectionState('password', { saving: true, saved: false, error: '' });
  setPasswordMsg('');
  try {
  await apiClient.post('/auth/change-password', passwordForm);
  setPasswordMsg(t('settings.password_changed'));
  setPasswordForm({ oldPassword: '', newPassword: '' });
+ setSectionState('password', { saving: false, saved: true });
  } catch (err: any) {
- setPasswordMsg(err.response?.data?.message || t('settings.password_change_failed'));
+ const msg = err.response?.data?.message || t('settings.password_change_failed');
+ setPasswordMsg(msg);
+ setSectionState('password', { saving: false, error: msg });
  }
  };
 
  const handleMfaSetup = async () => {
  setMfaMsg('');
+ setSectionState('mfa', { saving: true, saved: false, error: '' });
  try {
  const res = await apiClient.post('/auth/mfa/setup');
  setMfaSetup(res.data);
+ setSectionState('mfa', { saving: false });
  } catch (err: any) {
- setMfaMsg(err.response?.data?.message || t('settings.mfa_setup_failed'));
+ const msg = err.response?.data?.message || t('settings.mfa_setup_failed');
+ setMfaMsg(msg);
+ setSectionState('mfa', { saving: false, error: msg });
  }
  };
 
  const handleMfaEnable = async () => {
  setMfaMsg('');
+ setSectionState('mfa', { saving: true, saved: false, error: '' });
  try {
  await apiClient.post('/auth/mfa/enable', { code: mfaCode });
  setMfaMsg(t('settings.mfa_enabled_success'));
  setMfaSetup(null);
  setMfaCode('');
+ setSectionState('mfa', { saving: false, saved: true });
  } catch (err: any) {
- setMfaMsg(err.response?.data?.message || t('settings.mfa_invalid_code'));
+ const msg = err.response?.data?.message || t('settings.mfa_invalid_code');
+ setMfaMsg(msg);
+ setSectionState('mfa', { saving: false, error: msg });
  }
  };
 
  const handleMfaDisable = async () => {
  setMfaMsg('');
+ setSectionState('mfa', { saving: true, saved: false, error: '' });
  try {
  await apiClient.post('/auth/mfa/disable');
  setMfaMsg(t('settings.mfa_disabled'));
+ setSectionState('mfa', { saving: false, saved: true });
  } catch (err: any) {
- setMfaMsg(err.response?.data?.message || t('settings.mfa_disable_failed'));
+ const msg = err.response?.data?.message || t('settings.mfa_disable_failed');
+ setMfaMsg(msg);
+ setSectionState('mfa', { saving: false, error: msg });
  }
  };
 
@@ -126,7 +154,9 @@ export default function SettingsPage() {
    </SectionCard>
 
    {/* Printer & Paper Settings */}
-   <SectionCard>
+   <SectionCard actions={
+    <SectionSaveIndicator section="printer" saving={sectionSaving.printer} saved={sectionSaved.printer} errorMsg={sectionError.printer} />
+   }>
     <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white mb-1">
      <Printer className="h-4 w-4 text-sky-600" />
      {t('settings.printer_title', 'Printer Settings')}
@@ -146,10 +176,12 @@ export default function SettingsPage() {
         key={option.key}
         onClick={async () => {
          try {
-          const res = await apiClient.patch('/tenant', { preferred_paper: option.key });
+          setSectionState('printer', { saving: true, saved: false, error: '' });
+          await apiClient.patch('/tenant', { preferred_paper: option.key });
           setTenant((prev: any) => ({ ...prev, preferred_paper: option.key }));
+          setSectionState('printer', { saving: false, saved: true });
          } catch (err: any) {
-          // silent fail
+          setSectionState('printer', { saving: false, error: err.response?.data?.message || t('settings.save_failed', 'Ruajtja dështoi') });
          }
         }}
         className={`
@@ -177,23 +209,51 @@ export default function SettingsPage() {
    </>
  )}
 
- <SectionCard>
+ <SectionCard actions={
+  <div className="flex items-center gap-3">
+   <SectionSaveIndicator section="password" saving={sectionSaving.password} saved={sectionSaved.password} errorMsg={sectionError.password} />
+   <SectionSaveIndicator section="mfa" saving={sectionSaving.mfa} saved={sectionSaved.mfa} errorMsg={sectionError.mfa} />
+  </div>
+ }>
  <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white mb-4">
  <Shield className="h-4 w-4 text-sky-600" />
  {t('settings.security_title')}
  </h2>
  <form onSubmit={handleChangePassword} className="grid gap-3 max-w-md">
- <input type="password" placeholder={t('settings.current_password')} value={passwordForm.oldPassword} onChange={(e) => setPasswordForm({ ...passwordForm, oldPassword: e.target.value })} className="pro-input" required />
- <input type="password" placeholder={t('settings.new_password')} minLength={8} value={passwordForm.newPassword} onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })} className="pro-input" required />
- <button type="submit" className="pro-button-primary w-fit">{t('settings.change_password_btn')}</button>
+ <input type="password" placeholder={t('settings.current_password')} value={passwordForm.oldPassword} onChange={(e) => { setPasswordForm({ ...passwordForm, oldPassword: e.target.value }); setSectionState('password', { saved: false }); }} className="pro-input" required />
+ <input type="password" placeholder={t('settings.new_password')} minLength={8} value={passwordForm.newPassword} onChange={(e) => { setPasswordForm({ ...passwordForm, newPassword: e.target.value }); setSectionState('password', { saved: false }); }} className="pro-input" required />
+ <div className="flex items-center gap-3">
+ <button type="submit" disabled={sectionSaving.password} className="pro-button-primary w-fit inline-flex items-center gap-2">
+ {sectionSaving.password ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+ {t('settings.change_password_btn')}
+ </button>
+ {sectionSaved.password && !sectionSaving.password && (
+   <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
+     <CheckCircle className="h-3.5 w-3.5" />
+     {t('common.saved', 'U ruajt')}
+   </span>
+ )}
+ </div>
  {passwordMsg && <p className="text-xs text-slate-500 dark:text-slate-400">{passwordMsg}</p>}
  </form>
 
  <div className="mt-6 border-t border-slate-100 pt-4 ">
  <p className="text-sm font-medium text-slate-900 dark:text-white mb-2">{t('settings.mfa_title')}</p>
  <div className="flex flex-wrap gap-2">
- <button onClick={handleMfaSetup} className="pro-button-secondary">{t('settings.mfa_setup_btn')}</button>
- <button onClick={handleMfaDisable} className="pro-button-secondary">{t('settings.mfa_disable_btn')}</button>
+ <button onClick={handleMfaSetup} disabled={sectionSaving.mfa} className="pro-button-secondary inline-flex items-center gap-2">
+ {sectionSaving.mfa ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+ {t('settings.mfa_setup_btn')}
+ </button>
+ <button onClick={handleMfaDisable} disabled={sectionSaving.mfa} className="pro-button-secondary inline-flex items-center gap-2">
+ {sectionSaving.mfa ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+ {t('settings.mfa_disable_btn')}
+ </button>
+ {sectionSaved.mfa && !sectionSaving.mfa && (
+   <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 self-center">
+     <CheckCircle className="h-3.5 w-3.5" />
+     {t('common.saved', 'U ruajt')}
+   </span>
+ )}
  </div>
  {mfaSetup?.secret && (
  <div className="mt-3 space-y-4">
@@ -220,8 +280,11 @@ export default function SettingsPage() {
  </div>
  <div className="space-y-1.5">
    <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">Verification Code</label>
-   <input value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={t('settings.mfa_code_placeholder')} className="pro-input" />
-   <button onClick={handleMfaEnable} className="pro-button-primary bg-emerald-600 hover:bg-emerald-500">{t('settings.mfa_enable_btn')}</button>
+   <input value={mfaCode} onChange={(e) => { setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setSectionState('mfa', { saved: false }); }} placeholder={t('settings.mfa_code_placeholder')} className="pro-input" />
+   <button onClick={handleMfaEnable} disabled={sectionSaving.mfa} className="pro-button-primary bg-emerald-600 hover:bg-emerald-500 inline-flex items-center gap-2">
+ {sectionSaving.mfa ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+ {t('settings.mfa_enable_btn')}
+   </button>
  </div>
  </div>
  )}
@@ -255,5 +318,28 @@ export default function SettingsPage() {
  </SectionCard>
  )}
  </PageShell>
+ );
+}
+
+function SectionSaveIndicator({ section, saving, saved, errorMsg }: { section: string; saving: boolean; saved: boolean; errorMsg: string }) {
+ const { t } = useTranslation();
+ return (
+  <div className="flex items-center gap-2">
+   {saved && !saving && (
+    <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
+     <CheckCircle className="h-3.5 w-3.5" />
+     {t('common.saved', 'U ruajt')}
+    </span>
+   )}
+   {saving && (
+    <span className="inline-flex items-center gap-1 text-xs text-sky-500">
+     <Loader2 className="h-3.5 w-3.5 animate-spin" />
+     {t('common.saving', 'Duke ruajtur...')}
+    </span>
+   )}
+   {errorMsg && !saving && (
+    <span className="text-xs text-red-500">{errorMsg}</span>
+   )}
+  </div>
  );
 }

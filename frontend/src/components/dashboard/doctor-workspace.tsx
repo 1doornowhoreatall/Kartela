@@ -4,11 +4,12 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import apiClient from '@/lib/api-client';
 import InlineSoapEditor from './inline-soap-editor';
+import PatientTimeline from './patient-timeline';
 
 import {
   Stethoscope, FileText, Pill, FlaskConical, File,
   Loader2, Calendar, User, Heart, Activity, AlertTriangle,
-  Download, ChevronDown, ChevronUp, Clock, Filter, Search, FileDown
+  Download, ChevronDown, ChevronUp, Clock
 } from 'lucide-react';
 
 const calculateAge = (dobString?: string) => {
