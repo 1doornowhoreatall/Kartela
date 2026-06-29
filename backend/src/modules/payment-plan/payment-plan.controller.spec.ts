@@ -74,7 +74,7 @@ describe('PaymentPlanController', () => {
       const result = await controller.findByInvoice('tenant-1', 'inv-1');
 
       expect(paymentPlanService.findByInvoice).toHaveBeenCalledWith('tenant-1', 'inv-1');
-      expect(result.invoice_id).toBe('inv-1');
+      expect((result as any).invoice_id).toBe('inv-1');
     });
   });
 

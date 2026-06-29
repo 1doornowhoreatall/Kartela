@@ -229,7 +229,7 @@ describe('QueueService', () => {
       const result = await service.getQueueAnalytics(tenantId);
 
       // 9:00 hour should have avg wait of 15 minutes
-      const nineAm = result.waitTimeByHour.find((h) => h.hour === '09:00');
+      const nineAm = result.waitTimeByHour.find((h: any) => h.hour === '09:00');
       expect(nineAm?.avg_wait_min).toBe(15);
     });
 
@@ -237,8 +237,8 @@ describe('QueueService', () => {
       const result = await service.getQueueAnalytics(tenantId);
 
       // apt-1 at 09:00, apt-2 at 09:30, apt-3 at 08:00
-      const eightAm = result.waitTimeByHour.find((h) => h.hour === '08:00');
-      const nineAm = result.waitTimeByHour.find((h) => h.hour === '09:00');
+      const eightAm = result.waitTimeByHour.find((h: any) => h.hour === '08:00');
+      const nineAm = result.waitTimeByHour.find((h: any) => h.hour === '09:00');
 
       expect(eightAm?.queue_length).toBe(1);
       expect(nineAm?.queue_length).toBe(2);

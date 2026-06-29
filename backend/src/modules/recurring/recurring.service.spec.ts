@@ -179,7 +179,12 @@ describe('RecurringService', () => {
     });
 
     it('should generate the first appointment immediately', async () => {
+      mockPrisma.client.recurringAppointment.findUnique.mockResolvedValue(mockRecurring);
       mockPrisma.client.appointment.create.mockResolvedValue({ id: 'apt1' });
+      mockPrisma.client.recurringAppointment.update.mockResolvedValue({
+        ...mockRecurring,
+        generated_count: 1,
+      });
 
       const data = {
         patient_id: 'p1',

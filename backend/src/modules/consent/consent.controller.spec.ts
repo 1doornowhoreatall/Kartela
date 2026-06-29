@@ -57,7 +57,7 @@ describe('ConsentController', () => {
         'a'.repeat(200),
         'GENERAL',
         'a1',
-        undefined,
+        null,
       );
       expect(result.id).toBe('cs-1');
     });
@@ -93,7 +93,7 @@ describe('ConsentController', () => {
         'a'.repeat(200),
         'GENERAL',
         undefined,
-        undefined,
+        null,
       );
     });
 

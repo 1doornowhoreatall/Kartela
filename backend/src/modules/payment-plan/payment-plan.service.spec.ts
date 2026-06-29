@@ -166,8 +166,11 @@ describe('PaymentPlanService', () => {
 
       const createManyCall = mockPrisma.client.paymentPlanInstallment.createMany.mock.calls[0][0];
       const installments = createManyCall.data;
-      // 100 / 3 = 33.33 each, last = 100 - 33.33*2 = 33.34
-      expect(installments[2].amount).toBeCloseTo(33.34, 2);
+      // 100 / 3 = 33.333... → ceil(33.333... * 100) / 100 = 33.34
+      // Last = 100 - 33.34 * 2 = 33.32
+      expect(installments[0].amount).toBeCloseTo(33.34, 2);
+      expect(installments[1].amount).toBeCloseTo(33.34, 2);
+      expect(installments[2].amount).toBeCloseTo(33.32, 2);
     });
   });
 

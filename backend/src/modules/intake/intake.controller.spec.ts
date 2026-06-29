@@ -107,7 +107,7 @@ describe('IntakeController', () => {
       const result = await controller.findByAppointment('tenant-1', 'a1');
 
       expect(intakeService.findByAppointment).toHaveBeenCalledWith('tenant-1', 'a1');
-      expect(result.id).toBe('intake-1');
+      expect((result as any).id).toBe('intake-1');
     });
   });
 

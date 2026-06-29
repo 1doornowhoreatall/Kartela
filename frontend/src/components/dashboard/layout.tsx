@@ -36,6 +36,7 @@ import {
   Stethoscope,
   TrendingUp,
   BellRing,
+  Bell,
   RefreshCw,
   Wallet,
   Activity,
