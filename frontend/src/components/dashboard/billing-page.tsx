@@ -36,6 +36,7 @@ export default function BillingPage() {
  // Form states
  const [selectedPatientId, setSelectedPatientId] = useState('');
  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'CARD' | 'BANK_TRANSFER'>('CASH');
+ const [discountPercent, setDiscountPercent] = useState<number>(0);
 
  // Item list builders
   const [items, setItems] = useState<any[]>([]);
@@ -107,7 +108,8 @@ export default function BillingPage() {
  // Recalculate invoice details
  const subtotal = items.reduce((acc, curr) => acc + curr.quantity * curr.unit_price, 0);
  const vatAmount = 0.0; // medical exempt
- const grandTotal = subtotal + vatAmount;
+ const discountAmount = subtotal * (discountPercent / 100);
+ const grandTotal = subtotal - discountAmount + vatAmount;
 
  const filteredInvoices = invoices.filter((inv) => {
    if (statusFilter === 'ALL') return true;
@@ -210,6 +212,7 @@ export default function BillingPage() {
  patient_id: selectedPatientId,
  items,
  payment_method: paymentMethod,
+ discount_percent: discountPercent || undefined,
  });
 
  const draftInvoiceId = draftRes.data.id;
@@ -239,6 +242,7 @@ export default function BillingPage() {
  // Reset invoice builder form
  setSelectedPatientId('');
  setItems([]);
+ setDiscountPercent(0);
 
  } catch (err: any) {
  setErrorMsg(err.response?.data?.message || 'Fiscalization transaction failed.');
@@ -246,10 +250,9 @@ export default function BillingPage() {
  setFiscalizing(false);
  }
  };
-
- <Breadcrumbs items={[{label: "Billing"}]} />
  return (
  <div className="space-y-6 max-w-7xl mx-auto">
+  <Breadcrumbs items={[{label: "Billing"}]} />
   <ConfirmDialog
    isOpen={Boolean(voidConfirmId)}
    onClose={() => setVoidConfirmId(null)}
@@ -451,19 +454,53 @@ export default function BillingPage() {
  </p>
  )}
 
+ {/* Discount % */}
+ <div className="flex flex-col sm:flex-row sm:items-center gap-3 border-t border-slate-100 dark:border-white/5 pt-4">
+ <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+ {t('billing_desk.discount_percent', 'Zbritje (%):')}
+ </label>
+ <div className="flex items-center gap-2">
+ <input
+ type="number"
+ min="0"
+ max="100"
+ step="0.01"
+ value={discountPercent}
+ onChange={(e) => {
+ const v = parseFloat(e.target.value);
+ setDiscountPercent(isNaN(v) ? 0 : Math.min(100, Math.max(0, v)));
+ }}
+ placeholder="0"
+ className="w-24 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
+ />
+ <span className="text-xs text-slate-400 dark:text-slate-500">%</span>
+ {discountAmount > 0 && (
+ <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 ml-2">
+ − Lek {discountAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+ </span>
+ )}
+ </div>
+ </div>
+
  {/* Calculations Breakdown */}
  <div className="border-t border-slate-100 dark:border-white/5 pt-4 space-y-2 text-sm text-right">
  <div className="flex justify-between sm:justify-end gap-12 text-slate-500 dark:text-slate-400">
  <span>{t('billing_desk.subtotal')}:</span>
  <span className="font-mono text-slate-900 dark:text-slate-100">Lek {subtotal.toLocaleString()}</span>
  </div>
+ {discountAmount > 0 && (
+ <div className="flex justify-between sm:justify-end gap-12 text-amber-600 dark:text-amber-400">
+ <span>{t('billing_desk.discount_amount', 'Zbritje')}:</span>
+ <span className="font-mono">− Lek {discountAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+ </div>
+ )}
  <div className="flex justify-between sm:justify-end gap-12 text-slate-500 dark:text-slate-400">
  <span>{t('billing_desk.vat_rate')}:</span>
  <span className="font-mono text-slate-900 dark:text-slate-100">0.0%</span>
  </div>
  <div className="flex justify-between sm:justify-end gap-12 text-lg font-bold text-slate-900 dark:text-slate-100 pt-2 border-t border-slate-100 dark:border-white/5">
  <span>{t('billing_desk.grand_total')}:</span>
- <span className="font-mono text-emerald-500 dark:text-emerald-400">Lek {grandTotal.toLocaleString()}</span>
+ <span className="font-mono text-emerald-500 dark:text-emerald-400">Lek {grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
  </div>
  </div>
 

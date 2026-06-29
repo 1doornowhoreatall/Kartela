@@ -351,6 +351,12 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException('Cannot update a paid and fiscalized invoice');
     }
 
+    // Determine effective discount percent (existing or updated)
+    let discountPercent = invoice.discount_percent ? Number(invoice.discount_percent) : 0;
+    if (dto.discount_percent !== undefined) {
+      discountPercent = dto.discount_percent;
+    }
+
     if (dto.items) {
       let subtotal = 0;
       const itemsData = dto.items.map((item) => {
@@ -366,7 +372,8 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         };
       });
 
-      const grandTotal = subtotal;
+      const discountAmount = subtotal * (discountPercent / 100);
+      const grandTotal = subtotal - discountAmount;
 
       await this.prisma.client.$transaction([
         this.prisma.client.invoiceItem.deleteMany({
@@ -377,10 +384,30 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
           data: {
             total_amount: subtotal,
             grand_total: grandTotal,
+            discount_percent: discountPercent,
+            discount_amount: discountAmount,
           },
         }),
         this.prisma.client.invoiceItem.createMany({ data: itemsData }),
       ]);
+
+      return this.findInvoice(tenantId, id);
+    }
+
+    // No items update — but possibly a standalone discount_percent change
+    if (dto.discount_percent !== undefined) {
+      const subtotal = Number(invoice.total_amount);
+      const discountAmount = subtotal * (discountPercent / 100);
+      const grandTotal = subtotal - discountAmount;
+
+      await this.prisma.client.invoice.updateMany({
+        where: { id, tenant_id: tenantId },
+        data: {
+          discount_percent: discountPercent,
+          discount_amount: discountAmount,
+          grand_total: grandTotal,
+        },
+      });
 
       return this.findInvoice(tenantId, id);
     }
