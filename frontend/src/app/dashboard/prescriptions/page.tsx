@@ -6,8 +6,10 @@ import { useTranslation } from 'react-i18next';
 import apiClient from '@/lib/api-client';
 import { unwrapList, isUuid } from '@/lib/api-helpers';
 import { toast } from '@/store/use-toast-store';
-import { AlertCircle, Loader2, Pill, ShieldCheck, Plus, X, Trash2, RotateCcw, FileDown } from 'lucide-react';
+import { AlertCircle, Loader2, Pill, ShieldCheck, Plus, X, Trash2, RotateCcw, FileDown, Pencil, History } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import PrescriptionAuditModal from '@/components/dashboard/prescription-audit-modal';
+import EditPrescriptionModal from '@/components/dashboard/edit-prescription-modal';
 
 export default function PrescriptionsPage() {
  const { t } = useTranslation();
@@ -21,6 +23,9 @@ export default function PrescriptionsPage() {
   const [repeatSource, setRepeatSource] = useState<any | null>(null);
   const [selectedPatient, setSelectedPatient] = useState('');
  const [items, setItems] = useState<any[]>([{ medication_name: '', dosage: '', frequency: '', duration_days: '', instructions: '' }]);
+ const [editModalOpen, setEditModalOpen] = useState(false);
+ const [historyModalOpen, setHistoryModalOpen] = useState(false);
+ const [selectedPrescriptionId, setSelectedPrescriptionId] = useState<string>('');
 
  async function loadPrescriptions() {
  try {
@@ -221,11 +226,11 @@ export default function PrescriptionsPage() {
  </span>
  </td>
  <td className="px-5 py-4 text-right">
- <div className="flex items-center justify-end gap-2">
+ <div className="flex items-center justify-end gap-1.5 flex-wrap">
  <button
  type="button"
  onClick={() => handleDownloadPdf(rx)}
- className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+ className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
  >
  <FileDown className="h-3.5 w-3.5" />
  PDF
@@ -233,10 +238,35 @@ export default function PrescriptionsPage() {
  <button
  type="button"
  onClick={() => openRepeatPrescription(rx)}
- className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition-colors"
+ className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition-colors"
  >
  <RotateCcw className="h-3.5 w-3.5" />
  {t('prescriptions.repeat')}
+ </button>
+ <Link
+ href={`/dashboard/prescriptions/new?prescription_id=${rx.id}`}
+ onClick={(e) => {
+ if (rx.status === 'FINALIZED' || rx.is_finalized) {
+   e.preventDefault();
+   setSelectedPrescriptionId(rx.id);
+   setEditModalOpen(true);
+ }
+ }}
+ className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
+ title={t('prescriptions.edit', 'Edito')}
+ >
+ <Pencil className="h-3 w-3" />
+ </Link>
+ <button
+ type="button"
+ onClick={() => {
+ setSelectedPrescriptionId(rx.id);
+ setHistoryModalOpen(true);
+ }}
+ className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-100 transition-colors"
+ title={t('prescriptions.history', 'Historiku')}
+ >
+ <History className="h-3 w-3" />
  </button>
  </div>
  </td>
@@ -370,6 +400,33 @@ export default function PrescriptionsPage() {
  </form>
  </div>
  </div>
+      )}
+
+      {/* Edit Prescription Modal */}
+      {editModalOpen && selectedPrescriptionId && (
+        <EditPrescriptionModal
+          prescription={prescriptions.find((p) => p.id === selectedPrescriptionId) || { id: selectedPrescriptionId }}
+          open={editModalOpen}
+          onClose={() => {
+            setEditModalOpen(false);
+            setSelectedPrescriptionId('');
+          }}
+          onSaved={() => {
+            loadPrescriptions();
+          }}
+        />
+      )}
+
+      {/* History / Audit Modal */}
+      {historyModalOpen && selectedPrescriptionId && (
+        <PrescriptionAuditModal
+          prescriptionId={selectedPrescriptionId}
+          open={historyModalOpen}
+          onClose={() => {
+            setHistoryModalOpen(false);
+            setSelectedPrescriptionId('');
+          }}
+        />
       )}
 
       {/* Delete Confirmation */}
