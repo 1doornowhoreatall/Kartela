@@ -9,6 +9,8 @@ interface InvoicePdfData {
   invoice_number?: string | null;
   status?: string;
   total_amount?: unknown;
+  discount_percent?: unknown;
+  discount_amount?: unknown;
   vat_amount?: unknown;
   grand_total?: unknown;
   payment_due_date?: Date | string;
@@ -231,14 +233,23 @@ export class InvoicePdfService {
   private drawTotals(doc: PDFKit.PDFDocument, invoice: InvoicePdfData) {
     if (doc.y > 660) doc.addPage();
 
+    const hasDiscount = Number(invoice.discount_percent || 0) > 0;
     const x = 330;
     const y = doc.y;
-    doc.roundedRect(x, y, 215, 108, 12).fill('#f8fafc').stroke(PDF_COLORS.cardBorder);
-    this.totalLine(doc, 'Nentotali', this.money(invoice.total_amount), x + 16, y + 18, false);
-    this.totalLine(doc, 'TVSH', this.money(invoice.vat_amount), x + 16, y + 42, false);
-    doc.moveTo(x + 16, y + 67).lineTo(x + 199, y + 67).stroke('#cbd5e1');
-    this.totalLine(doc, 'TOTALI', this.money(invoice.grand_total), x + 16, y + 76, true);
-    doc.y = y + 130;
+    const boxHeight = hasDiscount ? 132 : 108;
+    doc.roundedRect(x, y, 215, boxHeight, 12).fill('#f8fafc').stroke(PDF_COLORS.cardBorder);
+    this.totalLine(doc, 'Nëntotali', this.money(invoice.total_amount), x + 16, y + 18, false);
+    if (hasDiscount) {
+      this.totalLine(doc, `Zbritje (${this.num(invoice.discount_percent)}%)`, `-${this.money(invoice.discount_amount)}`, x + 16, y + 42, false);
+      this.totalLine(doc, 'TVSH', this.money(invoice.vat_amount), x + 16, y + 66, false);
+      doc.moveTo(x + 16, y + 91).lineTo(x + 199, y + 91).stroke('#cbd5e1');
+      this.totalLine(doc, 'TOTALI', this.money(invoice.grand_total), x + 16, y + 100, true);
+    } else {
+      this.totalLine(doc, 'TVSH', this.money(invoice.vat_amount), x + 16, y + 42, false);
+      doc.moveTo(x + 16, y + 67).lineTo(x + 199, y + 67).stroke('#cbd5e1');
+      this.totalLine(doc, 'TOTALI', this.money(invoice.grand_total), x + 16, y + 76, true);
+    }
+    doc.y = y + boxHeight + 22;
   }
 
   private drawFiscalization(doc: PDFKit.PDFDocument, invoice: InvoicePdfData) {
