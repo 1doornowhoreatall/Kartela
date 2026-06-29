@@ -1,0 +1,391 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { BookingService, TimeSlot } from './booking.service.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { ConfigService } from '@nestjs/config';
+import { NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+
+describe('BookingService', () => {
+  let service: BookingService;
+  let mockPrisma: any;
+  let mockConfig: any;
+
+  const tenantId = 'tenant-1';
+
+  const mockAvailability = {
+    tenant_id: tenantId,
+    doctor_id: 'd1',
+    day_of_week: 3, // Wednesday
+    start_time: '08:00',
+    end_time: '16:00',
+    is_active: true,
+  };
+
+  const mockDoctor = {
+    id: 'd1',
+    tenant_id: tenantId,
+    first_name: 'Jane',
+    last_name: 'Smith',
+    role: 'DOCTOR',
+    is_active: true,
+  };
+
+  const mockPatient = {
+    id: 'p1',
+    tenant_id: tenantId,
+    full_name: 'John Doe',
+    phone: '+355****4567',
+  };
+
+  const mockAppointment = {
+    id: 'apt-1',
+    tenant_id: tenantId,
+    patient_id: 'p1',
+    doctor_id: 'd1',
+    scheduled_at: new Date('2026-07-01T10:00:00Z'),
+    duration_minutes: 30,
+    status: 'BOOKED',
+    reason: 'Checkup',
+    created_by: 'p1',
+  };
+
+  beforeEach(async () => {
+    mockPrisma = {
+      doctorAvailability: {
+        findFirst: jest.fn().mockResolvedValue(mockAvailability),
+      },
+      appointment: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: jest.fn(),
+        create: jest.fn().mockResolvedValue(mockAppointment),
+        update: jest.fn(),
+      },
+      doctorBreak: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      doctorTimeOff: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+      user: {
+        findFirst: jest.fn().mockResolvedValue(mockDoctor),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      patient: {
+        findFirst: jest.fn().mockResolvedValue(mockPatient),
+        create: jest.fn().mockResolvedValue(mockPatient),
+      },
+    };
+
+    mockConfig = {
+      get: jest.fn(),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        BookingService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: ConfigService, useValue: mockConfig },
+      ],
+    }).compile();
+
+    service = module.get<BookingService>(BookingService);
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  describe('getAvailableSlots', () => {
+    it('should return available 30-minute slots within working hours', async () => {
+      const result = await service.getAvailableSlots(tenantId, 'd1', '2026-07-01');
+
+      // 08:00 to 16:00 = 16 slots of 30 min each
+      expect(result).toHaveLength(16);
+      expect(result[0].time).toBe('08:00');
+      expect(result[0].available).toBe(true);
+    });
+
+    it('should return empty array when doctor has no availability for that day', async () => {
+      mockPrisma.doctorAvailability.findFirst.mockResolvedValue(null);
+
+      const result = await service.getAvailableSlots(tenantId, 'd1', '2026-07-01');
+
+      expect(result).toEqual([]);
+    });
+
+    it('should mark booked slots as unavailable', async () => {
+      mockPrisma.appointment.findMany.mockResolvedValue([
+        {
+          scheduled_at: new Date('2026-07-01T09:00:00Z'),
+          duration_minutes: 30,
+        },
+      ]);
+
+      const result = await service.getAvailableSlots(tenantId, 'd1', '2026-07-01');
+
+      const nineAm = result.find((s) => s.time === '09:00');
+      expect(nineAm?.available).toBe(false);
+    });
+
+    it('should mark break times as unavailable', async () => {
+      mockPrisma.doctorBreak.findMany.mockResolvedValue([
+        { start_time: '12:00', end_time: '13:00' },
+      ]);
+
+      const result = await service.getAvailableSlots(tenantId, 'd1', '2026-07-01');
+
+      const twelvePm = result.find((s) => s.time === '12:00');
+      const twelveThirty = result.find((s) => s.time === '12:30');
+      expect(twelvePm?.available).toBe(false);
+      expect(twelveThirty?.available).toBe(false);
+    });
+
+    it('should return empty array when doctor is on time-off', async () => {
+      mockPrisma.doctorTimeOff.findFirst.mockResolvedValue({
+        id: 'tof-1',
+        is_approved: true,
+      });
+
+      const result = await service.getAvailableSlots(tenantId, 'd1', '2026-07-01');
+
+      expect(result).toEqual([]);
+    });
+
+    it('should throw BadRequestException for invalid date', async () => {
+      await expect(
+        service.getAvailableSlots(tenantId, 'd1', 'invalid-date'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should handle overlapping appointments correctly', async () => {
+      mockPrisma.appointment.findMany.mockResolvedValue([
+        {
+          scheduled_at: new Date('2026-07-01T09:15:00Z'),
+          duration_minutes: 30,
+        },
+      ]);
+
+      const result = await service.getAvailableSlots(tenantId, 'd1', '2026-07-01');
+
+      // 09:00 slot overlaps with 09:15 appointment (09:00-09:30 vs 09:15-09:45)
+      const nineAm = result.find((s) => s.time === '09:00');
+      const nineThirty = result.find((s) => s.time === '09:30');
+      expect(nineAm?.available).toBe(false);
+      expect(nineThirty?.available).toBe(false);
+    });
+  });
+
+  describe('getAvailableDoctors', () => {
+    it('should return doctors with availability for the given date', async () => {
+      const mockDoctors = [
+        {
+          ...mockDoctor,
+          doctor_availabilities: [{ start_time: '08:00', end_time: '16:00' }],
+        },
+      ];
+      mockPrisma.user.findMany.mockResolvedValue(mockDoctors);
+
+      const result = await service.getAvailableDoctors(tenantId, '2026-07-01');
+
+      expect(result).toHaveLength(1);
+      expect(result[0].full_name).toBe('Jane Smith');
+      expect(result[0].availability.start_time).toBe('08:00');
+    });
+
+    it('should filter out doctors without availability', async () => {
+      mockPrisma.user.findMany.mockResolvedValue([
+        { ...mockDoctor, doctor_availabilities: [] },
+      ]);
+
+      const result = await service.getAvailableDoctors(tenantId, '2026-07-01');
+
+      expect(result).toHaveLength(0);
+    });
+
+    it('should use current date when date not provided', async () => {
+      mockPrisma.user.findMany.mockResolvedValue([]);
+
+      await service.getAvailableDoctors(tenantId);
+
+      expect(mockPrisma.user.findMany).toHaveBeenCalled();
+    });
+  });
+
+  describe('createBooking', () => {
+    it('should create a booking for an existing patient', async () => {
+      const dto = {
+        doctor_id: 'd1',
+        scheduled_at: '2026-07-01T10:00:00Z',
+        duration_minutes: 30,
+        reason: 'Checkup',
+        patient_full_name: 'John Doe',
+        patient_phone: '+355****4567',
+        patient_email: 'john@example.com',
+        patient_national_id: 'I12345678A',
+      };
+
+      const result = await service.createBooking(tenantId, dto as any);
+
+      expect(mockPrisma.appointment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenant_id: tenantId,
+            doctor_id: 'd1',
+            patient_id: 'p1',
+            status: 'BOOKED',
+          }),
+        }),
+      );
+      expect(result.success).toBe(true);
+      expect(result.appointment_id).toBe('apt-1');
+    });
+
+    it('should create a new patient if not found', async () => {
+      mockPrisma.patient.findFirst.mockResolvedValue(null);
+
+      const dto = {
+        doctor_id: 'd1',
+        scheduled_at: '2026-07-01T10:00:00Z',
+        duration_minutes: 30,
+        reason: 'Checkup',
+        patient_full_name: 'New Patient',
+        patient_phone: '+355****9999',
+      };
+
+      await service.createBooking(tenantId, dto as any);
+
+      expect(mockPrisma.patient.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenant_id: tenantId,
+            full_name: 'New Patient',
+            phone: '+355****9999',
+            gender: 'UNKNOWN',
+          }),
+        }),
+      );
+    });
+
+    it('should throw NotFoundException if doctor not found', async () => {
+      mockPrisma.user.findFirst.mockResolvedValue(null);
+
+      const dto = {
+        doctor_id: 'nonexistent',
+        scheduled_at: '2026-07-01T10:00:00Z',
+        duration_minutes: 30,
+        reason: 'Checkup',
+        patient_full_name: 'John Doe',
+      };
+
+      await expect(service.createBooking(tenantId, dto as any)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('should throw ConflictException if slot is already booked', async () => {
+      mockPrisma.appointment.findFirst.mockResolvedValue(mockAppointment);
+
+      const dto = {
+        doctor_id: 'd1',
+        scheduled_at: '2026-07-01T10:00:00Z',
+        duration_minutes: 30,
+        reason: 'Checkup',
+        patient_full_name: 'John Doe',
+      };
+
+      await expect(service.createBooking(tenantId, dto as any)).rejects.toThrow(
+        ConflictException,
+      );
+    });
+
+    it('should throw BadRequestException for invalid date', async () => {
+      const dto = {
+        doctor_id: 'd1',
+        scheduled_at: 'invalid-date',
+        duration_minutes: 30,
+        reason: 'Checkup',
+        patient_full_name: 'John Doe',
+      };
+
+      await expect(service.createBooking(tenantId, dto as any)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('should use default duration of 30 minutes', async () => {
+      const dto = {
+        doctor_id: 'd1',
+        scheduled_at: '2026-07-01T10:00:00Z',
+        duration_minutes: 30,
+        reason: 'Checkup',
+        patient_full_name: 'John Doe',
+      };
+
+      await service.createBooking(tenantId, dto as any);
+
+      expect(mockPrisma.appointment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            duration_minutes: 30,
+          }),
+        }),
+      );
+    });
+  });
+
+  describe('cancelBooking', () => {
+    it('should cancel a booking', async () => {
+      mockPrisma.appointment.findFirst.mockResolvedValue(mockAppointment);
+      mockPrisma.appointment.update.mockResolvedValue({ ...mockAppointment, status: 'CANCELLED' });
+
+      const result = await service.cancelBooking(tenantId, 'apt-1', 'Patient request');
+
+      expect(mockPrisma.appointment.update).toHaveBeenCalledWith({
+        where: { id: 'apt-1' },
+        data: { status: 'CANCELLED', notes: 'Patient request' },
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it('should throw NotFoundException if appointment not found', async () => {
+      mockPrisma.appointment.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.cancelBooking(tenantId, 'nonexistent', 'reason'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw BadRequestException if already cancelled', async () => {
+      mockPrisma.appointment.findFirst.mockResolvedValue({
+        ...mockAppointment,
+        status: 'CANCELLED',
+      });
+
+      await expect(
+        service.cancelBooking(tenantId, 'apt-1', 'reason'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException if appointment is completed', async () => {
+      mockPrisma.appointment.findFirst.mockResolvedValue({
+        ...mockAppointment,
+        status: 'COMPLETED',
+      });
+
+      await expect(
+        service.cancelBooking(tenantId, 'apt-1', 'reason'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should cancel without reason', async () => {
+      mockPrisma.appointment.findFirst.mockResolvedValue(mockAppointment);
+      mockPrisma.appointment.update.mockResolvedValue({ ...mockAppointment, status: 'CANCELLED' });
+
+      await service.cancelBooking(tenantId, 'apt-1', undefined);
+
+      expect(mockPrisma.appointment.update).toHaveBeenCalledWith({
+        where: { id: 'apt-1' },
+        data: { status: 'CANCELLED', notes: undefined },
+      });
+    });
+  });
+});

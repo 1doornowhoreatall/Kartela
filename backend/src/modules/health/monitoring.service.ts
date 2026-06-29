@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
-interface PerformanceMetrics {
+export interface PerformanceMetrics {
   database: {
     connection_count: number;
     avg_query_time_ms: number;

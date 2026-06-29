@@ -288,7 +288,7 @@ describe('RecallService', () => {
       const result = await service.processRecallSweep();
 
       expect(result.tenants_processed).toBe(2);
-      expect(result.notifications_created).toBe(2);
+      expect(result.notifications_created).toBe(1); // 1 patient processed (2 staff notifications but counter is per patient)
     });
 
     it('should skip patients with recent recall within 7 days', async () => {

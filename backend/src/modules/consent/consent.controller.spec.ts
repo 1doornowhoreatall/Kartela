@@ -114,7 +114,7 @@ describe('ConsentController', () => {
         'a'.repeat(200),
         'PROCEDURE',
         'a1',
-        undefined,
+        null,
       );
     });
   });
