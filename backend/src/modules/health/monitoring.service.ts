@@ -40,14 +40,14 @@ export class MonitoringService {
     const dbStart = Date.now();
 
     // Use runWithoutRls since monitoring is @Public() (no tenant context)
-    const [connResult, sizeResult, tableResult] = await this.prisma.runWithoutRls(async () => {
-      const conn = await this.prisma.client.$queryRaw<Array<{ count: bigint }>>`
+    const [connResult, sizeResult, tableResult] = await this.prisma.runWithoutRls(async (tx) => {
+      const conn = await tx.$queryRaw<Array<{ count: bigint }>>`
         SELECT count(*) as count FROM pg_stat_activity WHERE datname = current_database()
       `;
-      const size = await this.prisma.client.$queryRaw<Array<{ size_mb: number }>>`
+      const size = await tx.$queryRaw<Array<{ size_mb: number }>>`
         SELECT pg_database_size(current_database()) / 1024 / 1024 as size_mb
       `;
-      const tables = await this.prisma.client.$queryRaw<
+      const tables = await tx.$queryRaw<
         Array<{ table: string; count: bigint }>
       >`
         SELECT relname as table, n_live_tup::bigint as count
