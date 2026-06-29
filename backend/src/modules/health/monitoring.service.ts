@@ -39,20 +39,22 @@ export class MonitoringService {
   async getMetrics(): Promise<PerformanceMetrics> {
     const dbStart = Date.now();
 
-    const connResult = await this.prisma.client.$queryRaw<Array<{ count: bigint }>>`
-      SELECT count(*) as count FROM pg_stat_activity WHERE datname = current_database()
-    `;
-
-    const sizeResult = await this.prisma.client.$queryRaw<Array<{ size_mb: number }>>`
-      SELECT pg_database_size(current_database()) / 1024 / 1024 as size_mb
-    `;
-
-    const tableResult = await this.prisma.client.$queryRaw<
-      Array<{ table: string; count: bigint }>
-    >`
-      SELECT relname as table, n_live_tup::bigint as count
-      FROM pg_stat_user_tables ORDER BY n_live_tup DESC LIMIT 10
-    `;
+    // Use runWithoutRls since monitoring is @Public() (no tenant context)
+    const [connResult, sizeResult, tableResult] = await this.prisma.runWithoutRls(async () => {
+      const conn = await this.prisma.client.$queryRaw<Array<{ count: bigint }>>`
+        SELECT count(*) as count FROM pg_stat_activity WHERE datname = current_database()
+      `;
+      const size = await this.prisma.client.$queryRaw<Array<{ size_mb: number }>>`
+        SELECT pg_database_size(current_database()) / 1024 / 1024 as size_mb
+      `;
+      const tables = await this.prisma.client.$queryRaw<
+        Array<{ table: string; count: bigint }>
+      >`
+        SELECT relname as table, n_live_tup::bigint as count
+        FROM pg_stat_user_tables ORDER BY n_live_tup DESC LIMIT 10
+      `;
+      return [conn, size, tables] as const;
+    });
 
     const dbQueryTime = Date.now() - dbStart;
     const mem = process.memoryUsage();
