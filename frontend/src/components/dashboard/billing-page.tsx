@@ -36,7 +36,8 @@ export default function BillingPage() {
  // Form states
  const [selectedPatientId, setSelectedPatientId] = useState('');
  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'CARD' | 'BANK_TRANSFER'>('CASH');
- const [discountPercent, setDiscountPercent] = useState<number>(0);
+ const [discountStr, setDiscountStr] = useState('0');
+const discountPercent = parseFloat(discountStr) || 0;
 
  // Item list builders
   const [items, setItems] = useState<any[]>([]);
@@ -242,7 +243,7 @@ export default function BillingPage() {
  // Reset invoice builder form
  setSelectedPatientId('');
  setItems([]);
- setDiscountPercent(0);
+ setDiscountStr('0');
 
  } catch (err: any) {
  setErrorMsg(err.response?.data?.message || 'Fiscalization transaction failed.');
@@ -465,12 +466,14 @@ export default function BillingPage() {
  min="0"
  max="100"
  step="0.01"
- value={discountPercent}
- onChange={(e) => {
- const v = parseFloat(e.target.value);
- setDiscountPercent(isNaN(v) ? 0 : Math.min(100, Math.max(0, v)));
- }}
+ value={discountStr}
+ onChange={(e) => setDiscountStr(e.target.value)}
  placeholder="0"
+ onBlur={() => {
+   // Clamp to [0,100] on blur for a clean value
+   const v = parseFloat(discountStr) || 0;
+   setDiscountStr(v <= 0 ? '0' : String(Math.min(100, v)));
+ }}
  className="w-24 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-white/10 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
  />
  <span className="text-xs text-slate-400 dark:text-slate-500">%</span>
