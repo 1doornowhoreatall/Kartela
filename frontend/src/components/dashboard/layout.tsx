@@ -38,6 +38,7 @@ import {
   BellRing,
   RefreshCw,
   Wallet,
+  Activity,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Logo } from '@/components/brand/logo';
@@ -101,9 +102,11 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'nav_group.system',
     items: [
       { key: 'settings', href: '/dashboard/settings', icon: Settings, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'ACCOUNTANT', 'LABORATORY_STAFF', 'SUPER_ADMIN', 'PATIENT'] },
+      { key: 'notification_prefs', href: '/dashboard/notifications', icon: Bell, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'ACCOUNTANT', 'SUPER_ADMIN', 'PATIENT'] },
       { key: 'branding', href: '/dashboard/settings/branding', icon: Palette, roles: ['CLINIC_OWNER', 'SUPER_ADMIN'] },
       { key: 'sms', href: '/dashboard/sms', icon: MessageSquare, roles: ['CLINIC_OWNER', 'RECEPTIONIST', 'SUPER_ADMIN'] },
       { key: 'audit_trail', href: '/dashboard/audit', icon: Shield, roles: ['CLINIC_OWNER', 'SUPER_ADMIN'] },
+      { key: 'monitoring', href: '/dashboard/monitoring', icon: Activity, roles: ['SUPER_ADMIN'] },
       { key: 'subscription', href: '/dashboard/subscription', icon: Crown, roles: ['CLINIC_OWNER', 'ACCOUNTANT', 'SUPER_ADMIN'] },
     ],
   },
