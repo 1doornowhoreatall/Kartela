@@ -4,12 +4,16 @@
 ALTER TABLE "tenants" ADD COLUMN IF NOT EXISTS "recall_days" INTEGER NOT NULL DEFAULT 90;
 
 -- Create recall_logs table
+-- FIXED 2026-12-21: column types corrected from UUID to TEXT to match the
+-- TEXT primary keys used by tenants/patients in 20240616000000_init.
+-- The previous UUID typing could never apply (FK type mismatch), leaving
+-- every fresh database with this migration failed (Prisma P3009).
 CREATE TABLE IF NOT EXISTS "recall_logs" (
-  "id" UUID NOT NULL DEFAULT gen_random_uuid(),
-  "tenant_id" UUID NOT NULL,
-  "patient_id" UUID NOT NULL,
-  "doctor_id" UUID,
-  "last_appointment_id" UUID,
+  "id" TEXT NOT NULL,
+  "tenant_id" TEXT NOT NULL,
+  "patient_id" TEXT NOT NULL,
+  "doctor_id" TEXT,
+  "last_appointment_id" TEXT,
   "last_appointment_date" TIMESTAMP(3),
   "days_since_last" INTEGER NOT NULL,
   "recall_threshold" INTEGER NOT NULL,

@@ -58,6 +58,8 @@ if [ "$GENERATE_SECRETS" = true ]; then
     echo -e "${BLUE}Generating strong secrets...${NC}"
     JWT_SECRET=$(openssl rand -base64 32)
     REFRESH_SECRET=$(openssl rand -base64 32)
+    ADMIN_SECRET=$(openssl rand -base64 32)
+    CRON_SEC=$(openssl rand -hex 24)
     PRESCRIPTION_KEY=$(openssl rand -base64 32)
     MFA_KEY=$(openssl rand -base64 32)
     DB_PASSWORD=$(openssl rand -hex 16)
@@ -79,6 +81,10 @@ REDIS_URL=redis://:${REDIS_PASS}@redis:6379
 FRONTEND_ORIGIN=https://app.kartela.al
 JWT_SECRET=${JWT_SECRET}
 REFRESH_JWT_SECRET=${REFRESH_SECRET}
+# FIXED 2026-12-21 (Phase 0 OPS-H1): docker-compose.prod.yml hard-requires these;
+# their absence aborted fresh deployments with "must be set" errors.
+ADMIN_JWT_SECRET=${ADMIN_SECRET}
+CRON_SECRET=${CRON_SEC}
 PRESCRIPTION_SIGNING_KEY=${PRESCRIPTION_KEY}
 MFA_ENCRYPTION_KEY=${MFA_KEY}
 FISCALIZATION_PROVIDER=stub
@@ -86,11 +92,13 @@ SIGNATURE_PROVIDER=local
 SMS_PROVIDER=stub
 STORAGE_PROVIDER=local
 
-# SMTP — configure with your provider credentials
-SMTP_HOST=\${SMTP_HOST:-smtp.example.com}
-SMTP_PORT=\${SMTP_PORT:-587}
-SMTP_USER=\${SMTP_USER:-}
-SMTP_PASS=\${SMTP_PASS:-}
+# SMTP — configure with your provider credentials.
+# FIXED 2026-12-21 (Phase 0 OPS-H1): written as literal values, because Compose
+# does not expand ${VAR:-default} templates inside the .env file itself.
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=CHANGE_ME_SMTP_USER
+SMTP_PASS=CHANGE_ME_SMTP_PASS
 SMTP_FROM=noreply@kartela.al
 
 # Rate Limiting

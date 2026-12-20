@@ -30,6 +30,19 @@ describe('AuditService', () => {
         findMany: jest.fn().mockResolvedValue([mockAuditLog]),
         count: jest.fn().mockResolvedValue(1),
       },
+      // Models used to scope the DOCTOR role's visible audit trail.
+      appointment: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      sOAPNote: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      prescription: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      labOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -37,7 +50,12 @@ describe('AuditService', () => {
         AuditService,
         {
           provide: PrismaService,
-          useValue: { client: mockPrismaClient },
+          useValue: {
+            client: mockPrismaClient,
+            // log() now writes through runWithoutRls(tx => tx.auditLog.create(...));
+            // hand the same client to the callback so assertions stay on one object.
+            runWithoutRls: jest.fn(async (fn: (tx: any) => Promise<any>) => fn(mockPrismaClient)),
+          },
         },
       ],
     }).compile();
@@ -115,15 +133,30 @@ describe('AuditService', () => {
     it('should return paginated audit logs', async () => {
       const result = await service.findTenantAuditLogs('tenant-uuid-1', { id: 'u1', role: 'DOCTOR' as any });
 
+      // DOCTOR role scopes the trail to own actions plus actions on patients,
+      // appointments, soap notes, prescriptions and lab orders they touched
+      // (all scope lookups return [] in this test, so the IN lists are empty).
+      const doctorWhere = {
+        tenant_id: 'tenant-uuid-1',
+        OR: [
+          { user_id: 'u1' },
+          { target_table: 'patients', target_id: { in: [] } },
+          { target_table: 'appointments', target_id: { in: [] } },
+          { target_table: 'soap_notes', target_id: { in: [] } },
+          { target_table: 'prescriptions', target_id: { in: [] } },
+          { target_table: 'lab_orders', target_id: { in: [] } },
+        ],
+      };
+
       expect(mockPrismaClient.auditLog.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { tenant_id: 'tenant-uuid-1' },
+          where: doctorWhere,
           skip: 0,
           take: 50,
         }),
       );
       expect(mockPrismaClient.auditLog.count).toHaveBeenCalledWith({
-        where: { tenant_id: 'tenant-uuid-1' },
+        where: doctorWhere,
       });
       expect(result.data).toHaveLength(1);
       expect(result.meta.page).toBe(1);

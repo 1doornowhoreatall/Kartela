@@ -56,6 +56,8 @@ describe('QueueService', () => {
         findMany: jest.fn().mockResolvedValue([]),
       },
     };
+    // Service reads tenant-scoped models via prisma.client (TenantInterceptor context).
+    mockPrisma.client = mockPrisma;
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -120,7 +122,11 @@ describe('QueueService', () => {
       await service.getQueue(tenantId, '2026-07-15', undefined);
 
       const whereArg = mockPrisma.appointment.findMany.mock.calls[0][0].where;
-      expect(whereArg.scheduled_at.gte).toEqual(new Date('2026-07-15'));
+      // Service converts the date to LOCAL start/end of day (setHours(0,0,0,0)),
+      // so compute the expectation the same way — TZ-independent.
+      const expectedStartOfDay = new Date('2026-07-15');
+      expectedStartOfDay.setHours(0, 0, 0, 0);
+      expect(whereArg.scheduled_at.gte).toEqual(expectedStartOfDay);
     });
 
     it('should format doctor name correctly', async () => {
@@ -212,16 +218,18 @@ describe('QueueService', () => {
     });
 
     it('should compute wait times from status history', async () => {
+      // Service buckets by LOCAL getHours(), so build the timestamps in local
+      // time to keep the '09:00' bucket expectation TZ-independent.
       const historyRecords = [
         {
           appointment_id: 'apt-1',
           to_status: 'CHECKED_IN',
-          changed_at: new Date('2026-07-01T09:00:00Z'),
+          changed_at: new Date(2026, 6, 1, 9, 0, 0),
         },
         {
           appointment_id: 'apt-1',
           to_status: 'IN_CONSULTATION',
-          changed_at: new Date('2026-07-01T09:15:00Z'),
+          changed_at: new Date(2026, 6, 1, 9, 15, 0),
         },
       ];
       mockPrisma.appointmentStatusHistory.findMany.mockResolvedValue(historyRecords);
@@ -234,6 +242,13 @@ describe('QueueService', () => {
     });
 
     it('should count queue length by hour', async () => {
+      // Service buckets by LOCAL getHours(); schedule appointments in local time.
+      mockPrisma.appointment.findMany.mockResolvedValue([
+        { scheduled_at: new Date(2026, 6, 1, 8, 0), status: 'COMPLETED' },
+        { scheduled_at: new Date(2026, 6, 1, 9, 0), status: 'CHECKED_IN' },
+        { scheduled_at: new Date(2026, 6, 1, 9, 30), status: 'BOOKED' },
+      ]);
+
       const result = await service.getQueueAnalytics(tenantId);
 
       // apt-1 at 09:00, apt-2 at 09:30, apt-3 at 08:00

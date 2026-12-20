@@ -147,7 +147,11 @@ describe('PatientController', () => {
 
   describe('GET /patients/:id/timeline', () => {
     it('should return patient timeline', async () => {
-      const mockTimeline = { appointments: [], prescriptions: [], lab_orders: [] };
+      // PatientService.timeline now returns a flat, sorted array of timeline
+      // items (appointments/soap notes/prescriptions/invoices/documents merged).
+      const mockTimeline = [
+        { id: 'appointment-apt-1', record_id: 'apt-1', type: 'appointment', title: 'Checkup', description: 'BOOKED', occurred_at: new Date('2026-07-01T10:00:00Z'), href: '/dashboard/calendar', meta: { status: 'BOOKED' } },
+      ];
       patientService.timeline.mockResolvedValue(mockTimeline);
 
       const result = await controller.timeline({ tenant_id: 'tenant-1', role: 'DOCTOR' }, 'p1');
@@ -206,12 +210,15 @@ describe('PatientController', () => {
 
   describe('DELETE /patients/:id', () => {
     it('should delete patient data (GDPR)', async () => {
-      gdprService.deletePatientData.mockResolvedValue({ success: true });
+      // GdprService.deletePatientData returns { deleted_at, patient_id, tenant_id }.
+      const deletedAt = new Date('2026-12-01T10:00:00.000Z').toISOString();
+      gdprService.deletePatientData.mockResolvedValue({ deleted_at: deletedAt, patient_id: 'p1', tenant_id: 'tenant-1' });
 
       const result = await controller.deletePatientData('tenant-1', 'p1');
 
       expect(gdprService.deletePatientData).toHaveBeenCalledWith('tenant-1', 'p1');
       expect(result.deleted_at).toBeDefined();
+      expect(result).toEqual({ deleted_at: deletedAt, patient_id: 'p1', tenant_id: 'tenant-1' });
     });
 
     it('should throw NotFound when patient does not exist', async () => {

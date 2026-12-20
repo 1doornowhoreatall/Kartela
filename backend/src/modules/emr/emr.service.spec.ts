@@ -214,16 +214,21 @@ describe('EmrService', () => {
   });
 
   describe('deleteSoap', () => {
-    it('should delete note and diagnoses', async () => {
+    // Behavior change: the service now refuses to hard-delete clinical SOAP
+    // notes (patient-safety guard in deleteSoap) after verifying the note exists.
+    it('should refuse to delete an existing note and never mutate data', async () => {
       mockPrisma.client.sOAPNote.findFirst.mockResolvedValue(mockSoapNote);
-      mockPrisma.client.diagnosis.deleteMany.mockResolvedValue({ count: 1 });
-      mockPrisma.client.sOAPNote.delete.mockResolvedValue(mockSoapNote);
 
-      const result = await service.deleteSoap(tenantId, soapNoteId);
+      await expect(service.deleteSoap(tenantId, soapNoteId)).rejects.toThrow(BadRequestException);
 
-      expect(result).toEqual(mockSoapNote);
-      expect(mockPrisma.client.diagnosis.deleteMany).toHaveBeenCalledWith({ where: { soap_note_id: soapNoteId } });
-      expect(mockPrisma.client.sOAPNote.delete).toHaveBeenCalledWith({ where: { id: soapNoteId } });
+      expect(mockPrisma.client.sOAPNote.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: soapNoteId, tenant_id: tenantId },
+        }),
+      );
+      expect(mockPrisma.client.diagnosis.deleteMany).not.toHaveBeenCalled();
+      expect(mockPrisma.client.sOAPNote.delete).not.toHaveBeenCalled();
+      expect(mockPrisma.client.sOAPNote.update).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundException for invalid id', async () => {

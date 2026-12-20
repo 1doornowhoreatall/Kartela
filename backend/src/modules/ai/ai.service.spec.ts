@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { AiService } from './ai.service.js';
 
 describe('AiService', () => {
@@ -6,7 +7,12 @@ describe('AiService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [AiService],
+      providers: [
+        AiService,
+        // AiService reads 'ai.geminiApiKey' via ConfigService; undefined key
+        // exercises the local fallback paths the tests assert on.
+        { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue(undefined) } },
+      ],
     }).compile();
 
     service = module.get<AiService>(AiService);

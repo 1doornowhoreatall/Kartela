@@ -962,8 +962,11 @@ model SubscriptionPayment {
 }
 
 model SmsLog {
-  id          String    @id @default(uuid()) @db.Uuid
-  tenant_id   String    @db.Uuid
+  // FIXED 2026-12-21: removed @db.Uuid — every other model uses TEXT ids and
+  // tenants.id is TEXT, so the UUID typing made sms_logs.tenant_id FK
+  // impossible to create. sms_logs existed in no migration, so no data depends on it.
+  id          String    @id @default(uuid())
+  tenant_id   String
   tenant      Tenant    @relation(fields: [tenant_id], references: [id])
   phone       String
   message     String

@@ -45,7 +45,7 @@ export class QueueService {
     const endOfDay = new Date(date);
     endOfDay.setHours(23, 59, 59, 999);
 
-    const appointments = await this.prisma.appointment.findMany({
+    const appointments = await this.prisma.client.appointment.findMany({
       where: {
         tenant_id: tenantId,
         scheduled_at: { gte: startOfDay, lte: endOfDay },
@@ -100,7 +100,7 @@ export class QueueService {
     const endOfDay = new Date(date);
     endOfDay.setHours(23, 59, 59, 999);
 
-    const appointments = await this.prisma.appointment.findMany({
+    const appointments = await this.prisma.client.appointment.findMany({
       where: {
         tenant_id: tenantId,
         scheduled_at: { gte: startOfDay, lte: endOfDay },
@@ -126,7 +126,7 @@ export class QueueService {
 
     // Find next available slot
     const now = new Date();
-    const nextApt = await this.prisma.appointment.findFirst({
+    const nextApt = await this.prisma.client.appointment.findFirst({
       where: {
         tenant_id: tenantId,
         scheduled_at: { gte: now },
@@ -161,7 +161,7 @@ export class QueueService {
     endOfDay.setHours(23, 59, 59, 999);
 
     // Fetch status history for current day's appointments
-    const historyRecords = await this.prisma.appointmentStatusHistory.findMany({
+    const historyRecords = await this.prisma.client.appointmentStatusHistory.findMany({
       where: {
         tenant_id: tenantId,
         changed_at: { gte: startOfDay, lte: endOfDay },
@@ -202,7 +202,7 @@ export class QueueService {
     }
 
     // Count appointments per hour for queue length (from the day's appointments)
-    const dayAppts = await this.prisma.appointment.findMany({
+    const dayAppts = await this.prisma.client.appointment.findMany({
       where: {
         tenant_id: tenantId,
         scheduled_at: { gte: startOfDay, lte: endOfDay },
@@ -246,7 +246,7 @@ export class QueueService {
       const dayEnd = new Date(d);
       dayEnd.setHours(23, 59, 59, 999);
 
-      const dayApptsForHeat = await this.prisma.appointment.findMany({
+      const dayApptsForHeat = await this.prisma.client.appointment.findMany({
         where: {
           tenant_id: tenantId,
           scheduled_at: { gte: dayStart, lte: dayEnd },
@@ -282,7 +282,7 @@ export class QueueService {
     status: 'BOOKED' | 'CHECKED_IN' | 'IN_CONSULTATION' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW',
     notes?: string,
   ): Promise<any> {
-    const appointment = await this.prisma.appointment.findFirst({
+    const appointment = await this.prisma.client.appointment.findFirst({
       where: { id: appointmentId, tenant_id: tenantId },
       include: {
         patient: { select: { full_name: true, phone: true } },
@@ -310,7 +310,7 @@ export class QueueService {
       );
     }
 
-    const updated = await this.prisma.appointment.update({
+    const updated = await this.prisma.client.appointment.update({
       where: { id: appointmentId },
       data: {
         status,

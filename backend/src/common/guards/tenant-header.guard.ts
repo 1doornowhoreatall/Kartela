@@ -1,6 +1,7 @@
 import { Injectable, CanActivate, ExecutionContext, BadRequestException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
+import { PLATFORM_ADMIN_ROUTE_KEY } from '../decorators/platform-admin-route.decorator.js';
 
 @Injectable()
 export class TenantHeaderGuard implements CanActivate {
@@ -12,6 +13,17 @@ export class TenantHeaderGuard implements CanActivate {
       context.getClass(),
     ]);
     if (isPublic) {
+      return true;
+    }
+
+    // Platform-admin routes are cross-tenant by design and are authorized by
+    // PlatformAdminGuard; they carry no tenant and need no X-Tenant-ID header.
+    // Phase 0 fix Dec 2026.
+    const isPlatformAdminRoute = this.reflector.getAllAndOverride<boolean>(
+      PLATFORM_ADMIN_ROUTE_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (isPlatformAdminRoute) {
       return true;
     }
 

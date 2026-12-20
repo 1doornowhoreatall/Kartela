@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { UserRole } from '@prisma/client';
 import { ROLES_KEY } from '../decorators/roles.decorator.js';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
+import { PLATFORM_ADMIN_ROUTE_KEY } from '../decorators/platform-admin-route.decorator.js';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -15,6 +16,14 @@ export class RolesGuard implements CanActivate {
       context.getClass(),
     ]);
     if (isPublic) return true;
+
+    // Platform-admin routes are authorized by PlatformAdminGuard (controller-level),
+    // not by tenant RBAC. Defer to it instead of deny-by-default. Phase 0 fix Dec 2026.
+    const isPlatformAdminRoute = this.reflector.getAllAndOverride<boolean>(
+      PLATFORM_ADMIN_ROUTE_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (isPlatformAdminRoute) return true;
 
     const requiredRoles = this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, [
       context.getHandler(),

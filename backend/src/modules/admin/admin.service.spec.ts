@@ -38,6 +38,16 @@ describe('AdminService', () => {
       sign: jest.fn().mockReturnValue('mock-admin-jwt-token'),
     };
 
+    // Shared tenant model mocks: used both at the top level and inside the
+    // runWithoutRls transaction mock (platform-admin ops route through runWithoutRls).
+    const tenantMock = {
+      count: jest.fn().mockResolvedValue(5),
+      findMany: jest.fn().mockResolvedValue([mockTenant]),
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue(mockTenant),
+      update: jest.fn().mockResolvedValue(mockTenant),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AdminService,
@@ -48,17 +58,13 @@ describe('AdminService', () => {
             platformAdmin: {
               findUnique: jest.fn().mockResolvedValue(mockAdmin),
             },
-            tenant: {
-              count: jest.fn().mockResolvedValue(5),
-              findMany: jest.fn().mockResolvedValue([mockTenant]),
-              findFirst: jest.fn().mockResolvedValue(null),
-              create: jest.fn().mockResolvedValue(mockTenant),
-            },
+            tenant: tenantMock,
             runWithoutRls: jest.fn().mockImplementation((fn: any) =>
               fn({
                 platformAdmin: {
                   findUnique: mockPrisma?.platformAdmin?.findUnique ?? jest.fn().mockResolvedValue(mockAdmin),
                 },
+                tenant: tenantMock,
                 user: {
                   count: jest.fn().mockResolvedValue(10),
                   findMany: jest.fn().mockResolvedValue([]),

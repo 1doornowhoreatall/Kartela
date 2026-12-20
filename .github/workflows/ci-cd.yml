@@ -69,9 +69,45 @@ jobs:
         run: npm run prisma:generate --prefix backend
       - name: Build backend
         run: npm run build --prefix backend
-      - name: Run backend unit tests (non-blocking until legacy specs are updated)
-        continue-on-error: true
-        run: npm test --prefix backend -- --runInBand --passWithNoTests
+      - name: Run backend unit tests
+        # FIXED 2026-12-21 (Phase 0): tests are now gating. The suite was green
+        # (44 suites / 491 tests) after the December 2026 spec remediation, so
+        # continue-on-error is removed and a failing suite now blocks the pipeline.
+        run: npm test --prefix backend -- --runInBand
+
+  rls-isolation:
+    name: RLS tenant isolation tests
+    runs-on: ubuntu-latest
+    needs: [backend]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kartela
+          POSTGRES_PASSWORD: kartela_ci
+          POSTGRES_DB: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U kartela"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Added 2026-12-21 (Phase 0): proves cross-tenant isolation at the database
+      # level on every change to migrations/schema. See tests/rls/ and
+      # audit-reports/phase0-2026-12/02-database.md.
+      SUPERUSER_URL: postgresql://kartela:kartela_ci@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install root dependencies (prisma CLI)
+        run: npm ci
+      - name: Run RLS isolation test suite
+        run: bash scripts/test-rls.sh
 
   frontend:
     name: Frontend build
@@ -152,10 +188,30 @@ jobs:
           password: ${{ secrets.VPS_PASSWORD }}
           script_stop: true
           script: |
+            set -euo pipefail
             cd /opt/kartela
             if [ -d .git ]; then git pull --ff-only; fi
+            # FIXED 2026-12-21 (Phase 0 OPS-C3): take a pre-deploy database backup
+            # so a bad deploy/migration can be rolled back, then apply migrations
+            # explicitly instead of relying on them happening elsewhere.
+            mkdir -p /opt/kartela/backups
+            BACKUP_FILE="/opt/kartela/backups/pre-deploy-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
+            if docker compose -f docker-compose.prod.yml ps postgres | grep -q running; then
+              docker compose -f docker-compose.prod.yml exec -T postgres \
+                pg_dump -U "${POSTGRES_USER:-kartela}" -d "${POSTGRES_DB:-kartela_emr}" \
+                | gzip > "$BACKUP_FILE"
+              echo "Pre-deploy backup written to $BACKUP_FILE"
+            else
+              echo "WARNING: postgres container not running; skipping pre-deploy backup"
+            fi
             docker compose -f docker-compose.prod.yml build
             docker compose -f docker-compose.prod.yml up -d
+            # Apply schema migrations (idempotent; safe to re-run).
+            docker compose -f docker-compose.prod.yml exec -T backend \
+              npx prisma migrate deploy --schema=./prisma/schema.prisma || {
+                echo "ERROR: migration failed — restore $BACKUP_FILE if data is affected"
+                exit 1
+              }
             docker compose -f docker-compose.prod.yml ps
             curl -fsS https://api.kartela.al/api/v1/health/ready
             curl -fsS https://kartela.al >/dev/null

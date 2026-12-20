@@ -22,6 +22,8 @@ export class BookingService {
    * Considers: doctor availability, existing appointments, breaks, time-offs.
    */
   async getAvailableSlots(tenantId: string, doctorId: string, dateStr: string): Promise<TimeSlot[]> {
+    // RLS-safe: run inside a tenant-pinned transaction (sets app.current_tenant_id).
+    return this.prisma.runWithTenant(tenantId, async (tx) => {
     const date = new Date(dateStr);
     if (isNaN(date.getTime())) {
       throw new BadRequestException('Invalid date format');
@@ -30,7 +32,7 @@ export class BookingService {
     const dayOfWeek = date.getDay();
 
     // Get doctor's availability for this day
-    const availability = await this.prisma.doctorAvailability.findFirst({
+    const availability = await tx.doctorAvailability.findFirst({
       where: { tenant_id: tenantId, doctor_id: doctorId, day_of_week: dayOfWeek, is_active: true },
     });
 
@@ -44,7 +46,7 @@ export class BookingService {
     const endOfDay = new Date(date);
     endOfDay.setHours(23, 59, 59, 999);
 
-    const existingAppointments = await this.prisma.appointment.findMany({
+    const existingAppointments = await tx.appointment.findMany({
       where: {
         tenant_id: tenantId,
         doctor_id: doctorId,
@@ -55,13 +57,13 @@ export class BookingService {
     });
 
     // Get doctor's breaks for this day
-    const breaks = await this.prisma.doctorBreak.findMany({
+    const breaks = await tx.doctorBreak.findMany({
       where: { tenant_id: tenantId, doctor_id: doctorId, day_of_week: dayOfWeek },
       select: { start_time: true, end_time: true },
     });
 
     // Check if doctor is on time-off
-    const timeOff = await this.prisma.doctorTimeOff.findFirst({
+    const timeOff = await tx.doctorTimeOff.findFirst({
       where: {
         tenant_id: tenantId,
         doctor_id: doctorId,
@@ -127,16 +129,19 @@ export class BookingService {
     }
 
     return slots;
+    });
   }
 
   /**
    * Get all doctors who have availability for a given date.
    */
   async getAvailableDoctors(tenantId: string, dateStr?: string): Promise<any[]> {
+    // RLS-safe: run inside a tenant-pinned transaction (sets app.current_tenant_id).
+    return this.prisma.runWithTenant(tenantId, async (tx) => {
     const date = dateStr ? new Date(dateStr) : new Date();
     const dayOfWeek = date.getDay();
 
-    const doctors = await this.prisma.user.findMany({
+    const doctors = await tx.user.findMany({
       where: {
         tenant_id: tenantId,
         role: { in: ['DOCTOR', 'NURSE'] },
@@ -162,6 +167,7 @@ export class BookingService {
         role: doc.role,
         availability: doc.doctor_availabilities[0],
       }));
+    });
   }
 
   /**
@@ -169,13 +175,15 @@ export class BookingService {
    * If patient exists (by national_id or phone), link to them. Otherwise create new patient.
    */
   async createBooking(tenantId: string, dto: CreateBookingDto): Promise<any> {
+    // RLS-safe: run inside a tenant-pinned transaction (sets app.current_tenant_id).
+    return this.prisma.runWithTenant(tenantId, async (tx) => {
     const scheduledAt = new Date(dto.scheduled_at);
     if (isNaN(scheduledAt.getTime())) {
       throw new BadRequestException('Invalid scheduled_at date');
     }
 
     // Check if doctor exists and is active
-    const doctor = await this.prisma.user.findFirst({
+    const doctor = await tx.user.findFirst({
       where: { id: dto.doctor_id, tenant_id: tenantId, is_active: true },
     });
     if (!doctor) {
@@ -183,7 +191,7 @@ export class BookingService {
     }
 
     // Check for conflicts
-    const existingAppointment = await this.prisma.appointment.findFirst({
+    const existingAppointment = await tx.appointment.findFirst({
       where: {
         tenant_id: tenantId,
         doctor_id: dto.doctor_id,
@@ -197,7 +205,7 @@ export class BookingService {
     }
 
     // Find or create patient
-    let patient = await this.prisma.patient.findFirst({
+    let patient = await tx.patient.findFirst({
       where: {
         tenant_id: tenantId,
         OR: [
@@ -209,7 +217,7 @@ export class BookingService {
     });
 
     if (!patient) {
-      patient = await this.prisma.patient.create({
+      patient = await tx.patient.create({
         data: {
           tenant_id: tenantId,
           full_name: dto.patient_full_name,
@@ -223,7 +231,7 @@ export class BookingService {
     }
 
     // Create appointment
-    const appointment = await this.prisma.appointment.create({
+    const appointment = await tx.appointment.create({
       data: {
         tenant_id: tenantId,
         patient_id: patient.id,
@@ -246,13 +254,16 @@ export class BookingService {
       patient_name: patient.full_name,
       message: 'Appointment booked successfully. You will receive an SMS confirmation.',
     };
+    });
   }
 
   /**
    * Cancel a booking.
    */
   async cancelBooking(tenantId: string, appointmentId: string, reason?: string): Promise<any> {
-    const appointment = await this.prisma.appointment.findFirst({
+    // RLS-safe: run inside a tenant-pinned transaction (sets app.current_tenant_id).
+    return this.prisma.runWithTenant(tenantId, async (tx) => {
+    const appointment = await tx.appointment.findFirst({
       where: { id: appointmentId, tenant_id: tenantId },
     });
 
@@ -268,7 +279,7 @@ export class BookingService {
       throw new BadRequestException('Cannot cancel a completed appointment');
     }
 
-    await this.prisma.appointment.update({
+    await tx.appointment.update({
       where: { id: appointmentId },
       data: { status: 'CANCELLED', notes: reason },
     });
@@ -277,5 +288,6 @@ export class BookingService {
       success: true,
       message: 'Appointment cancelled successfully.',
     };
+    });
   }
 }

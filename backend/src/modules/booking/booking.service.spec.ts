@@ -36,6 +36,15 @@ describe('BookingService', () => {
     phone: '+355****4567',
   };
 
+  // Slots in the past are marked unavailable by the service, so hardcoded
+  // dates rot over time. Use a date guaranteed to be in the future.
+  const futureDate = new Date();
+  futureDate.setDate(futureDate.getDate() + 7);
+  const futureDateStr = `${futureDate.getFullYear()}-${String(futureDate.getMonth() + 1).padStart(2, '0')}-${String(futureDate.getDate()).padStart(2, '0')}`;
+  // Local-time helper so slot/break comparisons are timezone-independent.
+  const localAt = (hour: number, minute: number) =>
+    new Date(futureDate.getFullYear(), futureDate.getMonth(), futureDate.getDate(), hour, minute, 0, 0);
+
   const mockAppointment = {
     id: 'apt-1',
     tenant_id: tenantId,
@@ -73,6 +82,9 @@ describe('BookingService', () => {
         findFirst: jest.fn().mockResolvedValue(mockPatient),
         create: jest.fn().mockResolvedValue(mockPatient),
       },
+      // The service wraps each method in prisma.runWithTenant(tenantId, (tx) => ...).
+      // Resolve the callback with this same mocked client so model calls are recorded.
+      runWithTenant: jest.fn((_tenantId: string, fn: (tx: any) => Promise<any>) => fn(mockPrisma)),
     };
 
     mockConfig = {
@@ -96,7 +108,7 @@ describe('BookingService', () => {
 
   describe('getAvailableSlots', () => {
     it('should return available 30-minute slots within working hours', async () => {
-      const result = await service.getAvailableSlots(tenantId, 'd1', '2026-07-01');
+      const result = await service.getAvailableSlots(tenantId, 'd1', futureDateStr);
 
       // 08:00 to 16:00 = 16 slots of 30 min each
       expect(result).toHaveLength(16);
@@ -115,12 +127,12 @@ describe('BookingService', () => {
     it('should mark booked slots as unavailable', async () => {
       mockPrisma.appointment.findMany.mockResolvedValue([
         {
-          scheduled_at: new Date('2026-07-01T09:00:00Z'),
+          scheduled_at: localAt(9, 0),
           duration_minutes: 30,
         },
       ]);
 
-      const result = await service.getAvailableSlots(tenantId, 'd1', '2026-07-01');
+      const result = await service.getAvailableSlots(tenantId, 'd1', futureDateStr);
 
       const nineAm = result.find((s) => s.time === '09:00');
       expect(nineAm?.available).toBe(false);
@@ -131,7 +143,7 @@ describe('BookingService', () => {
         { start_time: '12:00', end_time: '13:00' },
       ]);
 
-      const result = await service.getAvailableSlots(tenantId, 'd1', '2026-07-01');
+      const result = await service.getAvailableSlots(tenantId, 'd1', futureDateStr);
 
       const twelvePm = result.find((s) => s.time === '12:00');
       const twelveThirty = result.find((s) => s.time === '12:30');
@@ -145,7 +157,7 @@ describe('BookingService', () => {
         is_approved: true,
       });
 
-      const result = await service.getAvailableSlots(tenantId, 'd1', '2026-07-01');
+      const result = await service.getAvailableSlots(tenantId, 'd1', futureDateStr);
 
       expect(result).toEqual([]);
     });
@@ -159,12 +171,12 @@ describe('BookingService', () => {
     it('should handle overlapping appointments correctly', async () => {
       mockPrisma.appointment.findMany.mockResolvedValue([
         {
-          scheduled_at: new Date('2026-07-01T09:15:00Z'),
+          scheduled_at: localAt(9, 15),
           duration_minutes: 30,
         },
       ]);
 
-      const result = await service.getAvailableSlots(tenantId, 'd1', '2026-07-01');
+      const result = await service.getAvailableSlots(tenantId, 'd1', futureDateStr);
 
       // 09:00 slot overlaps with 09:15 appointment (09:00-09:30 vs 09:15-09:45)
       const nineAm = result.find((s) => s.time === '09:00');

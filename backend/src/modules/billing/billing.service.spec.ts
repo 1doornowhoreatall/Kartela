@@ -4,6 +4,8 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { InvoiceStatus, PaymentMethod } from '@prisma/client';
 import { FISCALIZATION_PROVIDER, FiscalizationProvider } from './providers/fiscalization.provider.js';
+import { NotificationService } from '../notification/notification.service.js';
+import { EmailService } from '../email/email.service.js';
 
 describe('BillingService', () => {
   let service: BillingService;
@@ -65,9 +67,13 @@ describe('BillingService', () => {
     mockPrismaClient = {
       patient: {
         findFirst: jest.fn().mockResolvedValue(mockPatient),
+        findUnique: jest.fn().mockResolvedValue({ ...mockPatient, email: 'john@example.com' }),
       },
       appointment: {
         findFirst: jest.fn().mockResolvedValue({ id: 'apt-uuid-1' }),
+      },
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({ name: 'Klinika Test' }),
       },
       invoice: {
         create: jest.fn().mockResolvedValue(mockInvoice),
@@ -81,7 +87,9 @@ describe('BillingService', () => {
           fiscal_url: mockFiscalizationResult.verificationUrl,
           invoice_number: mockFiscalizationResult.invoiceNumber,
         }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         delete: jest.fn().mockResolvedValue(mockInvoice),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       invoiceItem: {
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -90,6 +98,8 @@ describe('BillingService', () => {
         create: jest.fn().mockResolvedValue({ id: 'payment-uuid-1' }),
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
+      // Transactions receive an array of already-built query promises; run them.
+      $transaction: jest.fn(async (ops: any) => (Array.isArray(ops) ? Promise.all(ops) : ops(mockPrismaClient))),
     };
 
     const mockPrisma = {
@@ -101,6 +111,8 @@ describe('BillingService', () => {
         BillingService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: FISCALIZATION_PROVIDER, useValue: mockFiscalizationProvider },
+        { provide: NotificationService, useValue: { create: jest.fn().mockResolvedValue(undefined) } },
+        { provide: EmailService, useValue: { sendInvoiceEmail: jest.fn().mockResolvedValue(undefined) } },
       ],
     }).compile();
 
@@ -216,10 +228,17 @@ describe('BillingService', () => {
 
   describe('fiscalizeInvoice', () => {
     it('should fiscalize an invoice and record payment', async () => {
-      mockPrismaClient.invoice.findFirst.mockResolvedValue({
-        ...mockInvoice,
-        status: InvoiceStatus.DRAFT,
-      });
+      // First findFirst = fiscalizeInvoice's scoped lookup (DRAFT);
+      // second = findInvoice reload after the PAID write.
+      mockPrismaClient.invoice.findFirst
+        .mockResolvedValueOnce({ ...mockInvoice, status: InvoiceStatus.DRAFT })
+        .mockResolvedValueOnce({
+          ...mockInvoice,
+          status: InvoiceStatus.PAID,
+          fiscal_code: mockFiscalizationResult.nslf,
+          fiscal_url: mockFiscalizationResult.verificationUrl,
+          invoice_number: mockFiscalizationResult.invoiceNumber,
+        });
 
       const result = await service.fiscalizeInvoice(
         tenantId,
@@ -236,14 +255,16 @@ describe('BillingService', () => {
           paymentMethod: PaymentMethod.CASH,
         }),
       );
-      expect(mockPrismaClient.invoice.update).toHaveBeenCalledWith(
+      // Service finalizes via updateMany with the tenant predicate.
+      expect(mockPrismaClient.invoice.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'invoice-uuid-1' },
+          where: { id: 'invoice-uuid-1', tenant_id: tenantId },
           data: expect.objectContaining({
             status: InvoiceStatus.PAID,
             fiscal_code: mockFiscalizationResult.nslf,
             fiscal_url: mockFiscalizationResult.verificationUrl,
             invoice_number: mockFiscalizationResult.invoiceNumber,
+            updated_by: userId,
           }),
         }),
       );
@@ -278,11 +299,21 @@ describe('BillingService', () => {
         status: InvoiceStatus.DRAFT,
       });
 
-      await service.deleteInvoice(tenantId, 'invoice-uuid-1');
+      const result = await service.deleteInvoice(tenantId, 'invoice-uuid-1');
 
-      expect(mockPrismaClient.payment.deleteMany).toHaveBeenCalledWith({ where: { invoice_id: 'invoice-uuid-1' } });
-      expect(mockPrismaClient.invoiceItem.deleteMany).toHaveBeenCalledWith({ where: { invoice_id: 'invoice-uuid-1' } });
-      expect(mockPrismaClient.invoice.delete).toHaveBeenCalledWith({ where: { id: 'invoice-uuid-1' } });
+      // Service deletes payments, items and the invoice inside one transaction,
+      // each write carrying the tenant predicate.
+      expect(mockPrismaClient.$transaction).toHaveBeenCalled();
+      expect(mockPrismaClient.payment.deleteMany).toHaveBeenCalledWith({
+        where: { invoice_id: 'invoice-uuid-1', tenant_id: tenantId },
+      });
+      expect(mockPrismaClient.invoiceItem.deleteMany).toHaveBeenCalledWith({
+        where: { invoice_id: 'invoice-uuid-1', invoice: { tenant_id: tenantId } },
+      });
+      expect(mockPrismaClient.invoice.deleteMany).toHaveBeenCalledWith({
+        where: { id: 'invoice-uuid-1', tenant_id: tenantId },
+      });
+      expect(result).toEqual({ success: true });
     });
 
     it('should throw BadRequestException when trying to delete a paid invoice', async () => {

@@ -4,6 +4,9 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
 import { RescheduleAppointmentDto } from './dto/reschedule-appointment.dto.js';
+import { AvailabilityService } from '../availability/availability.service.js';
+import { NotificationService } from '../notification/notification.service.js';
+import { EmailService } from '../email/email.service.js';
 
 describe('AppointmentService', () => {
   let service: AppointmentService;
@@ -43,9 +46,18 @@ describe('AppointmentService', () => {
         },
         patient: {
           findFirst: jest.fn(),
+          findUnique: jest.fn().mockResolvedValue({ email: 'john@example.com', full_name: 'John Doe' }),
+        },
+        tenant: {
+          findUnique: jest.fn().mockResolvedValue({ name: 'Klinika Test' }),
         },
         user: {
           findFirst: jest.fn(),
+          findUnique: jest.fn().mockResolvedValue({ email: 'dr.jane@clinic.al', first_name: 'Dr. Jane', last_name: 'Smith' }),
+        },
+        appointmentStatusHistory: {
+          create: jest.fn(),
+          findMany: jest.fn().mockResolvedValue([]),
         },
       },
     };
@@ -54,6 +66,10 @@ describe('AppointmentService', () => {
       providers: [
         AppointmentService,
         { provide: PrismaService, useValue: mockPrisma },
+        // create/reschedule now check the schedule+time-off grid before overlap.
+        { provide: AvailabilityService, useValue: { isSlotAvailable: jest.fn().mockResolvedValue({ available: true }) } },
+        { provide: NotificationService, useValue: { create: jest.fn().mockResolvedValue(undefined) } },
+        { provide: EmailService, useValue: { sendAppointmentConfirmation: jest.fn().mockResolvedValue(undefined) } },
       ],
     }).compile();
 

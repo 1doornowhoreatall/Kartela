@@ -19,7 +19,7 @@ export class ReportsExportService {
       if (to) where.created_at.lte = new Date(to);
     }
 
-    const invoices = await this.prisma.invoice.findMany({
+    const invoices = await this.prisma.client.invoice.findMany({
       where,
       include: {
         patient: { select: { full_name: true } },
@@ -65,7 +65,7 @@ export class ReportsExportService {
    * Export patients as CSV with Albanian headers.
    */
   async exportPatientsCsv(tenantId: string): Promise<string> {
-    const patients = await this.prisma.patient.findMany({
+    const patients = await this.prisma.client.patient.findMany({
       where: { tenant_id: tenantId },
       include: {
         medical_info: { select: { allergies: true, chronic_diseases: true } },
