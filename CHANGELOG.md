@@ -3,6 +3,17 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 13)
+
+### Bug fixes
+- **Patients-list search restored (user-facing):** `GET /patients?search=...` returned **400 "property search should not exist"** — the endpoint bound the whole query object to `PaginationDto`, and the global ValidationPipe (`forbidNonWhitelisted`) rejected the `search` param. The controller now binds `search`/`page`/`limit` explicitly (with a bounded-int parser: malformed values fall back, out-of-range clamp), so stray params are ignored and the existing service-level filter (case-insensitive `full_name` / `national_id` / `phone`) works. Surfaced by the cycle-12 E2E run; regression tests added.
+
+### Clinical / UX
+- **SOAP-note sign UI:** closes the gap where signing existed only as an API. A "Sign note" action (DOCTOR/CLINIC_OWNER) on a DRAFT note opens a confirmation dialog (the note becomes immutable + audit-logged), calls `POST /emr/soap/:id/sign`, and reflects the SIGNED state (badge, signer, signed-at, lock + "file an amendment" notice). An amendment flow lists existing amendments and files new ones (`POST /emr/soap/:id/amendments`). Surfaced in the doctor-workspace history timeline, patient detail, and inline editor. 28 new sq+en i18n keys (strict parity).
+
+### Verification (cycle 13)
+- Backend **826/826 unit tests**; frontend build clean; **i18n --strict parity clean**. (Broader FHIR write support — Condition/AllergyIntolerance — was scoped this cycle but deferred: its agent stalled before writing; carried to cycle 14.)
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 12)
 
 ### Clinical / UX

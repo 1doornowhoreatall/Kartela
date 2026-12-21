@@ -13,6 +13,17 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { UserRole } from '@prisma/client';
 
+/**
+ * Parse an optional query-string integer with a fallback and inclusive bounds.
+ * Malformed/missing values fall back; out-of-range values are clamped, so stray
+ * or hostile page/limit params can never reach Prisma as NaN/absurd values.
+ */
+function parseBoundedInt(raw: string | undefined, fallback: number, min: number, max: number): number {
+  const parsed = Number.parseInt(raw ?? '', 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(Math.max(parsed, min), max);
+}
+
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
 @Controller('patients')
 export class PatientController {
@@ -37,9 +48,21 @@ export class PatientController {
   async findAll(
     @CurrentUser() user: any,
     @Query('search') search?: string,
-    @Query() pagination?: PaginationDto,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ): Promise<PaginatedResponse<any>> {
-    return this.patientService.findAll(user.tenant_id, search, pagination, user);
+    // Bind each query param explicitly. A whole-object @Query() binding is
+    // validated against PaginationDto by the global ValidationPipe (whitelist +
+    // forbidNonWhitelisted), which rejects `search` (not a DTO property) with
+    // 400 "property search should not exist". Stray/unknown params are ignored
+    // and malformed page/limit fall back to safe, bounded defaults.
+    const trimmedSearch =
+      typeof search === 'string' && search.trim().length > 0 ? search.trim() : undefined;
+    const pagination: PaginationDto = {
+      page: parseBoundedInt(page, 1, 1, 10000),
+      limit: parseBoundedInt(limit, 20, 1, 100),
+    };
+    return this.patientService.findAll(user.tenant_id, trimmedSearch, pagination, user);
   }
 
   @Get(':id/timeline')

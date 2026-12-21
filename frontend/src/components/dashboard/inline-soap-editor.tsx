@@ -48,6 +48,7 @@ export default function InlineSoapEditor({ patientId, onSaved }: InlineSoapEdito
   const [sectionSaved, setSectionSaved] = useState<Record<string, boolean>>({});
   const [sectionError, setSectionError] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [latestNoteSigned, setLatestNoteSigned] = useState(false);
 
   // Load existing SOAP note for this patient
   useEffect(() => {
@@ -61,6 +62,7 @@ export default function InlineSoapEditor({ patientId, onSaved }: InlineSoapEdito
           setObjective(latest.objective || '');
           setAssessment(latest.assessment || '');
           setPlan(latest.plan || '');
+          setLatestNoteSigned(latest.status === 'SIGNED');
         }
       } catch { /* no existing note */ }
       finally { setLoading(false); }
@@ -264,6 +266,12 @@ export default function InlineSoapEditor({ patientId, onSaved }: InlineSoapEdito
           <Heart className="w-4 h-4 text-sky-500" />
           Shënim SOAP
         </h3>
+        {latestNoteSigned && (
+          <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+            <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+            <span>{t('soap.signed_latest_notice')}</span>
+          </div>
+        )}
         <div className="space-y-4">
           <div>
             <label className="text-xs font-semibold text-sky-600 dark:text-sky-400 uppercase tracking-wide mb-1 block">

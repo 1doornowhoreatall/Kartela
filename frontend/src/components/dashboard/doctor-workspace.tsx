@@ -175,7 +175,7 @@ export default function DoctorWorkspace({ patientId, originalPatient, originalTi
         )}
 
         {activeTab === 'history' && (
-          <PatientTimeline soapHistory={soapHistory} loading={loading.history} expandedSoap={expandedSoap} setExpandedSoap={setExpandedSoap} />
+          <PatientTimeline soapHistory={soapHistory} loading={loading.history} expandedSoap={expandedSoap} setExpandedSoap={setExpandedSoap} onNoteChanged={loadHistory} />
         )}
 
         {activeTab === 'prescriptions' && (

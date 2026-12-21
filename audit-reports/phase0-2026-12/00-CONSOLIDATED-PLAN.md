@@ -380,3 +380,17 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **App issues surfaced by the E2E run (tracked, NOT fixed this cycle):** (1) GET /patients?search= -> 400 'property search should not exist' — whole-object @Query() binding vs @Query('search'); the patients-list search box is broken for users — HIGH-priority user-facing bug; (2) frontend/src/middleware.ts CSP hardcodes connect-src localhost:4000 (local backend must run on :4000); (3) no UI for POST /emr/soap/:id/sign (E2E signs via API); (4) booking gated by doctor weekly availability (E2E seeds a schedule).
 
 **Carried forward to cycle 13:** FIX the patients-list ?search= 400 bug (user-facing); human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); SOAP-sign UI; broader FHIR write support; append-only odontogram history; CSP localhost:4000 flexibility; consider wiring the E2E journeys into CI (currently local-only).
+
+---
+
+## 19. Cycle 13 Status (2026-12-21, thirteenth swarm — patient-search fix + SOAP-sign UI delivered; fhir-write agent stalled and was deferred)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Patients-list ?search= 400 fix (user-facing bug from cycle-12 E2E) | lead (patient-search-fix agent died pre-write) | Done — controller binds search/page/limit explicitly + bounded-int parser; existing service filter (name/national_id/phone, insensitive) now reachable; regression tests; patient suites 28/28 |
+| SOAP-note sign UI | soap-sign-ui-agent | Done — sign + amendment flow (DOCTOR/CLINIC_OWNER), SIGNED state + immutability/amendment surfaced, timeline/detail/editor integration, 28 sq+en i18n keys; frontend build + i18n --strict green |
+| Broader FHIR writes (Condition/AllergyIntolerance) | fhir-write2-agent | DEFERRED — agent stalled during recon (FHIR value-set research) before writing; carried to cycle 14 |
+
+**Integration verification (lead):** backend **826/826 unit tests**; frontend build clean; i18n --strict parity clean.
+
+**Carried forward to cycle 14:** broader FHIR write support (Condition/AllergyIntolerance, then PUT/DELETE/versioning + OperationOutcome); human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); append-only odontogram history; CSP localhost:4000 flexibility; wire the E2E journeys into CI (currently local-only); the remaining E2E-surfaced issues (no significance beyond the fixed search bug).
