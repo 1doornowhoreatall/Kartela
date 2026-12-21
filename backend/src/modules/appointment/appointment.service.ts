@@ -447,7 +447,21 @@ export class AppointmentService {
   }
 
   /** Get full status history for an appointment */
-  async getStatusHistory(tenantId: string, appointmentId: string) {
+  async getStatusHistory(
+    tenantId: string,
+    appointmentId: string,
+    user?: { role?: string; patient_id?: string | null },
+  ) {
+    const appointment = await this.prisma.client.appointment.findFirst({
+      where: { id: appointmentId, tenant_id: tenantId },
+      select: { id: true, patient_id: true },
+    });
+    if (!appointment) {
+      throw new NotFoundException('Appointment not found');
+    }
+    if (user?.role === 'PATIENT' && (!user.patient_id || appointment.patient_id !== user.patient_id)) {
+      throw new NotFoundException('Appointment not found');
+    }
     return this.prisma.client.appointmentStatusHistory.findMany({
       where: { tenant_id: tenantId, appointment_id: appointmentId },
       orderBy: { changed_at: 'asc' },

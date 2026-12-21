@@ -76,19 +76,30 @@ export class TelemedicineController {
   async sendMessage(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
+    @CurrentUser() actor: any,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: SendMessageDto,
   ) {
-    return this.telemedicineService.sendMessage(tenantId, id, userId, dto);
+    return this.telemedicineService.sendMessage(tenantId, id, userId, dto, actor);
   }
 
   @Get(':id/messages')
   @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.PATIENT)
   async getMessages(
     @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser() actor: any,
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query() pagination?: PaginationDto,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return this.telemedicineService.getMessages(tenantId, id, pagination?.page, pagination?.limit);
+    const p = Number.parseInt(page ?? '1', 10);
+    const l = Number.parseInt(limit ?? '100', 10);
+    return this.telemedicineService.getMessages(
+      tenantId,
+      id,
+      Number.isFinite(p) && p > 0 ? p : 1,
+      Number.isFinite(l) && l > 0 && l <= 200 ? l : 100,
+      actor,
+    );
   }
 }

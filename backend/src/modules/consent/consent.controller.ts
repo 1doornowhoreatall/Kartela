@@ -70,8 +70,9 @@ export class ConsentController {
   @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
   async findByPatient(
     @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser() user: any,
     @Param('patientId', new ParseUUIDPipe()) patientId: string,
   ) {
-    return this.consentService.findByPatient(tenantId, patientId);
+    return this.consentService.findByPatient(tenantId, patientId, user);
   }
 }

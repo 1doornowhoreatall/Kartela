@@ -11,6 +11,7 @@ import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
+import { paginationFromQuery } from '../../common/utils/query-params.js';
 import { UserRole } from '@prisma/client';
 import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 
@@ -39,9 +40,10 @@ export class LabController {
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
     @Query('patientId') patientId?: string,
-    @Query() pagination?: PaginationDto,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ): Promise<PaginatedResponse<any>> {
-    return this.labService.findAllOrders(tenantId, patientId, pagination, user);
+    return this.labService.findAllOrders(tenantId, patientId, paginationFromQuery(page, limit), user);
   }
 
   @Get('orders/:id')

@@ -2,7 +2,6 @@ import { Controller, Get, UseInterceptors } from '@nestjs/common';
 import { MonitoringService } from './monitoring.service.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { UserRole } from '@prisma/client';
-import { Public } from '../../common/decorators/public.decorator.js';
 
 @Controller('monitoring')
 export class MonitoringController {
@@ -15,7 +14,7 @@ export class MonitoringController {
   }
 
   @Get('health-detailed')
-  @Public()
+  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
   async getDetailedHealth() {
     const metrics = await this.monitoringService.getMetrics();
     return {

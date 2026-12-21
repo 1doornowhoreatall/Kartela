@@ -4,6 +4,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Request } from 'express';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { UserRole } from '@prisma/client';
 
 // Combined extractor: reads JWT from Authorization header OR httpOnly cookies
 const combinedExtractor = (req: Request): string | null => {
@@ -74,6 +75,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     if (!user || !user.is_active) {
       throw new UnauthorizedException('User is inactive or does not exist');
+    }
+
+    // Fail closed: an unlinked PATIENT token must never reach a handler whose
+    // ownership check is guarded by `user.patient_id`.
+    if (user.role === UserRole.PATIENT && !user.patient_id) {
+      throw new UnauthorizedException('Patient account is not linked');
     }
 
     return user;

@@ -119,7 +119,14 @@ export default function RegisterPage() {
     apiClient
       .get('/subscription/plans')
       .then((res) => {
-        setPlans(res.data?.data || res.data || []);
+        const activePlans = res.data?.data || res.data || [];
+        // Self-registration only supports free plans: the backend intentionally
+        // rejects paid plan_id values and requires the PokPay checkout flow.
+        setPlans(
+          activePlans.filter(
+            (p: Plan) => Number(p.price_monthly) === 0 && Number(p.price_yearly) === 0,
+          ),
+        );
       })
       .catch(() => {
         setError('Failed to load plans');

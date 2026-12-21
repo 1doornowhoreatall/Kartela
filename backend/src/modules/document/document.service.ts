@@ -221,7 +221,7 @@ export class DocumentService {
     });
     if (!doc) throw new NotFoundException('Document not found');
 
-    if (user?.role === 'PATIENT' && user?.patient_id && doc.patient_id !== user.patient_id) {
+    if (user?.role === 'PATIENT' && (!user?.patient_id || doc.patient_id !== user.patient_id)) {
       throw new NotFoundException('Document not found');
     }
 

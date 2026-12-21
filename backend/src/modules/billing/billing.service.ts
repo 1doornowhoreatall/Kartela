@@ -318,12 +318,20 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async findTenantInvoices(tenantId: string, pagination?: PaginationDto, user?: { role: string; patient_id?: string | null }): Promise<PaginatedResponse<any>> {
+  async findTenantInvoices(
+    tenantId: string,
+    pagination?: PaginationDto,
+    user?: { role: string; patient_id?: string | null },
+    status?: string,
+  ): Promise<PaginatedResponse<any>> {
     const page = pagination?.page || 1;
     const limit = pagination?.limit || 20;
     const skip = (page - 1) * limit;
 
     const where: any = { tenant_id: tenantId };
+    if (status && (Object.values(InvoiceStatus) as string[]).includes(status)) {
+      where.status = status as InvoiceStatus;
+    }
     if (user?.role === 'PATIENT' && user?.patient_id) {
       where.patient_id = user.patient_id;
     }
@@ -1137,9 +1145,13 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     // partial refunds are stored as negative Payment rows). For a freshly paid
     // invoice this equals grand_total, preserving the cycle-5 full-refund
     // behavior; it caps partial refunds so an invoice can never be over-refunded.
+    // Prisma returns Decimal objects, not JS numbers. Coerce before filtering:
+    // `typeof p.amount === 'number'` is false for Decimal and silently ignored
+    // every prior partial refund (allowing repeated refunds beyond grand_total).
     const priorRefunds = (invoice.payments ?? [])
-      .filter((p: any) => typeof p?.amount === 'number' && p.amount < 0)
-      .reduce((sum: number, p: any) => sum + Math.abs(p.amount), 0);
+      .map((p: any) => Number(p?.amount))
+      .filter((amount: number) => Number.isFinite(amount) && amount < 0)
+      .reduce((sum: number, amount: number) => sum + Math.abs(amount), 0);
     const refundableAmount = Math.max(grandTotal - priorRefunds, 0);
 
     if (refundableAmount <= 0) {

@@ -60,7 +60,10 @@ echo "==> Applying migrations (schema + RLS) as owner"
 DATABASE_URL="$OWNER_URL" npx prisma migrate deploy --schema=prisma/schema.prisma
 
 echo "==> Creating non-superuser app role"
-psql "$OWNER_URL" -v ON_ERROR_STOP=1 -v app_db_password="'${APP_PASS}'" -f prisma/rls_app_role.sql
+# Pass the password RAW: prisma/rls_app_role.sql uses :'app_db_password', which
+# already SQL-quotes the value. Pre-wrapping it in single quotes stored the
+# quotes in the role password and broke the APP_URL SCRAM login below.
+psql "$OWNER_URL" -v ON_ERROR_STOP=1 -v app_db_password="${APP_PASS}" -f prisma/rls_app_role.sql
 
 echo "==> Seeding isolation test data"
 psql "$OWNER_URL" -v ON_ERROR_STOP=1 -f tests/rls/01_seed_isolation_data.sql

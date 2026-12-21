@@ -51,6 +51,18 @@ export class GoogleAuthService {
       throw new UnauthorizedException('Your account has been deactivated');
     }
 
+    if (user?.mfa_enabled) {
+      throw new UnauthorizedException(
+        'MFA is enabled for this account. Sign in with email and password to complete MFA.',
+      );
+    }
+
+    if (user && user.role === UserRole.PATIENT && !user.patient_id) {
+      throw new UnauthorizedException(
+        'This patient account is not linked to a patient record. Contact your clinic.',
+      );
+    }
+
     if (!user) {
       isNewUser = true;
     }
@@ -78,7 +90,7 @@ export class GoogleAuthService {
             name: payload.name ? `${payload.name} Clinic` : 'Google Clinic',
             email,
             fiscal_code: `G${Date.now().toString(36).toUpperCase()}`,
-            subscription_plan: 'PRO',
+            subscription_plan: 'FREE',
             email_verified: true,
             email_verified_at: new Date(),
             terms_accepted: true,
@@ -139,6 +151,7 @@ export class GoogleAuthService {
         last_name: user.last_name,
         role: user.role,
         tenant_id: user.tenant_id,
+        patient_id: user.patient_id ?? null,
       },
     };
   }

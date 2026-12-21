@@ -10,6 +10,7 @@ import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
+import { paginationFromQuery } from '../../common/utils/query-params.js';
 import { UserRole } from '@prisma/client';
 
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
@@ -50,9 +51,16 @@ export class PrescriptionController {
   async findTenantPrescriptions(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
-    @Query() pagination?: PaginationDto,
+    @Query('patient_id') patientId?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ): Promise<PaginatedResponse<any>> {
-    return this.prescriptionService.findTenantPrescriptions(tenantId, pagination, user);
+    return this.prescriptionService.findTenantPrescriptions(
+      tenantId,
+      paginationFromQuery(page, limit),
+      user,
+      patientId,
+    );
   }
 
   @Get(':id')

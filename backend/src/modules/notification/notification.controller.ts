@@ -5,6 +5,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { UserRole } from '@prisma/client';
 import { PaginationDto } from '../../common/dto/pagination.dto.js';
+import { paginationFromQuery } from '../../common/utils/query-params.js';
 
 @UseInterceptors(TenantInterceptor)
 @Controller('notifications')
@@ -17,10 +18,12 @@ export class NotificationController {
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
     @Query('unread') unread?: string,
-    @Query() pagination?: PaginationDto,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
     const unreadOnly = unread === 'true';
-    return this.notificationService.findAll(tenantId, userId, unreadOnly, pagination?.page, pagination?.limit);
+    const pagination = paginationFromQuery(page, limit, 50);
+    return this.notificationService.findAll(tenantId, userId, unreadOnly, pagination.page, pagination.limit);
   }
 
   @Get('count')
@@ -45,8 +48,9 @@ export class NotificationController {
   @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
   async markAsRead(
     @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.notificationService.markAsRead(tenantId, id);
+    return this.notificationService.markAsRead(tenantId, id, userId);
   }
 }

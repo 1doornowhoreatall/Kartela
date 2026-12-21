@@ -55,9 +55,18 @@ export class InvoicePdfService {
     private readonly pdfFormatHelper: PdfFormatHelperService,
   ) {}
 
-  async generateInvoicePdf(invoiceId: string, tenantId: string): Promise<Buffer> {
+  async generateInvoicePdf(
+    invoiceId: string,
+    tenantId: string,
+    user?: { role: string; patient_id?: string | null },
+  ): Promise<Buffer> {
+    const where: any = { id: invoiceId, tenant_id: tenantId };
+    if (user?.role === 'PATIENT') {
+      // Fail closed: an unlinked PATIENT must not fetch any invoice.
+      where.patient_id = user.patient_id ?? '__no_patient__';
+    }
     const invoice = await this.prisma.client.invoice.findFirst({
-      where: { id: invoiceId, tenant_id: tenantId },
+      where,
       include: {
         items: true,
         patient: true,

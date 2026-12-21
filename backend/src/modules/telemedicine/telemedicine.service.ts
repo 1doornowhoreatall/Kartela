@@ -80,7 +80,7 @@ export class TelemedicineService {
     }
   }
 
-  async findSession(tenantId: string, sessionId: string) {
+  async findSession(tenantId: string, sessionId: string, actor?: { role?: string; patient_id?: string | null }) {
     try {
       const session = await this.prisma.client.telemedicineSession.findFirst({
         where: { id: sessionId, tenant_id: tenantId },
@@ -98,6 +98,13 @@ export class TelemedicineService {
 
       if (!session) {
         throw new NotFoundException(`Telemedicine session with ID ${sessionId} not found`);
+      }
+
+      if (actor?.role === 'PATIENT') {
+        const ownerPatientId = (session as any).appointment?.patient?.id;
+        if (!actor.patient_id || ownerPatientId !== actor.patient_id) {
+          throw new NotFoundException(`Telemedicine session with ID ${sessionId} not found`);
+        }
       }
 
       return session;
@@ -129,9 +136,15 @@ export class TelemedicineService {
     }
   }
 
-  async sendMessage(tenantId: string, sessionId: string, senderId: string, dto: SendMessageDto) {
+  async sendMessage(
+    tenantId: string,
+    sessionId: string,
+    senderId: string,
+    dto: SendMessageDto,
+    actor?: { role?: string; patient_id?: string | null },
+  ) {
     try {
-      const session = await this.findSession(tenantId, sessionId);
+      const session = await this.findSession(tenantId, sessionId, actor);
 
       if (!session.is_active) {
         throw new BadRequestException('Cannot send messages to an ended session');
@@ -153,9 +166,15 @@ export class TelemedicineService {
     }
   }
 
-  async getMessages(tenantId: string, sessionId: string, page?: number, limit?: number) {
+  async getMessages(
+    tenantId: string,
+    sessionId: string,
+    page?: number,
+    limit?: number,
+    actor?: { role?: string; patient_id?: string | null },
+  ) {
     try {
-      await this.findSession(tenantId, sessionId);
+      await this.findSession(tenantId, sessionId, actor);
 
       const p = page || 1;
       const l = limit || 100;

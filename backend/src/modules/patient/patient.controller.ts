@@ -4,6 +4,7 @@ import { PatientService } from './patient.service.js';
 import { PatientPdfService } from './patient-pdf.service.js';
 import { GdprService } from './gdpr.service.js';
 import { CreatePatientDto } from './dto/create-patient.dto.js';
+import { UpdatePatientDto } from './dto/update-patient.dto.js';
 import { CreateVitalSignDto } from './dto/vital-signs.dto.js';
 import { UpdateMedicalInfoDto } from './dto/medical-info.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
@@ -111,7 +112,7 @@ export class PatientController {
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: Partial<CreatePatientDto>,
+    @Body() dto: UpdatePatientDto,
   ) {
     return this.patientService.update(tenantId, id, dto, userId);
   }

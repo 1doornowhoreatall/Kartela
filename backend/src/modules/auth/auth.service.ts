@@ -30,6 +30,7 @@ type AuthUser = {
   failed_login_attempts: number;
   lockout_until: Date | null;
   refresh_token_hash: string | null;
+  patient_id: string | null;
 };
 
 function generateRecoveryCodes(count = 10): string[] {
@@ -53,6 +54,9 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
+    if (!dto.accept_terms) {
+      throw new BadRequestException('You must accept the terms and conditions');
+    }
     const existingUser = await this.prisma.runWithoutRls((tx) =>
       tx.user.findUnique({ where: { email: dto.email } }),
     );
@@ -71,7 +75,7 @@ export class AuthService {
           name: dto.clinic_name,
           fiscal_code: dto.fiscal_code,
           email: dto.email,
-          subscription_plan: 'PRO',
+          subscription_plan: 'FREE',
           verification_token: verificationToken,
           verification_token_expires: verificationTokenExpires,
           terms_accepted: dto.accept_terms || false,
@@ -163,6 +167,7 @@ export class AuthService {
         last_name: result.user.last_name,
         role: result.user.role,
         tenant_id: result.user.tenant_id,
+        patient_id: result.user.patient_id ?? null,
       },
     };
   }
@@ -229,6 +234,15 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
+    // A PATIENT account must be linked to exactly one Patient record. An
+    // unlinked account used to pass every `role === PATIENT && patient_id`
+    // ownership check and read the whole tenant; fail closed at the boundary.
+    if (user.role === UserRole.PATIENT && !user.patient_id) {
+      throw new UnauthorizedException(
+        'This patient account is not linked to a patient record. Contact your clinic.',
+      );
+    }
+
     if (user.failed_login_attempts > 0 || user.lockout_until) {
       await this.prisma.runWithoutRls((tx) =>
         tx.user.updateMany({
@@ -274,6 +288,7 @@ export class AuthService {
         last_name: user.last_name,
         role: user.role,
         tenant_id: user.tenant_id,
+        patient_id: user.patient_id ?? null,
       },
     };
   }
@@ -296,6 +311,11 @@ export class AuthService {
 
     if (!user || !user.is_active || !user.mfa_secret) {
       throw new UnauthorizedException('MFA configuration invalid');
+    }
+    if (user.role === UserRole.PATIENT && !user.patient_id) {
+      throw new UnauthorizedException(
+        'This patient account is not linked to a patient record. Contact your clinic.',
+      );
     }
 
     const mfaEncryptionKey = this.configService.get<string>('mfa.encryptionKey');
@@ -343,6 +363,7 @@ export class AuthService {
         last_name: user.last_name,
         role: user.role,
         tenant_id: user.tenant_id,
+        patient_id: user.patient_id ?? null,
       },
     };
   }
@@ -581,6 +602,18 @@ export class AuthService {
 
     if (!user || !user.is_active || !user.refresh_token_hash) {
       throw new UnauthorizedException('Session expired');
+    }
+    if (user.role === UserRole.PATIENT && !user.patient_id) {
+      throw new UnauthorizedException('Patient account is not linked');
+    }
+
+    // Do not let an unverified registration mint tokens indefinitely through
+    // refresh: login already blocks unverified tenants, refresh must too.
+    const tenant = await this.prisma.runWithoutRls((tx) =>
+      tx.tenant.findUnique({ where: { id: user.tenant_id }, select: { email_verified: true } }),
+    );
+    if (tenant && !tenant.email_verified) {
+      throw new UnauthorizedException('Please verify your email address before logging in.');
     }
 
     const isMatch = await bcrypt.compare(token, user.refresh_token_hash);

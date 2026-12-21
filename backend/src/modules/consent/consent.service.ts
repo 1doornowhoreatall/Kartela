@@ -59,7 +59,10 @@ export class ConsentService {
   /**
    * List all consent signatures for a patient.
    */
-  async findByPatient(tenantId: string, patientId: string) {
+  async findByPatient(tenantId: string, patientId: string, user?: { role?: string; patient_id?: string | null }) {
+    if (user?.role === 'PATIENT' && (!user.patient_id || user.patient_id !== patientId)) {
+      throw new NotFoundException('Pacienti nuk u gjet');
+    }
     // Validate patient exists within tenant
     const patient = await this.prisma.client.patient.findFirst({
       where: { id: patientId, tenant_id: tenantId },

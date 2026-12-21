@@ -75,16 +75,22 @@ export class NotificationService {
 
       this.logger.log(`Creating notification for user ${dto.user_id} in tenant ${tenantId}`);
 
-      const notification = await this.prisma.client.notification.create({
-        data: {
-          tenant_id: tenantId,
-          user_id: dto.user_id,
-          type: dto.type,
-          title: dto.title,
-          message: dto.message,
-          metadata: dto.metadata ?? undefined,
-        },
-      });
+      // Use a fresh transaction: create() is called fire-and-forget after the
+      // request's TenantInterceptor transaction has committed (or from cron,
+      // where there is no tenant context at all). `prisma.client` there points
+      // at a closed transaction / throws in production.
+      const notification = await this.prisma.runWithoutRls((tx) =>
+        tx.notification.create({
+          data: {
+            tenant_id: tenantId,
+            user_id: dto.user_id,
+            type: dto.type,
+            title: dto.title,
+            message: dto.message,
+            metadata: dto.metadata ?? undefined,
+          },
+        }),
+      );
 
       this.logger.log(`Notification created: ${notification.id}`);
       return notification;
@@ -134,10 +140,11 @@ export class NotificationService {
     }
   }
 
-  async markAsRead(tenantId: string, notificationId: string) {
+  async markAsRead(tenantId: string, notificationId: string, userId?: string) {
     try {
+      const ownerFilter: any = userId ? { user_id: userId } : {};
       const notification = await this.prisma.client.notification.findFirst({
-        where: { id: notificationId, tenant_id: tenantId },
+        where: { id: notificationId, tenant_id: tenantId, ...ownerFilter },
       });
 
       if (!notification) {
@@ -145,12 +152,12 @@ export class NotificationService {
       }
 
       await this.prisma.client.notification.updateMany({
-        where: { id: notificationId, tenant_id: tenantId },
+        where: { id: notificationId, tenant_id: tenantId, ...ownerFilter },
         data: { is_read: true },
       });
 
       return this.prisma.client.notification.findFirst({
-        where: { id: notificationId, tenant_id: tenantId },
+        where: { id: notificationId, tenant_id: tenantId, ...ownerFilter },
       });
     } catch (error) {
       if (error instanceof NotFoundException) throw error;

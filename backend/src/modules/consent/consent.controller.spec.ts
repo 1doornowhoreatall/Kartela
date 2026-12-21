@@ -127,16 +127,16 @@ describe('ConsentController', () => {
       ];
       consentService.findByPatient.mockResolvedValue(mockSignatures);
 
-      const result = await controller.findByPatient('tenant-1', 'p1');
+      const result = await controller.findByPatient('tenant-1', { role: 'DOCTOR' }, 'p1');
 
-      expect(consentService.findByPatient).toHaveBeenCalledWith('tenant-1', 'p1');
+      expect(consentService.findByPatient).toHaveBeenCalledWith('tenant-1', 'p1', { role: 'DOCTOR' });
       expect(result).toHaveLength(2);
     });
 
     it('should return empty array when no signatures exist', async () => {
       consentService.findByPatient.mockResolvedValue([]);
 
-      const result = await controller.findByPatient('tenant-1', 'p1');
+      const result = await controller.findByPatient('tenant-1', { role: 'DOCTOR' }, 'p1');
 
       expect(result).toEqual([]);
     });

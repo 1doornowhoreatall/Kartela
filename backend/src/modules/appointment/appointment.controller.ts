@@ -9,6 +9,7 @@ import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
+import { paginationFromQuery } from '../../common/utils/query-params.js';
 import { UserRole } from '@prisma/client';
 
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
@@ -34,9 +35,18 @@ export class AppointmentController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
     @Query('doctorId') doctorId?: string,
-    @Query() pagination?: PaginationDto,
+    @Query('from') from?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ): Promise<PaginatedResponse<any>> {
-    return this.appointmentService.findAll(tenantId, startDate, endDate, doctorId, pagination, user);
+    return this.appointmentService.findAll(
+      tenantId,
+      from ?? startDate,
+      endDate,
+      doctorId,
+      paginationFromQuery(page, limit),
+      user,
+    );
   }
 
   @Get(':id')
@@ -80,9 +90,10 @@ export class AppointmentController {
   @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
   async getStatusHistory(
     @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser() user: any,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.appointmentService.getStatusHistory(tenantId, id);
+    return this.appointmentService.getStatusHistory(tenantId, id, user);
   }
 
   /** Get appointment status statistics (for dashboard) */

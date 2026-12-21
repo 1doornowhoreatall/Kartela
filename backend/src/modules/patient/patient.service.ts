@@ -286,7 +286,7 @@ export class PatientService {
       where: { id, tenant_id: tenantId },
       data: {
         ...dto,
-        date_of_birth: dto.date_of_birth ? new Date(dto.date_of_birth + 'T00:00:00.000Z') : undefined,
+        date_of_birth: dto.date_of_birth ? new Date(dto.date_of_birth) : undefined,
         updated_by: userId,
       },
     });

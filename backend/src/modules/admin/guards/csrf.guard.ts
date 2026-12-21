@@ -1,5 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, UnauthorizedException, Logger } from '@nestjs/common';
 import * as crypto from 'node:crypto';
+import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator.js';
 
 /**
  * CSRF Protection Guard for cookie-based admin routes.
@@ -21,8 +22,11 @@ export class CsrfGuard implements CanActivate {
       return true;
     }
 
-    // Skip @Public() routes (login, logout)
-    const isPublic = Reflect.getMetadata('is_public', context.getHandler());
+    // Skip @Public() routes (login, logout). @Public() sets IS_PUBLIC_KEY
+    // ('isPublic'), not the historical 'is_public' key.
+    const isPublic =
+      Reflect.getMetadata(IS_PUBLIC_KEY, context.getHandler()) ||
+      Reflect.getMetadata(IS_PUBLIC_KEY, context.getClass());
     if (isPublic) {
       return true;
     }

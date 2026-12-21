@@ -67,29 +67,10 @@ export function middleware(request: NextRequest) {
     return next();
   }
 
-  // Admin route protection (cookie-based session check only)
-  if (pathname.startsWith('/admin')) {
-    const adminSession = request.cookies.get('adminSession')?.value;
-
-    if (pathname === '/admin/login') {
-      return next();
-    }
-
-    if (!adminSession) {
-      return redirect(new URL('/admin/login', request.url));
-    }
-
-    try {
-      const sessionData = JSON.parse(adminSession);
-      if (!sessionData.isAuthenticated || !sessionData.platformAdmin) {
-        return redirect(new URL('/admin/login', request.url));
-      }
-    } catch {
-      return redirect(new URL('/admin/login', request.url));
-    }
-
-    return next();
-  }
+  // Admin route protection is enforced by the backend (adminAccessToken,
+  // HttpOnly, path=/api/v1/admin) and the admin layout's /admin/auth/me check.
+  // Edge middleware cannot read that cookie (different path) and an unsigned
+  // client-side "adminSession" cookie would only be a UI illusion.
 
   // Dashboard route protection: only check token existence (NO role decoding)
   // Role-based authorization is handled by backend guards, not client-side middleware.

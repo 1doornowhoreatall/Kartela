@@ -5,7 +5,8 @@
 -- must connect as a dedicated non-superuser role.
 --
 -- Usage (run once per database, as a superuser, e.g. postgres):
---   psql "$DATABASE_URL" -v app_db_password="'"$KARTELA_APP_DB_PASSWORD"'" -f prisma/rls_app_role.sql
+--   psql "$DATABASE_URL" -v app_db_password="$KARTELA_APP_DB_PASSWORD" -f prisma/rls_app_role.sql
+-- Pass the password RAW: :'app_db_password' below adds the SQL quotes itself.
 --
 -- Then point the backend DATABASE_URL at this role, e.g.:
 --   postgresql://kartela_app:<password>@postgres:5432/kartela_emr

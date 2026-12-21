@@ -10,6 +10,7 @@ import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
+import { paginationFromQuery } from '../../common/utils/query-params.js';
 import { UserRole } from '@prisma/client';
 
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
@@ -61,13 +62,15 @@ export class InventoryController {
     @CurrentUser('tenant_id') tenantId: string,
     @Query('categoryId') categoryId?: string,
     @Query('search') search?: string,
-    @Query() pagination?: PaginationDto,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ): Promise<PaginatedResponse<any>> {
+    const pagination = paginationFromQuery(page, limit);
     return this.inventoryService.getItems(tenantId, {
       categoryId,
       search,
-      page: pagination?.page,
-      limit: pagination?.limit,
+      page: pagination.page,
+      limit: pagination.limit,
     });
   }
 
@@ -142,8 +145,10 @@ export class InventoryController {
   async getMovements(
     @CurrentUser('tenant_id') tenantId: string,
     @Query('itemId') itemId?: string,
-    @Query() pagination?: PaginationDto,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ): Promise<PaginatedResponse<any>> {
-    return this.inventoryService.getMovements(tenantId, itemId, pagination?.page || 1, pagination?.limit || 20);
+    const pagination = paginationFromQuery(page, limit);
+    return this.inventoryService.getMovements(tenantId, itemId, pagination.page || 1, pagination.limit || 20);
   }
 }

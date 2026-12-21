@@ -8,6 +8,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
+import { paginationFromQuery } from '../../common/utils/query-params.js';
 import { UserRole } from '@prisma/client';
 import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
 
@@ -45,9 +46,17 @@ export class ImagingController {
     @Query('patientId') patientId?: string,
     @Query('modality') modality?: string,
     @Query('status') status?: string,
-    @Query() pagination?: PaginationDto,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ): Promise<PaginatedResponse<any>> {
-    return this.imagingService.findAllOrders(tenantId, pagination, patientId, modality, status, user);
+    return this.imagingService.findAllOrders(
+      tenantId,
+      paginationFromQuery(page, limit),
+      patientId,
+      modality,
+      status,
+      user,
+    );
   }
 
   @Get(':id')

@@ -161,7 +161,7 @@ log "Backup OK: $BACKUP_FILE ($(du -h "$BACKUP_FILE" | awk '{print $1}'))"
 # --- Step 3: app role (idempotent) ------------------------------------------
 log "Step 3/8: applying prisma/rls_app_role.sql (idempotent; password passed via psql -v)"
 psql "$SUPERUSER_URL" -v ON_ERROR_STOP=1 -q \
-  -v app_db_password="'${APP_DB_PASSWORD}'" \
+    -v app_db_password="${APP_DB_PASSWORD}" \
   -f "$REPO_ROOT/prisma/rls_app_role.sql"
 ROLE_ATTRS="$(psql "$SUPERUSER_URL" -Atc "SELECT rolsuper || '|' || rolbypassrls FROM pg_roles WHERE rolname='kartela_app';")"
 if [ "$ROLE_ATTRS" != "f|f" ]; then

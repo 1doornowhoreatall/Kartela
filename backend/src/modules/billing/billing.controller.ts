@@ -14,6 +14,7 @@ import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
+import { paginationFromQuery } from '../../common/utils/query-params.js';
 import { PaymentMethod, UserRole } from '@prisma/client';
 import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 
@@ -85,9 +86,16 @@ export class BillingController {
   async findTenantInvoices(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
-    @Query() pagination?: PaginationDto,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ): Promise<PaginatedResponse<any>> {
-    return this.billingService.findTenantInvoices(tenantId, pagination, user);
+    return this.billingService.findTenantInvoices(
+      tenantId,
+      paginationFromQuery(page, limit),
+      user,
+      status,
+    );
   }
 
   @Patch('invoices/:id')
@@ -145,11 +153,12 @@ export class BillingController {
   @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.PATIENT)
   async downloadInvoicePdf(
     @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser() user: any,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Res() res: Response,
   ) {
     this.logger.log(`Generating PDF for invoice ${id}`);
-    const pdfBuffer = await this.invoicePdfService.generateInvoicePdf(id, tenantId);
+    const pdfBuffer = await this.invoicePdfService.generateInvoicePdf(id, tenantId, user);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="fatura-${id.slice(0, 8)}.pdf"`,

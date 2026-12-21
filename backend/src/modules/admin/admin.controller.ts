@@ -14,16 +14,25 @@ import { PlatformAdminRoute } from '../../common/decorators/platform-admin-route
 import { CsrfGuard } from './guards/csrf.guard.js';
 
 @Controller('admin')
-@UseGuards(PlatformAdminGuard, CsrfGuard)
+// Protected handlers carry @UseGuards(PlatformAdminGuard) individually. Keeping
+// the platform guard at class level also guarded POST auth/login (which only has
+// @Public()), making login require the very token it issues. CsrfGuard stays at
+// class level and now correctly skips @Public() login/logout.
+@UseGuards(CsrfGuard)
 @PlatformAdminRoute()
 export class AdminController {
   private readonly isProduction: boolean;
+  private readonly adminCookieDomain?: string;
 
   constructor(
     private readonly adminService: AdminService,
     private readonly configService: ConfigService,
   ) {
     this.isProduction = this.configService.get<string>('nodeEnv') === 'production';
+    this.adminCookieDomain =
+      this.configService.get<string>('ADMIN_JWT_COOKIE_DOMAIN') ||
+      this.configService.get<string>('APP_DOMAIN') ||
+      undefined;
   }
 
   private getAdminContext(req: Request) {
@@ -45,7 +54,8 @@ export class AdminController {
       secure: this.isProduction,
       sameSite: 'lax',
       maxAge: 15 * 60 * 1000,
-      path: '/api/v1/admin', domain: 'kartela.al',
+      path: '/api/v1/admin',
+      ...(this.adminCookieDomain ? { domain: this.adminCookieDomain } : {}),
     });
     return result;
   }
@@ -58,7 +68,8 @@ export class AdminController {
       httpOnly: true,
       secure: this.isProduction,
       sameSite: 'lax',
-      path: '/api/v1/admin', domain: 'kartela.al',
+      path: '/api/v1/admin',
+      ...(this.adminCookieDomain ? { domain: this.adminCookieDomain } : {}),
     });
     return { success: true };
   }

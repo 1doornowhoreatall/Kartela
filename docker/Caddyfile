@@ -1,26 +1,37 @@
+# Kartela.al — production Caddy (origin behind Cloudflare)
+#
 # Canonical public origins: https://kartela.al (app) and https://api.kartela.al (API).
-# Auth cookies are set with Domain=APP_DOMAIN (kartela.al) from the api host; keep
-# APP_DOMAIN=kartela.al (never a sibling like app.kartela.al) or browsers reject them.
-{
-	auto_https off
-}
+# Auth cookies use Domain=kartela.al (set in deploy.sh/.env), never a sibling like
+# app.kartela.al; app.kartela.al is kept only as a redirect for old links.
+#
+# TLS: Cloudflare is the public edge and currently uses Full (strict), so the
+# origin must present a certificate Cloudflare trusts. This file uses Caddy's
+# internal CA (`tls internal`) so the origin can be brought up and verified
+# immediately; Cloudflare Full (strict) will return 526 until one of:
+#   a) Cloudflare SSL/TLS mode is set to Full (origin cert not validated), or
+#   b) a Cloudflare Origin Certificate (or other publicly trusted cert) is
+#      installed and the two `tls internal` lines are replaced with
+#      `tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key`.
+# Do not use Cloudflare "Flexible": that sends PHI over plaintext to the origin.
+#
+# Security headers are set per app (Next.js for the dashboard, Helmet for the
+# API). Caddy adds the edge-level headers that do not depend on the app and
+# intentionally does NOT set Permissions-Policy (Next.js owns camera/mic policy;
+# a restrictive Caddy header would override it).
 
-# Catch-all HTTP listener — Cloudflare handles SSL termination
-:80 {
-	# Security headers for all responses
+kartela.al {
+	tls internal
+	encode zstd gzip
+
 	header {
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		X-XSS-Protection 0
 		Referrer-Policy strict-origin-when-cross-origin
-		Permissions-Policy camera=(), microphone=(), geolocation=()
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
 		-Server
 	}
 
-	# Enable gzip compression
-	encode gzip zstd
-
-	# Drop common scanner/probe requests before they reach Next.js.
 	@blocked {
 		path /.env* /.* /docker-compose* /docker-compose.* /configuration.xml /config* /backup* /backups* /bitcoind/* /wp-* /xmlrpc.php
 		not path /.well-known/*
@@ -29,18 +40,43 @@
 		respond 404
 	}
 
-	# API routes → backend
 	@api path /api/*
 	handle @api {
 		reverse_proxy backend:4000
 	}
 
-	# Everything else → frontend
 	handle {
-		# Cache static assets
 		@static path *.js *.css *.png *.jpg *.jpeg *.gif *.svg *.woff *.woff2 *.ttf *.eot *.ico
 		header @static Cache-Control "public, max-age=31536000, immutable"
-
 		reverse_proxy frontend:3000
 	}
+}
+
+api.kartela.al {
+	tls internal
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		X-XSS-Protection 0
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		-Server
+	}
+
+	@blocked {
+		path /.env* /.* /docker-compose* /docker-compose.* /configuration.xml /config* /backup* /backups* /bitcoind/* /wp-* /xmlrpc.php
+		not path /.well-known/*
+	}
+	handle @blocked {
+		respond 404
+	}
+
+	reverse_proxy backend:4000
+}
+
+app.kartela.al {
+	tls internal
+	redir https://kartela.al{uri} permanent
 }

@@ -382,7 +382,7 @@ export default function PatientPortalPage() {
             </button>
 
             <button
-              onClick={() => (window.location.href = '/dashboard/contact')}
+              onClick={() => (window.location.href = '/contact')}
               className="flex items-center gap-3 p-4 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-800/30 rounded-lg hover:bg-green-100 dark:hover:bg-green-900/20 transition text-left"
             >
               <div className="w-10 h-10 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">

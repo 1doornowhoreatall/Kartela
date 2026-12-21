@@ -103,12 +103,20 @@ export class PrescriptionService {
     return prescription;
   }
 
-  async findTenantPrescriptions(tenantId: string, pagination?: PaginationDto, user?: { role: string; patient_id?: string | null }): Promise<PaginatedResponse<any>> {
+  async findTenantPrescriptions(
+    tenantId: string,
+    pagination?: PaginationDto,
+    user?: { role: string; patient_id?: string | null },
+    patientId?: string,
+  ): Promise<PaginatedResponse<any>> {
     const page = pagination?.page || 1;
     const limit = pagination?.limit || 20;
     const skip = (page - 1) * limit;
 
     const where: any = { tenant_id: tenantId };
+    if (patientId) {
+      where.patient_id = patientId;
+    }
     if (user?.role === 'PATIENT' && user?.patient_id) {
       where.patient_id = user.patient_id;
     }

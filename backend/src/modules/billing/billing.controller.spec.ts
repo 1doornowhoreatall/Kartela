@@ -95,9 +95,14 @@ describe('BillingController', () => {
       const mockResult = { data: [{ id: 'inv-1' }], meta: { page: 1, limit: 20, total: 1, totalPages: 1 } };
       billingService.findTenantInvoices.mockResolvedValue(mockResult);
 
-      const result = await controller.findTenantInvoices('tenant-1', { role: 'CLINIC_OWNER' }, { page: 1, limit: 20 });
+      const result = await controller.findTenantInvoices('tenant-1', { role: 'CLINIC_OWNER' }, 'ISSUED', '1', '20');
 
-      expect(billingService.findTenantInvoices).toHaveBeenCalledWith('tenant-1', { page: 1, limit: 20 }, { role: 'CLINIC_OWNER' });
+      expect(billingService.findTenantInvoices).toHaveBeenCalledWith(
+        'tenant-1',
+        { page: 1, limit: 20 },
+        { role: 'CLINIC_OWNER' },
+        'ISSUED',
+      );
       expect(result.data).toHaveLength(1);
     });
   });
@@ -152,9 +157,9 @@ describe('BillingController', () => {
 
       const mockRes = { set: jest.fn(), end: jest.fn() };
 
-      await controller.downloadInvoicePdf('tenant-1', 'inv-1', mockRes as any);
+      await controller.downloadInvoicePdf('tenant-1', { role: 'CLINIC_OWNER' }, 'inv-1', mockRes as any);
 
-      expect(invoicePdfService.generateInvoicePdf).toHaveBeenCalledWith('inv-1', 'tenant-1');
+      expect(invoicePdfService.generateInvoicePdf).toHaveBeenCalledWith('inv-1', 'tenant-1', { role: 'CLINIC_OWNER' });
       expect(mockRes.set).toHaveBeenCalledWith(expect.objectContaining({ 'Content-Type': 'application/pdf' }));
       expect(mockRes.end).toHaveBeenCalledWith(mockBuffer);
     });
