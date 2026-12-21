@@ -211,6 +211,16 @@ jobs:
             DB_USER="${DB_USER:-kartela}"
             DB_NAME="${DB_NAME:-kartela_emr}"
 
+            BACKEND_IMAGE="kartela-backend"
+            FRONTEND_IMAGE="kartela-frontend"
+            # Keep the currently-running images so a failed health gate can roll back.
+            if docker image inspect "$BACKEND_IMAGE:latest" >/dev/null 2>&1; then
+              docker tag "$BACKEND_IMAGE:latest" "$BACKEND_IMAGE:previous"
+            fi
+            if docker image inspect "$FRONTEND_IMAGE:latest" >/dev/null 2>&1; then
+              docker tag "$FRONTEND_IMAGE:latest" "$FRONTEND_IMAGE:previous"
+            fi
+
             docker compose -f docker-compose.prod.yml build
             mkdir -p /opt/kartela/backups
             chmod 700 /opt/kartela/backups
@@ -249,6 +259,37 @@ jobs:
               exit 1
             fi
 
+            # Roll the app containers back to :previous if the switch or health gate
+            # fails. Database migrations are NOT reverted; the pre-deploy backup is
+            # the restore point for schema changes.
+            rollback() {
+              local reason="$1" ok=0
+              echo "ERROR: $reason - rolling app images back to :previous" >&2
+              if docker image inspect "$BACKEND_IMAGE:previous" >/dev/null 2>&1; then
+                docker tag "$BACKEND_IMAGE:previous" "$BACKEND_IMAGE:latest"
+                if docker image inspect "$FRONTEND_IMAGE:previous" >/dev/null 2>&1; then
+                  docker tag "$FRONTEND_IMAGE:previous" "$FRONTEND_IMAGE:latest"
+                fi
+                docker compose -f docker-compose.prod.yml up -d backend frontend || true
+                for i in $(seq 1 15); do
+                  if curl -fsS --max-time 5 https://api.kartela.al/api/v1/health/ready >/dev/null 2>&1; then
+                    ok=1
+                    break
+                  fi
+                  sleep 2
+                done
+                if [ "$ok" = "1" ]; then
+                  echo "Rollback healthy: previous app images are serving again." >&2
+                else
+                  echo "WARNING: previous images restarted but readiness is still failing." >&2
+                fi
+                echo "NOTE: database migrations were NOT reverted. Pre-deploy backup: $BACKUP_FILE" >&2
+              else
+                echo "No :previous image available - manual intervention required (backup: $BACKUP_FILE)" >&2
+              fi
+              exit 1
+            }
+
             # Apply migrations in a one-off backend container BEFORE switching
             # the app containers to the new images.
             MIGRATION_DATABASE_URL="postgresql://${DB_USER}:${DB_PASS}@postgres:5432/${DB_NAME}"
@@ -260,7 +301,9 @@ jobs:
             fi
 
             # Switch app traffic to the newly built images.
-            docker compose -f docker-compose.prod.yml up -d
+            if ! docker compose -f docker-compose.prod.yml up -d; then
+              rollback "app container switch failed"
+            fi
             docker compose -f docker-compose.prod.yml ps
 
             # Health gate with retries; fail the job if either endpoint stays down.
@@ -273,8 +316,7 @@ jobs:
               sleep 2
             done
             if [ "$ready" != "1" ]; then
-              echo "ERROR: backend readiness check failed after deploy" >&2
-              exit 1
+              rollback "backend readiness check failed after deploy"
             fi
             front=0
             for i in $(seq 1 15); do
@@ -285,8 +327,7 @@ jobs:
               sleep 2
             done
             if [ "$front" != "1" ]; then
-              echo "ERROR: frontend check failed after deploy" >&2
-              exit 1
+              rollback "frontend check failed after deploy"
             fi
             echo "Deploy healthy: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 

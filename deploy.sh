@@ -157,6 +157,15 @@ fi
 # 5. Pull latest images / build
 echo -e "${BLUE}Building production images...${NC}"
 cd "$PROJECT_DIR"
+BACKEND_IMAGE="kartela-backend"
+FRONTEND_IMAGE="kartela-frontend"
+# Keep the currently-running images so a failed health gate can roll back.
+if docker image inspect "$BACKEND_IMAGE:latest" >/dev/null 2>&1; then
+    docker tag "$BACKEND_IMAGE:latest" "$BACKEND_IMAGE:previous"
+fi
+if docker image inspect "$FRONTEND_IMAGE:latest" >/dev/null 2>&1; then
+    docker tag "$FRONTEND_IMAGE:latest" "$FRONTEND_IMAGE:previous"
+fi
 docker compose -f docker-compose.prod.yml pull 2>/dev/null || true
 docker compose -f docker-compose.prod.yml build --no-cache
 
@@ -194,6 +203,36 @@ if [ ! -s "$BACKUP_FILE" ] || ! gunzip -t "$BACKUP_FILE"; then
 fi
 echo -e "${GREEN}✓ Pre-deploy backup: $BACKUP_FILE${NC}"
 
+# Roll the app containers back to :previous if the switch or health gate fails.
+# Database migrations are NOT reverted; the pre-deploy backup is the restore point.
+rollback() {
+    local reason="$1" ok=0
+    echo -e "${RED}✗ $reason — rolling app images back to :previous${NC}" >&2
+    if docker image inspect "$BACKEND_IMAGE:previous" >/dev/null 2>&1; then
+        docker tag "$BACKEND_IMAGE:previous" "$BACKEND_IMAGE:latest"
+        if docker image inspect "$FRONTEND_IMAGE:previous" >/dev/null 2>&1; then
+            docker tag "$FRONTEND_IMAGE:previous" "$FRONTEND_IMAGE:latest"
+        fi
+        docker compose -f docker-compose.prod.yml up -d backend frontend || true
+        for _ in $(seq 1 15); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/v1/health/ready || true)" = "200" ]; then
+                ok=1
+                break
+            fi
+            sleep 2
+        done
+        if [ "$ok" = "1" ]; then
+            echo -e "${YELLOW}Rollback healthy: previous app images are serving again.${NC}" >&2
+        else
+            echo -e "${RED}WARNING: previous images restarted but readiness is still failing.${NC}" >&2
+        fi
+        echo -e "${YELLOW}NOTE: database migrations were NOT reverted. Pre-deploy backup: $BACKUP_FILE${NC}" >&2
+    else
+        echo -e "${RED}No :previous image available — manual intervention required (backup: $BACKUP_FILE)${NC}" >&2
+    fi
+    exit 1
+}
+
 # 8. Run migrations in a one-off backend container BEFORE switching app traffic.
 echo -e "${BLUE}Running database migrations...${NC}"
 MIGRATE_CMD=(docker compose -f docker-compose.prod.yml run --rm --no-deps -T \
@@ -207,7 +246,9 @@ fi
 
 # 9. Switch application containers to the newly built images.
 echo -e "${BLUE}Starting application services...${NC}"
-docker compose -f docker-compose.prod.yml up -d
+if ! docker compose -f docker-compose.prod.yml up -d; then
+    rollback "app container switch failed"
+fi
 
 # 10. Seed demo accounts (optional - disabled by default for production)
 if [ "${SEED_DEMO_ACCOUNTS:-false}" = "true" ]; then
@@ -238,7 +279,7 @@ if [ "$HEALTH_STATUS" = "200" ] && [ "$READY_STATUS" = "200" ]; then
 else
     echo -e "${RED}✗ Health check failed (live=$HEALTH_STATUS ready=$READY_STATUS).${NC}"
     echo "Check logs: docker compose -f docker-compose.prod.yml logs backend"
-    exit 1
+    rollback "health check failed (live=$HEALTH_STATUS ready=$READY_STATUS)"
 fi
 
 # 12. Summary

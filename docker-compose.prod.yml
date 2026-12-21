@@ -63,6 +63,8 @@ services:
           cpus: "0.1"
 
   backend:
+    # Deterministic image names so deploy/rollback can tag :previous and restore it.
+    image: kartela-backend:latest
     build:
       context: .
       dockerfile: docker/Dockerfile.backend
@@ -147,6 +149,7 @@ services:
         max-file: "3"
 
   frontend:
+    image: kartela-frontend:latest
     build:
       context: ./frontend
       dockerfile: ../docker/Dockerfile.frontend
