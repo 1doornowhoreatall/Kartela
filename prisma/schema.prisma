@@ -174,6 +174,7 @@ model Tenant {
   vital_signs       VitalSign[]
   soap_notes        SOAPNote[]
   diagnoses         Diagnosis[]
+  soap_note_amendments SOAPNoteAmendment[]
   prescriptions     Prescription[]
   lab_orders        LabOrder[]
   lab_results       LabResult[]
@@ -499,7 +500,16 @@ model SOAPNote {
   assessment     String
   plan           String
   follow_up_date DateTime?
-  
+
+  // Clinical lifecycle (mirrors Prescription DRAFT -> FINALIZED + signature):
+  // DRAFT notes are editable; SIGNED notes are immutable — a DB trigger blocks
+  // UPDATE/DELETE on signed rows. Corrections go through SOAPNoteAmendment.
+  status           String    @default("DRAFT") // DRAFT, SIGNED
+  signed_by        String?
+  signed_at        DateTime?
+  amendment_reason String?   // reserved: reason of the most recent amendment; amendments live in soap_note_amendments (signed rows cannot be updated by the immutability trigger)
+  superseded_by    String?   // id of the SOAP note that supersedes this one, when replaced
+
   created_at     DateTime      @default(now())
   updated_at     DateTime      @updatedAt
   created_by     String?
@@ -511,6 +521,7 @@ model SOAPNote {
   doctor         User          @relation("DoctorSOAPNotes", fields: [doctor_id], references: [id], onDelete: SetNull)
   diagnoses      Diagnosis[]
   prescriptions  Prescription[]
+  amendments     SOAPNoteAmendment[]
 
   @@index([tenant_id])
   @@index([patient_id])
@@ -537,6 +548,25 @@ model Diagnosis {
   @@index([tenant_id])
   @@index([icd10_code])
   @@map("diagnoses")
+}
+
+// Append-only amendment record for a signed SOAP note. Amendments never delete
+// or mutate prior data: changed diagnoses are inserted as NEW diagnosis rows.
+model SOAPNoteAmendment {
+  id               String   @id @default(uuid())
+  tenant_id        String
+  soap_note_id     String
+  amended_by       String   // user id of the clinician filing the amendment
+  amendment_reason String
+  changes          Json     // { field: { old, new } } / { diagnoses: [...] }
+  created_at       DateTime @default(now())
+
+  tenant    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  soap_note SOAPNote @relation(fields: [soap_note_id], references: [id], onDelete: Cascade)
+
+  @@index([tenant_id])
+  @@index([soap_note_id])
+  @@map("soap_note_amendments")
 }
 
 model Prescription {

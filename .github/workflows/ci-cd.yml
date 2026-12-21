@@ -215,3 +215,17 @@ jobs:
             docker compose -f docker-compose.prod.yml ps
             curl -fsS https://api.kartela.al/api/v1/health/ready
             curl -fsS https://kartela.al >/dev/null
+
+  i18n-parity:
+    name: i18n parity gate (en/sq)
+    runs-on: ubuntu-latest
+    # Added 2026-12-21 (Phase 0 FE-02): en/sq locale bundles must stay at key parity.
+    # Currently gates parity only; flip to `--strict` (fails on used-but-missing keys)
+    # once the 179-key worklist in audit-reports/phase0-2026-12/i18n-missing-keys.md is translated.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check locale parity
+        run: node scripts/check-i18n.mjs

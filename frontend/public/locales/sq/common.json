@@ -58,7 +58,10 @@
     "not_found_desc": "Faqja që kërkoni nuk ekziston ose është zhvendosur.",
     "back_to_dashboard": "Kthehu në Panel",
     "error_occurred": "Diçka shkoi keq",
-    "unexpected_error": "Ndodhi një gabim i papritur."
+    "unexpected_error": "Ndodhi një gabim i papritur.",
+    "load_error": "Gabim gjatë ngarkimit të të dhënave.",
+    "save_error": "Gabim gjatë ruajtjes së ndryshimeve.",
+    "action_error": "Veprimi dështoi. Ju lutemi provoni përsëri."
   },
   "nav": {
     "audit_trail": "Gjurmimi i veprimieve",

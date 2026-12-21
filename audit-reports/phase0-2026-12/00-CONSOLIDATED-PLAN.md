@@ -194,3 +194,27 @@ Rules: one writer per file scope; Principal Architect resolves conflicts; no age
 | Docs | audit-reports/phase0-2026-12/* (7 reports) |
 
 *All changes verified: backend build + 495 tests green; frontend build green; fresh-database migration chain verified; RLS suite 12/12 on live PostgreSQL 16.*
+
+---
+
+## 8. Cycle 2 Status (2026-12-21, second swarm)
+
+Seven parallel agents executed the P0/P1 backlog; all changes integrated and verified by the lead.
+
+| Workstream | Agent | Result |
+|------------|-------|--------|
+| SOAP sign/finalize lifecycle + amendments + DB trigger | soap-agent | Done — schema, migration 20261221300000, 3 endpoints, 32/32 emr tests |
+| FINALIZED prescription freeze + service 409s | rxfreeze-agent | Done — migration 20261221400000, 46/46 prescription tests |
+| Frontend prescription UX (DRAFT-only edit, status field) | lead | Done — edit modal gated, list guard fixed |
+| Background-job RLS wrapping (billing offline invoices) + deploy.sh credential echo removal | jobs-agent | Done — only unwrapped raw-SQL path wrapped; recall/monitoring verified already safe |
+| Allergy CRUD API | allergy-agent | Done — 4 endpoints, tenant+role scoped, audited, feeds drug-safety; 26/26 tests |
+| CSP repair + 5 broken tenant-header pages | fe-agent2 | Done — valid CSP, apiClient migration, en/sq keys; frontend build green |
+| Audit coverage (consent/queue/telemedicine/inventory) + fail-visible log() | audit2-agent | Done — allowlist extended, queue interceptor added; 96/96 tests |
+| E2E guard-chain tests | e2e-agent | Done — 12/12, mutation-verified, DB-free |
+| i18n parity tooling + CI gate | i18n2-agent (+lead fix) | Done — check-i18n.mjs, 179-key worklist report, i18n-parity CI job |
+| Migration-chain reproducibility fix (cycle-1 regression) | lead | Done — regenerated alignment migration from a CLEAN DB; 14-migration chain reaches zero drift |
+| Immutability trigger test suite | lead | Done — tests/rls/03_immutability_triggers.sql, 7/7 on PostgreSQL 16, wired into CI |
+
+**Integration verification (lead):** backend build clean; 572/572 unit tests; e2e guard chain 12/12; RLS isolation 12/12; immutability triggers 7/7; fresh-DB migration chain zero drift; frontend production build clean; all shell scripts bash-syntax-checked; CI YAML validated.
+
+**Carried forward to cycle 3:** translate the 179-key i18n worklist then flip the CI gate to --strict; nonce-based CSP; booking cancellation ownership token; composite tenant FKs; retire the database/schema.sql tree after production converges on Prisma migrations; credential rotation + staged RLS rollout (production access required); SOAP amendment_reason/superseded_by metadata policy decision; admin.service platform_admins lockout-counter raw SQL wrap (non-RLS table, consistency only).

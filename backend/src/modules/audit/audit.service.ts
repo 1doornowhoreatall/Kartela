@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { UserRole } from '@prisma/client';
@@ -26,6 +26,8 @@ export interface AuditLogParams {
 
 @Injectable()
 export class AuditService {
+  private readonly logger = new Logger(AuditService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   async log(params: AuditLogParams) {
@@ -48,7 +50,19 @@ export class AuditService {
         }),
       );
     } catch (err) {
-      console.error('Failed to write audit log:', err);
+      // SEC-11 (Phase 0): a failed audit write must never be silent.
+      // Log loudly via the Nest Logger (same convention as AdminService)
+      // but keep the promise resolved so a broken audit trail cannot
+      // crash the user request (auth flows await log() directly).
+      this.logger.error(
+        'Failed to write audit log ' +
+          JSON.stringify({
+            action: params.action,
+            targetTable: params.targetTable ?? null,
+            targetId: params.targetId ?? null,
+          }),
+        err instanceof Error ? err.stack : String(err),
+      );
     }
   }
 

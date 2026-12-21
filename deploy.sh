@@ -199,15 +199,15 @@ echo ""
 echo -e "${GREEN}=== DEPLOYMENT COMPLETE ===${NC}"
 echo ""
 if [ "${SEED_DEMO_ACCOUNTS:-false}" = "true" ]; then
-    echo "Demo Accounts (password: Password123!):"
-    echo "  superadmin@kartela.al     (SUPER_ADMIN)"
-    echo "  clinic_owner@kartela.al   (CLINIC_OWNER)"
-    echo "  doctor@kartela.al         (DOCTOR)"
-    echo "  nurse@kartela.al          (NURSE)"
-    echo "  receptionist@kartela.al   (RECEPTIONIST)"
-    echo "  lab@kartela.al            (LABORATORY_STAFF)"
-    echo "  accountant@kartela.al     (ACCOUNTANT)"
-    echo "  patient@kartela.al        (PATIENT)"
+    # SECURITY (Phase 0): demo seed credentials are NEVER echoed to deploy output.
+    # Seeding demo accounts into production is unsafe; warn loudly instead of
+    # printing the well-known Password123! logins.
+    echo -e "${RED}================================================================${NC}"
+    echo -e "${RED}WARNING: Demo accounts were seeded into a PRODUCTION database.${NC}"
+    echo -e "${RED}Demo seed credentials must NEVER be used in production and must${NC}"
+    echo -e "${RED}never be printed or distributed. Delete or rotate the demo${NC}"
+    echo -e "${RED}accounts as soon as possible and review access logs.${NC}"
+    echo -e "${RED}================================================================${NC}"
     echo ""
 fi
 echo "Next steps:"

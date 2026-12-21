@@ -10,6 +10,7 @@ import { EmailService } from '../email/email.service.js';
 describe('BillingService', () => {
   let service: BillingService;
   let mockPrismaClient: any;
+  let mockPrisma: any;
   let mockFiscalizationProvider: jest.Mocked<FiscalizationProvider>;
 
   const tenantId = 'tenant-uuid-1';
@@ -102,7 +103,7 @@ describe('BillingService', () => {
       $transaction: jest.fn(async (ops: any) => (Array.isArray(ops) ? Promise.all(ops) : ops(mockPrismaClient))),
     };
 
-    const mockPrisma = {
+    mockPrisma = {
       client: mockPrismaClient,
     };
 
@@ -323,6 +324,82 @@ describe('BillingService', () => {
       });
 
       await expect(service.deleteInvoice(tenantId, 'invoice-uuid-1')).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  // ── processOfflineInvoices — Phase 0 RLS wrapping ─────────────────────────
+  // The fiscalization retry job scans OFFLINE_ invoices across ALL tenants,
+  // so the scan must run under runWithoutRls, while per-invoice work must run
+  // inside a tenant-scoped transaction (runWithTenant) once RLS is enforced.
+  describe('processOfflineInvoices', () => {
+    const offlineInvoice = {
+      id: 'invoice-offline-1',
+      tenant_id: tenantId,
+      grand_total: '5000',
+      status: 'PAID',
+      tenant_fiscal_code: 'F12345678A',
+    };
+    const itemRow = { service_name: 'Consultation', quantity: 1, unitPrice: 5000, totalPrice: 5000 };
+    const paymentRow = { payment_method: 'CASH', paid_at: new Date() };
+
+    /** Wire runWithoutRls/runWithTenant mocks so both hand the same mock tx to callbacks. */
+    function wireRlsMocks(queryRawResults: any[]) {
+      const tx = {
+        $queryRaw: jest.fn(),
+        $executeRaw: jest.fn().mockResolvedValue(1),
+      };
+      queryRawResults.forEach((r) => (tx.$queryRaw as jest.Mock).mockResolvedValueOnce(r));
+      mockPrisma.runWithoutRls = jest.fn(async (fn: any) => fn(tx));
+      mockPrisma.runWithTenant = jest.fn(async (_tenantId: string, fn: any) => fn(tx));
+      return tx;
+    }
+
+    it('should scan cross-tenant under runWithoutRls and process each invoice under runWithTenant', async () => {
+      const tx = wireRlsMocks([
+        [offlineInvoice], // cross-tenant scan (runWithoutRls)
+        [itemRow],        // invoice items read (read phase)
+        [paymentRow],     // payments read (read phase)
+      ]);
+
+      await service.processOfflineInvoices();
+
+      // The inherently cross-tenant scan bypasses RLS exactly once...
+      expect(mockPrisma.runWithoutRls).toHaveBeenCalledTimes(1);
+      // ...while per-invoice work runs in tenant-scoped transactions:
+      // one read phase + one write phase per invoice.
+      expect(mockPrisma.runWithTenant).toHaveBeenCalledTimes(2);
+      expect(mockPrisma.runWithTenant).toHaveBeenCalledWith(tenantId, expect.any(Function));
+      expect(mockFiscalizationProvider.fiscalize).toHaveBeenCalledWith(
+        expect.objectContaining({
+          invoiceId: 'invoice-offline-1',
+          tenantFiscalCode: 'F12345678A',
+        }),
+      );
+      // Both writes (invoice + payment) executed inside the tenant transaction.
+      expect(tx.$executeRaw).toHaveBeenCalledTimes(2);
+    });
+
+    it('should do nothing when no offline invoices are found', async () => {
+      wireRlsMocks([[]]);
+
+      await service.processOfflineInvoices();
+
+      expect(mockPrisma.runWithoutRls).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.runWithTenant).not.toHaveBeenCalled();
+      expect(mockFiscalizationProvider.fiscalize).not.toHaveBeenCalled();
+    });
+
+    it('should skip an invoice that has no payment record', async () => {
+      const tx = wireRlsMocks([
+        [offlineInvoice],
+        [itemRow],
+        [], // no payments found
+      ]);
+
+      await service.processOfflineInvoices();
+
+      expect(mockFiscalizationProvider.fiscalize).not.toHaveBeenCalled();
+      expect(tx.$executeRaw).not.toHaveBeenCalled();
     });
   });
 });

@@ -246,7 +246,7 @@ export default function PrescriptionsPage() {
  <Link
  href={`/dashboard/prescriptions/new?prescription_id=${rx.id}`}
  onClick={(e) => {
- if (rx.status === 'FINALIZED' || rx.is_finalized) {
+ if (rx.status === 'FINALIZED' || rx.prescription_status === 'FINALIZED' || rx.is_finalized) {
    e.preventDefault();
    setSelectedPrescriptionId(rx.id);
    setEditModalOpen(true);

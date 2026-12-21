@@ -3,6 +3,31 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 2)
+
+### Clinical record integrity (P0)
+- **SOAP note sign/finalize lifecycle + amendments:** SOAPNote gains `status` (DRAFT/SIGNED), `signed_by`, `signed_at`, `amendment_reason`, `superseded_by`; new `soap_note_amendments` table (migration `20261221300000_soap_note_lifecycle`, idempotent). New endpoints: `POST /emr/soap/:id/sign`, `POST /emr/soap/:id/amendments`, `GET /emr/soap/:id/amendments`; editing a signed note now returns 409; amendments append NEW diagnosis rows (history never destroyed). DB trigger blocks UPDATE/DELETE on SIGNED notes (bypass via `app.bypass_rls` for maintenance).
+- **FINALIZED prescriptions frozen:** DB trigger (`20261221400000_freeze_finalized_prescriptions`) blocks UPDATE/DELETE of FINALIZED rows; service returns 409 instead of the old silent edit-and-re-sign. Frontend edit modal gated to DRAFT with a signed/read-only notice; prescriptions list edit-guard fixed (`prescription_status` field).
+- **Immutability verified live:** `tests/rls/03_immutability_triggers.sql` — 7/7 assertions on PostgreSQL 16 (signed soap + finalized Rx block UPDATE/DELETE, bypass works, DRAFT stays editable). Wired into `scripts/test-rls.sh` + CI.
+
+### RLS readiness
+- **Migration chain made genuinely reproducible:** the `20261221000000` alignment migration was regenerated from a CLEAN database (the cycle-1 version had been generated against a dirty DB and used ALTERs that could never run on a fresh database). It now creates the 12 missing tables + `SmsStatus` enum and applies the full column/FK/index drift — fresh `prisma migrate deploy` (14 migrations) reaches a database structurally identical to `prisma/schema.prisma` (`migrate diff` exit 0).
+- **Background jobs wrapped for RLS:** `billing.processOfflineInvoices` (the only unwrapped cross-tenant raw-SQL path) now runs its scan under `runWithoutRls` and per-invoice work under `runWithTenant`, with the external DPT call kept outside any DB transaction. Recall + monitoring raw SQL verified already wrapped.
+- **`deploy.sh` no longer echoes demo credentials** — replaced with a production warning.
+
+### API & security coverage
+- **Allergy CRUD API:** `GET/POST /patients/:patientId/allergies`, `PATCH/DELETE /patients/allergies/:id` — tenant-scoped, role-guarded, DTO-validated, audited (CREATE/UPDATE/DELETE_ALLERGY); structured allergies feed the existing prescription drug-safety checks automatically.
+- **Audit coverage closed (SEC-11):** consent signing, queue check-in/status changes, telemedicine start/end, and inventory stock movements now emit audit entries (allowlist extended; queue controller was missing the interceptor entirely); `AuditService.log()` failures are now loud (Nest Logger.error) instead of silent.
+- **E2E guard-chain tests:** `backend/test/guard-chain.e2e-spec.ts` — 12 tests booting the real AppModule + real guard pipeline (DB-free): admin routes reachable past global guards with a valid admin cookie (SEC-02 regression catcher), 401/400/403 matrix for tenant routes, default-deny preserved. Mutation-verified.
+
+### Frontend
+- **CSP repaired (FE-01):** removed the malformed embedded TODO comment from `script-src`; directives now valid; `connect-src` extended for dev backend; nonce-based CSP documented as follow-up.
+- **5 broken pages migrated to the shared API client (FE-03):** intake, payment-plans, notifications, recurring, monitoring — removed the dead `localStorage` `x-tenant-id` fetch island; added error states + 401 handling; new `common.load_error/save_error/action_error` keys (en+sq parity).
+- **i18n parity gate:** `scripts/check-i18n.mjs` (dependency-free) + `i18n-parity` CI job + missing-key worklist report.
+
+### Verification (cycle 2)
+- Backend build clean; **572/572 unit tests** (50 suites); e2e guard chain **12/12**; RLS isolation **12/12**; immutability triggers **7/7**; fresh-DB migration chain **zero drift**; frontend production build clean; all shell scripts bash-syntax-checked.
+
 ## [Unreleased] — 2026-12-21 (Phase 0 audit + remediation cycle 1)
 
 ### Security

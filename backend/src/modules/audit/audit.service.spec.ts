@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { Logger } from '@nestjs/common';
 import { AuditService } from './audit.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
@@ -126,6 +127,27 @@ describe('AuditService', () => {
       await expect(
         service.log({ tenantId: 'tenant-uuid-1', action: 'CREATE' }),
       ).resolves.toBeUndefined();
+    });
+
+    it('SEC-11: logs a loud error when the audit write fails (never silent)', async () => {
+      mockPrismaClient.auditLog.create.mockRejectedValue(new Error('DB down'));
+      const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+
+      await expect(
+        service.log({
+          tenantId: 'tenant-uuid-1',
+          userId: 'user-uuid-1',
+          action: 'SIGN_CONSENT',
+          targetTable: 'consent_signatures',
+          targetId: 'patient-uuid-1',
+        }),
+      ).resolves.toBeUndefined();
+
+      expect(errorSpy).toHaveBeenCalled();
+      const message = String(errorSpy.mock.calls[0][0]);
+      expect(message).toContain('Failed to write audit log');
+      expect(message).toContain('SIGN_CONSENT');
+      expect(String(errorSpy.mock.calls[0][1])).toContain('DB down');
     });
   });
 

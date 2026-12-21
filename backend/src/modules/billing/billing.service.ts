@@ -641,24 +641,35 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Process offline invoices that failed DPT fiscalization.
-   * Uses raw SQL to bypass RLS for cross-tenant background processing.
+   *
+   * RLS strategy (Phase 0 audit, migration 20261221200000):
+   *  - The initial scan is inherently cross-tenant (it must find OFFLINE_
+   *    invoices from every tenant), so it runs under runWithoutRls - a
+   *    legitimate background maintenance job, not clinical request traffic.
+   *  - Per-invoice work knows the tenant id, so the read and write phases run
+   *    under runWithTenant(tenant_id): RLS stays enforced per tenant and each
+   *    invoice is processed in its own short transaction. The external DPT
+   *    call is intentionally made BETWEEN the two transactions so no database
+   *    transaction is held open across network I/O.
    */
   async processOfflineInvoices() {
     try {
-      // Use raw SQL to bypass RLS - this is a cross-tenant background job
-      const offlineInvoices = await this.prisma.$queryRaw`
-        SELECT 
-          i.id,
-          i.tenant_id,
-          i.grand_total,
-          i.status,
-          t.fiscal_code as tenant_fiscal_code
-        FROM invoices i
-        JOIN tenants t ON i.tenant_id = t.id
-        WHERE i.status = 'PAID' 
-          AND i.fiscal_code LIKE 'OFFLINE_%'
-        LIMIT 50
-      ` as OfflineInvoiceRow[];
+      // Cross-tenant scan of offline invoices - legitimate RLS bypass for this maintenance job.
+      const offlineInvoices = await this.prisma.runWithoutRls(async (tx) =>
+        (await tx.$queryRaw`
+          SELECT
+            i.id,
+            i.tenant_id,
+            i.grand_total,
+            i.status,
+            t.fiscal_code as tenant_fiscal_code
+          FROM invoices i
+          JOIN tenants t ON i.tenant_id = t.id
+          WHERE i.status = 'PAID'
+            AND i.fiscal_code LIKE 'OFFLINE_%'
+          LIMIT 50
+        `) as OfflineInvoiceRow[],
+      );
 
       if (!offlineInvoices || offlineInvoices.length === 0) {
         return;
@@ -668,30 +679,35 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
 
       for (const invoice of offlineInvoices) {
         try {
-          // Get invoice items using raw SQL
-          const items = await this.prisma.$queryRaw`
-            SELECT 
-              ii.service_name,
-              ii.quantity,
-              ii.unit_price as "unitPrice",
-              ii.total as "totalPrice"
-            FROM invoice_items ii
-            JOIN invoices i ON i.id = ii.invoice_id
-            WHERE ii.invoice_id = ${invoice.id}
-              AND i.tenant_id = ${invoice.tenant_id}
-          ` as InvoiceItemRow[];
+          // Read phase - tenant-scoped transaction (tenant id is known), so RLS applies.
+          const { items, payments } = await this.prisma.runWithTenant(invoice.tenant_id, async (tx) => {
+            // Get invoice items
+            const items = (await tx.$queryRaw`
+              SELECT
+                ii.service_name,
+                ii.quantity,
+                ii.unit_price as "unitPrice",
+                ii.total as "totalPrice"
+              FROM invoice_items ii
+              JOIN invoices i ON i.id = ii.invoice_id
+              WHERE ii.invoice_id = ${invoice.id}
+                AND i.tenant_id = ${invoice.tenant_id}
+            `) as InvoiceItemRow[];
 
-          // Get payment info
-          const payments = await this.prisma.$queryRaw`
-            SELECT 
-              payment_method,
-              paid_at
-            FROM payments
-            WHERE invoice_id = ${invoice.id}
-              AND tenant_id = ${invoice.tenant_id}
-            ORDER BY created_at DESC
-            LIMIT 1
-          ` as PaymentRow[];
+            // Get payment info
+            const payments = (await tx.$queryRaw`
+              SELECT
+                payment_method,
+                paid_at
+              FROM payments
+              WHERE invoice_id = ${invoice.id}
+                AND tenant_id = ${invoice.tenant_id}
+              ORDER BY created_at DESC
+              LIMIT 1
+            `) as PaymentRow[];
+
+            return { items, payments };
+          });
 
           if (!payments || payments.length === 0) {
             continue;
@@ -701,6 +717,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
           const paymentMethod = payment.payment_method as PaymentMethod;
           const issuedAt = payment.paid_at || new Date();
 
+          // External DPT call - deliberately outside any DB transaction.
           const fiscalization = await this.fiscalizationProvider.fiscalize({
             invoiceId: invoice.id,
             tenantFiscalCode: invoice.tenant_fiscal_code,
@@ -716,24 +733,27 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
             })),
           });
 
-          // Update invoice with real fiscalization
-          await this.prisma.$executeRaw`
-            UPDATE invoices 
-            SET fiscal_code = ${fiscalization.nslf},
-                fiscal_url = ${fiscalization.verificationUrl},
-                invoice_number = ${fiscalization.invoiceNumber},
-                updated_at = NOW()
-            WHERE id = ${invoice.id}
-              AND tenant_id = ${invoice.tenant_id}
-          `;
+          // Write phase - tenant-scoped transaction (tenant id is known), so RLS applies.
+          await this.prisma.runWithTenant(invoice.tenant_id, async (tx) => {
+            // Update invoice with real fiscalization
+            await tx.$executeRaw`
+              UPDATE invoices
+              SET fiscal_code = ${fiscalization.nslf},
+                  fiscal_url = ${fiscalization.verificationUrl},
+                  invoice_number = ${fiscalization.invoiceNumber},
+                  updated_at = NOW()
+              WHERE id = ${invoice.id}
+                AND tenant_id = ${invoice.tenant_id}
+            `;
 
-          // Update payment transaction reference
-          await this.prisma.$executeRaw`
-            UPDATE payments 
-            SET transaction_ref = ${`FISK-${fiscalization.nivf.slice(0, 8)}`}
-            WHERE invoice_id = ${invoice.id}
-              AND tenant_id = ${invoice.tenant_id}
-          `;
+            // Update payment transaction reference
+            await tx.$executeRaw`
+              UPDATE payments
+              SET transaction_ref = ${`FISK-${fiscalization.nivf.slice(0, 8)}`}
+              WHERE invoice_id = ${invoice.id}
+                AND tenant_id = ${invoice.tenant_id}
+            `;
+          });
 
           this.logger.log(`Successfully re-fiscalized offline invoice ${invoice.id}`);
         } catch (err) {

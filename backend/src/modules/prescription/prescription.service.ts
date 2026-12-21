@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreatePrescriptionDto } from './dto/create-prescription.dto.js';
 import { UpdatePrescriptionDto } from './dto/update-prescription.dto.js';
@@ -164,7 +164,17 @@ export class PrescriptionService {
       throw new BadRequestException('Cannot update a cancelled prescription');
     }
 
-    const isEditingFinal = prescription.prescription_status === 'FINALIZED';
+    // SEC-07: FINALIZED prescriptions are signed medical records and are immutable.
+    // Corrections must create a NEW prescription version instead of mutating the
+    // signed one. This check returns a clean 409; the database trigger installed by
+    // migration 20261221400000_freeze_finalized_prescriptions enforces the same rule
+    // for every other write path (including raw SQL).
+    if (prescription.prescription_status === 'FINALIZED') {
+      throw new ConflictException(
+        'A finalized prescription is a signed medical record and cannot be edited. ' +
+          'Create a new prescription version to correct it.',
+      );
+    }
 
     // Build audit changes: capture diff of items
     const changes: Record<string, { old?: any; new?: any }> = {};
@@ -241,15 +251,11 @@ export class PrescriptionService {
         data: {
           tenant_id: tenantId,
           prescription_id: prescription.id,
-          action: isEditingFinal ? 'EDITED_AFTER_FINAL' : 'UPDATED',
+          action: 'UPDATED',
           performed_by: userId || prescription.doctor_id,
           changes,
         },
       });
-    }
-
-    if (isEditingFinal) {
-      this.logger.warn(`Prescription ${prescription.id} was edited after finalization by user ${userId || prescription.doctor_id}`);
     }
 
     return this.findOnePrescription(tenantId, prescription.id);
@@ -295,7 +301,17 @@ export class PrescriptionService {
   }
 
   async deletePrescription(tenantId: string, id: string) {
-    await this.findOnePrescription(tenantId, id);
+    const prescription = await this.findOnePrescription(tenantId, id);
+
+    // SEC-07: FINALIZED prescriptions are signed medical records and are immutable;
+    // they can never be deleted (also enforced by the DB freeze trigger).
+    if (prescription.prescription_status === 'FINALIZED') {
+      throw new ConflictException(
+        'A finalized prescription is a signed medical record and cannot be deleted. ' +
+          'Create a new prescription version to correct it.',
+      );
+    }
+
     await this.prisma.client.$transaction([
       this.prisma.client.prescriptionItem.deleteMany({
         where: { prescription_id: id, prescription: { tenant_id: tenantId } },
@@ -308,6 +324,16 @@ export class PrescriptionService {
 
   async cancelPrescription(tenantId: string, id: string) {
     const prescription = await this.findOnePrescription(tenantId, id);
+
+    // SEC-07: cancelling flips a row in the prescriptions table; the DB freeze
+    // trigger rejects UPDATEs of FINALIZED rows, so surface it as a clean 409 here.
+    if (prescription.prescription_status === 'FINALIZED') {
+      throw new ConflictException(
+        'A finalized prescription is a signed medical record and cannot be cancelled. ' +
+          'Create a new prescription version to correct it.',
+      );
+    }
+
     await this.prisma.client.prescription.updateMany({
       where: { id: prescription.id, tenant_id: tenantId },
       data: { is_cancelled: true },

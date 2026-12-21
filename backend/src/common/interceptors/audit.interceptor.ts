@@ -259,6 +259,81 @@ export class AuditInterceptor implements NestInterceptor {
       action = 'CHANGE_PASSWORD';
       targetId = user.id;
     }
+    // Consent signatures (SEC-11, Phase 0)
+    else if (match('/consent')) {
+      targetTable = 'consent_signatures';
+      if (match('/sign') && method === 'POST') {
+        action = 'SIGN_CONSENT';
+        targetId = body?.patient_id || '';
+        // Never persist the raw signature blob — only consent metadata.
+        newValue = {
+          consent_type: body?.consent_type || 'GENERAL',
+          appointment_id: body?.appointment_id || null,
+        };
+      } else if (method === 'GET') {
+        action = 'VIEW_CONSENTS';
+        targetId = id;
+      }
+    }
+    // Waiting-room queue status transitions (SEC-11, Phase 0)
+    else if (match('/queue')) {
+      targetTable = 'appointments';
+      const queueMatch = url.match(/\/queue\/([^\/?#]+)/);
+      targetId = queueMatch ? queueMatch[1] : '';
+      if (match('/checkin') && method === 'POST') {
+        action = 'QUEUE_CHECK_IN';
+      } else if (match('/start') && method === 'POST') {
+        action = 'QUEUE_START_CONSULTATION';
+      } else if (match('/complete') && method === 'POST') {
+        action = 'QUEUE_COMPLETE';
+      } else if (match('/noshow') && method === 'POST') {
+        action = 'QUEUE_MARK_NO_SHOW';
+      } else if (match('/status') && method === 'PATCH') {
+        action = 'UPDATE_QUEUE_STATUS';
+        newValue = body;
+      }
+    }
+    // Telemedicine sessions (SEC-11, Phase 0)
+    else if (match('/telemedicine')) {
+      targetTable = 'telemedicine_sessions';
+      if (method === 'POST' && !match('/messages')) {
+        if (match('/end')) {
+          action = 'END_TELESESSION';
+          const sessionMatch = url.match(/\/telemedicine\/([^\/?#]+)/);
+          targetId = sessionMatch ? sessionMatch[1] : '';
+        } else {
+          action = 'START_TELESESSION';
+          targetId = data?.id;
+          newValue = data;
+        }
+      }
+    }
+    // Inventory stock changes (SEC-11, Phase 0)
+    else if (match('/inventory')) {
+      if (match('/movements')) {
+        targetTable = 'inventory_movements';
+        if (method === 'POST') {
+          action = 'RECORD_STOCK_MOVEMENT';
+          const itemMatch = url.match(/\/inventory\/items\/([^\/?#]+)/);
+          targetId = itemMatch ? itemMatch[1] : '';
+          newValue = body;
+        }
+      } else if (match('/items')) {
+        targetTable = 'inventory_items';
+        if (method === 'POST') {
+          action = 'CREATE_INVENTORY_ITEM';
+          targetId = data?.id;
+          newValue = data;
+        } else if (method === 'PATCH') {
+          action = 'UPDATE_INVENTORY_ITEM';
+          targetId = id;
+          newValue = body;
+        } else if (method === 'DELETE') {
+          action = 'DELETE_INVENTORY_ITEM';
+          targetId = id;
+        }
+      }
+    }
 
     if (!action) return null;
 

@@ -30,7 +30,13 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const isFinalized = prescription?.status === 'FINALIZED' || prescription?.is_finalized === true;
+  // FIXED 2026-12-21 (Phase 0 cycle 2): the API returns prescription_status; checking only
+  // status/is_finalized meant finalized prescriptions looked editable even though the
+  // backend now rejects edits with 409 (signed records are immutable).
+  const isFinalized =
+    prescription?.status === 'FINALIZED' ||
+    prescription?.prescription_status === 'FINALIZED' ||
+    prescription?.is_finalized === true;
 
   useEffect(() => {
     if (!open || !prescription) return;
@@ -83,6 +89,11 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
 
   const handleSave = async () => {
     if (!prescription?.id) return;
+    // Signed records are immutable server-side; fail fast with guidance instead of a 409 round-trip.
+    if (isFinalized) {
+      setError(t('prescriptions.finalized_readonly', 'Kjo recetë është nënshkruar dhe nuk mund të ndryshohet. Krijoni një recetë të re për korrigjim.'));
+      return;
+    }
 
     // Validation
     if (items.some((item) => !item.medication_name.trim() || !item.dosage.trim() || !item.frequency.trim())) {
@@ -144,7 +155,7 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
             <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-900 p-4 text-sm text-amber-700 dark:text-amber-300">
               <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
               <span>
-                Kujdes: Po editoni një recetë të finalizuar. Ndryshimet do të ruhen në audit trail.
+                {t('prescriptions.finalized_readonly_notice', 'Kjo recetë është nënshkruar dhe nuk mund të ndryshohet — është regjistrim mjekësor ligjor. Për korrigjime, krijoni një recetë të re; versionet ruhen në audit trail.')}
               </span>
             </div>
           )}
@@ -248,7 +259,7 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
                 <button
                   type="button"
                   onClick={handleSave}
-                  disabled={saving}
+                  disabled={saving || isFinalized}
                   className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 text-white text-sm font-semibold disabled:opacity-50 transition-all shadow-md"
                 >
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}

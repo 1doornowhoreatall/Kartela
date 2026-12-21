@@ -1,5 +1,10 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import '@/lib/i18n';
+import apiClient from '@/lib/api-client';
+import { unwrapList } from '@/lib/api-helpers';
+import { toast } from '@/store/use-toast-store';
 
 const FORM_FIELDS = [
   { key: 'chief_complaint', label: 'Ankesa kryesore', type: 'textarea' },
@@ -12,16 +17,22 @@ const FORM_FIELDS = [
 ];
 
 export default function IntakePage() {
+  const { t } = useTranslation();
   const [forms, setForms] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [statusFilter, setStatusFilter] = useState('PENDING');
   const [selectedForm, setSelectedForm] = useState<any>(null);
 
   useEffect(() => {
-    fetch(`/api/v1/intake?status=${statusFilter}`, { headers: { 'x-tenant-id': localStorage.getItem('tenant_id') || '' } })
-      .then(r => r.json())
-      .then(d => { setForms(d); setLoading(false); })
-      .catch(() => setLoading(false));
+    let cancelled = false;
+    setLoading(true);
+    setError(false);
+    apiClient.get('/intake', { params: { status: statusFilter } })
+      .then(res => { if (!cancelled) setForms(unwrapList(res)); })
+      .catch(() => { if (!cancelled) setError(true); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, [statusFilter]);
 
   return (
@@ -37,7 +48,9 @@ export default function IntakePage() {
         ))}
       </div>
 
-      {loading ? <div className="text-center py-10">Duke u ngarkuar...</div> : (
+      {loading ? <div className="text-center py-10">Duke u ngarkuar...</div> : error ? (
+        <p className="text-center py-10 text-red-600">{t('common.load_error')}</p>
+      ) : (
         <div className="space-y-3">
           {forms.map((f: any) => (
             <div key={f.id} onClick={() => setSelectedForm(f)} className="bg-white dark:bg-gray-800 rounded-lg p-4 shadow border border-gray-200 cursor-pointer hover:border-blue-300">
@@ -73,6 +86,7 @@ export default function IntakePage() {
 
 function IntakeFormFields({ formData, formId, status, onClose }: { formData: any; formId: string; status: string; onClose: () => void }) {
   const [values, setValues] = useState<Record<string, string>>(formData || {});
+  const { t } = useTranslation();
 
   return (
     <div className="space-y-4">
@@ -90,21 +104,22 @@ function IntakeFormFields({ formData, formId, status, onClose }: { formData: any
       ))}
       {status === 'PENDING' && (
         <button onClick={async () => {
-          await fetch(`/api/v1/intake/${formId}/submit`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-tenant-id': localStorage.getItem('tenant_id') || '' },
-            body: JSON.stringify({ form_data: values }),
-          });
-          onClose();
+          try {
+            await apiClient.post(`/intake/${formId}/submit`, { form_data: values });
+            onClose();
+          } catch {
+            toast.error(t('common.action_error'));
+          }
         }} className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700">Paraqit</button>
       )}
       {status === 'COMPLETED' && (
         <button onClick={async () => {
-          await fetch(`/api/v1/intake/${formId}/review`, {
-            method: 'POST',
-            headers: { 'x-tenant-id': localStorage.getItem('tenant_id') || '' },
-          });
-          onClose();
+          try {
+            await apiClient.post(`/intake/${formId}/review`);
+            onClose();
+          } catch {
+            toast.error(t('common.action_error'));
+          }
         }} className="w-full bg-green-600 text-white py-2 rounded hover:bg-green-700">Shqyrto</button>
       )}
     </div>

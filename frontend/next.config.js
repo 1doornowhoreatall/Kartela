@@ -29,10 +29,16 @@ const nextConfig = {
         headers: [
           {
             key: 'Content-Security-Policy',
-            // CSP without 'unsafe-inline' for scripts - using nonce-based approach
-            // Note: For Next.js, we need to add nonces to scripts in layout.tsx
-            // For now, using 'unsafe-inline' for styles only (scripts need nonces)
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' /* TODO: Replace 'unsafe-inline' with nonce-based CSP. Generate nonces per-request in middleware and inject into layout.tsx <script> tags. 'unsafe-inline' is required by Next.js dev mode and inline scripts but weakens XSS protection. */ https://accounts.google.com https://static.cloudflareinsights.com https://meet.jit.si; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; img-src 'self' data: https://*.kartela.al https://*.googleusercontent.com https://accounts.google.com; connect-src 'self' https://api.kartela.al https://accounts.google.com wss://*.jit.si; font-src 'self' https://fonts.gstatic.com; frame-src 'self' https://accounts.google.com https://meet.jit.si; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';",
+            // Valid CSP (audit finding FE-01): the previous value embedded a raw /* TODO */
+            // comment inside script-src, which made the directive invalid for browsers.
+            // 'unsafe-inline' is intentionally kept in script-src: Next.js dev mode and
+            // third-party widgets (e.g. Google Sign-In) rely on inline scripts, and a
+            // nonce-based policy requires per-request nonces in middleware + layout,
+            // which is tracked as a separate hardening task. Do not remove it without
+            // implementing nonces first.
+            // connect-src includes http://localhost:4000 because the shared apiClient
+            // (NEXT_PUBLIC_API_URL default) calls the backend directly in development.
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://static.cloudflareinsights.com https://meet.jit.si; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; img-src 'self' data: https://*.kartela.al https://*.googleusercontent.com https://accounts.google.com; connect-src 'self' http://localhost:4000 https://api.kartela.al https://accounts.google.com wss://*.jit.si; font-src 'self' https://fonts.gstatic.com; frame-src 'self' https://accounts.google.com https://meet.jit.si; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
           },
           {
             key: 'X-Frame-Options',

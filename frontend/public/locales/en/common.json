@@ -58,7 +58,10 @@
     "not_found_desc": "The page you're looking for doesn't exist or has been moved.",
     "back_to_dashboard": "Back to Dashboard",
     "error_occurred": "Something went wrong",
-    "unexpected_error": "An unexpected error occurred."
+    "unexpected_error": "An unexpected error occurred.",
+    "load_error": "Failed to load data.",
+    "save_error": "Failed to save changes.",
+    "action_error": "The action failed. Please try again."
   },
   "nav": {
     "dashboard": "Dashboard",

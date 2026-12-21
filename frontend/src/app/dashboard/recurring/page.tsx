@@ -1,5 +1,10 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import '@/lib/i18n';
+import apiClient from '@/lib/api-client';
+import { unwrapList } from '@/lib/api-helpers';
+import { toast } from '@/store/use-toast-store';
 
 const FREQUENCY_LABELS: Record<string, string> = {
   WEEKLY: 'Çdo javë',
@@ -10,15 +15,17 @@ const FREQUENCY_LABELS: Record<string, string> = {
 };
 
 export default function RecurringPage() {
+  const { t } = useTranslation();
   const [series, setSeries] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [showForm, setShowForm] = useState(false);
 
   useEffect(() => {
-    fetch('/api/v1/recurring', { headers: { 'x-tenant-id': localStorage.getItem('tenant_id') || '' } })
-      .then(r => r.json())
-      .then(d => { setSeries(d); setLoading(false); })
-      .catch(() => setLoading(false));
+    apiClient.get('/recurring')
+      .then(res => setSeries(unwrapList(res)))
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -34,6 +41,8 @@ export default function RecurringPage() {
 
       {loading ? (
         <div className="text-center py-10">Duke u ngarkuar...</div>
+      ) : error ? (
+        <div className="text-center py-10 text-red-600">{t('common.load_error')}</div>
       ) : series.length === 0 ? (
         <div className="text-center py-10 text-gray-500">Nuk ka seri takimesh të përsëritura</div>
       ) : (
@@ -57,9 +66,13 @@ export default function RecurringPage() {
                   </span>
                   {s.active && (
                     <button onClick={async () => {
-                      await fetch(`/api/v1/recurring/${s.id}/deactivate`, { method: 'POST', headers: { 'x-tenant-id': localStorage.getItem('tenant_id') || '' } });
-                      setShowForm(false);
-                      window.location.reload();
+                      try {
+                        await apiClient.post(`/recurring/${s.id}/deactivate`);
+                        setShowForm(false);
+                        window.location.reload();
+                      } catch {
+                        toast.error(t('common.action_error'));
+                      }
                     }} className="text-red-500 text-xs hover:underline">Deaktivo</button>
                   )}
                 </div>
@@ -74,6 +87,8 @@ export default function RecurringPage() {
 
 function CreateRecurringForm({ onClose }: { onClose: () => void }) {
   const [form, setForm] = useState({ patient_id: '', doctor_id: '', frequency: 'MONTHLY', start_date: '', occurrences: 12, reason: '' });
+  const { t } = useTranslation();
+  const [saving, setSaving] = useState(false);
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-lg mb-6 border border-gray-200">
@@ -94,9 +109,15 @@ function CreateRecurringForm({ onClose }: { onClose: () => void }) {
       </div>
       <div className="flex gap-2 mt-4">
         <button onClick={async () => {
-          await fetch('/api/v1/recurring', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tenant-id': localStorage.getItem('tenant_id') || '' }, body: JSON.stringify(form) });
-          onClose();
-          window.location.reload();
+          setSaving(true);
+          try {
+            await apiClient.post('/recurring', form);
+            onClose();
+            window.location.reload();
+          } catch {
+            toast.error(t('common.action_error'));
+            setSaving(false);
+          }
         }} className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">Krijo</button>
         <button onClick={onClose} className="px-4 py-2 rounded border hover:bg-gray-50">Anulo</button>
       </div>

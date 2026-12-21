@@ -52,4 +52,7 @@ psql "$OWNER_URL" -v ON_ERROR_STOP=1 -f tests/rls/01_seed_isolation_data.sql
 echo "==> Running isolation assertions as non-superuser app role"
 psql "$APP_URL" -v ON_ERROR_STOP=1 -f tests/rls/02_isolation_assertions.sql
 
-echo "==> RLS test suite PASSED"
+echo "==> Running clinical immutability trigger tests (owner role)"
+psql "$OWNER_URL" -v ON_ERROR_STOP=1 -f tests/rls/03_immutability_triggers.sql
+
+echo "==> RLS + immutability test suite PASSED"

@@ -1,16 +1,23 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import '@/lib/i18n';
+import apiClient from '@/lib/api-client';
+import { unwrapList } from '@/lib/api-helpers';
+import { toast } from '@/store/use-toast-store';
 
 export default function PaymentPlansPage() {
+  const { t } = useTranslation();
   const [overdue, setOverdue] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
 
   useEffect(() => {
-    fetch('/api/v1/payment-plans/overdue/list', { headers: { 'x-tenant-id': localStorage.getItem('tenant_id') || '' } })
-      .then(r => r.json())
-      .then(d => { setOverdue(d); setLoading(false); })
-      .catch(() => setLoading(false));
+    apiClient.get('/payment-plans/overdue/list')
+      .then(res => setOverdue(unwrapList(res)))
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -30,7 +37,9 @@ export default function PaymentPlansPage() {
           <span className="w-2 h-2 bg-red-500 rounded-full"></span>
           Këste të Vonuar
         </h2>
-        {loading ? <div>Duke u ngarkuar...</div> : overdue.length === 0 ? (
+        {loading ? <div>Duke u ngarkuar...</div> : error ? (
+          <p className="text-red-600 text-sm">{t('common.load_error')}</p>
+        ) : overdue.length === 0 ? (
           <p className="text-gray-500 text-sm">Nuk ka këste të vonuar</p>
         ) : (
           <div className="space-y-2">
@@ -42,11 +51,12 @@ export default function PaymentPlansPage() {
                   <p className="text-xs text-red-600">Skaduar: {new Date(inst.due_date).toLocaleDateString('sq-AL')}</p>
                 </div>
                 <button onClick={async () => {
-                  await fetch(`/api/v1/payment-plans/${inst.payment_plan_id}/pay/${inst.id}`, {
-                    method: 'POST',
-                    headers: { 'x-tenant-id': localStorage.getItem('tenant_id') || '' },
-                  });
-                  window.location.reload();
+                  try {
+                    await apiClient.post(`/payment-plans/${inst.payment_plan_id}/pay/${inst.id}`);
+                    window.location.reload();
+                  } catch {
+                    toast.error(t('common.action_error'));
+                  }
                 }} className="bg-green-600 text-white text-xs px-3 py-1 rounded">Paguaj</button>
               </div>
             ))}
@@ -61,6 +71,8 @@ export default function PaymentPlansPage() {
 
 function CreatePlanForm({ onClose }: { onClose: () => void }) {
   const [form, setForm] = useState({ invoice_id: '', installments: 3 });
+  const { t } = useTranslation();
+  const [saving, setSaving] = useState(false);
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-lg p-6 shadow-lg mb-6 border">
@@ -72,8 +84,14 @@ function CreatePlanForm({ onClose }: { onClose: () => void }) {
       <p className="text-xs text-gray-400 mt-2">Numri i kësteve (2-24)</p>
       <div className="flex gap-2 mt-4">
         <button onClick={async () => {
-          await fetch('/api/v1/payment-plans', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tenant-id': localStorage.getItem('tenant_id') || '' }, body: JSON.stringify(form) });
-          onClose(); window.location.reload();
+          setSaving(true);
+          try {
+            await apiClient.post('/payment-plans', form);
+            onClose(); window.location.reload();
+          } catch {
+            toast.error(t('common.action_error'));
+            setSaving(false);
+          }
         }} className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">Krijo</button>
         <button onClick={onClose} className="px-4 py-2 rounded border">Anulo</button>
       </div>
