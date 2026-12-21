@@ -1,44 +1,69 @@
 # Kartela.al — Performance Baseline (Phase 0, cycle 6)
 
-**Date:** 2026-12-21 (cycles 6–8) · **Scope:** baseline tooling + first measured baseline · **Status:** tooling complete; **first k6 baseline captured** (rate limits made env-configurable for the perf stack).
+**Date:** 2026-12-21 (cycles 6–8) · **Scope:** baseline tooling + first real measured baseline · **Status:** ✅ **baseline captured** — the rate-limit blocker is resolved (limits are now env-configurable; the perf runner raises them for the throwaway stack only). Production defaults are unchanged (30 reads / 5 writes per minute).
 
-This addresses the Phase 0 finding that the platform had **no performance testing**. Tooling is in place, verified, and a first baseline has been measured.
+This addresses the Phase 0 finding that the platform had **no performance testing**. The tooling is in place, verified, and has now produced real per-endpoint numbers (below).
 
-## Measured baseline (cycle 8, k6)
+## Resolved: rate limits no longer cap the load test
 
-Run against the throwaway local stack (Postgres 16 + Redis + seeded demo data) with the rate limiter raised for the perf environment (see below), k6 v2.4.0:
+Earlier cycles found that the app's `GenericRateLimitGuard` (**30 reads/min + 5 writes/min** per IP, hardcoded) — plus the app-level `express-rate-limit` middleware (**200 req/15 min** general, **15/15 min** auth) — rejected the overwhelming majority of load-test requests with **429**, so naive runs measured rate-limit rejection latency, **not** endpoint performance. An early cycle-6 run that reported "15,639 requests, p99 8.0 ms" was in fact ~99% 429s — those numbers were artifacts and are **withdrawn**.
 
-| Metric | Value |
-|--------|-------|
-| Total requests | **1,029** |
-| Failure rate | **0.0%** (no 429s — limiter overridden for perf) |
-| Latency p50 | **31.3 ms** |
-| Latency p90 | **106.4 ms** |
-| Latency p95 | **141.8 ms** |
-| Latency max | **960.5 ms** |
+The fix (cycle 8):
 
-Paths exercised: `GET /health/ready`, `GET /patients?limit=20`, `GET /appointments`, `GET /billing/invoices?limit=20` (authenticated as the seeded `clinic_owner`). Raw output: `tests/perf/results.json`.
+1. **`GenericRateLimitGuard` limits are now environment-configurable** (`backend/src/common/guards/generic-rate-limit.guard.ts`):
+   - `RATE_LIMIT_READS_PER_MIN` — default **30** (unchanged)
+   - `RATE_LIMIT_WRITES_PER_MIN` — default **5** (unchanged)
+   - `RATE_LIMIT_GENERIC_WINDOW_MS` — default **60000** (unchanged; distinct name on purpose so it cannot collide with the app-level `RATE_LIMIT_WINDOW_MS`)
+   - Unset/empty/invalid values fall back to the defaults, so **production behavior is byte-identical unless explicitly overridden**. The limiting logic itself is untouched. Verified: compiled guard allows exactly 30 reads / 5 writes per window with no env set, and honors `RATE_LIMIT_READS_PER_MIN=3` when set.
+2. **`scripts/perf-baseline.sh` raises all limits for the throwaway perf stack only** (`RATE_LIMIT_READS_PER_MIN` / `RATE_LIMIT_WRITES_PER_MIN` / `RATE_LIMIT_GENERAL_MAX` / `RATE_LIMIT_AUTH_MAX` → large values). Production is unaffected — the exports live in the runner's environment and the backend process it starts.
 
-**Caveats:** aggregated across the four paths (not per-endpoint); single throwaway container, dev hardware; a starting point for regression tracking, not an SLO. Re-run before each release and compare.
+## Measured baseline (2026-12-21)
 
-## Rate limits: made env-configurable (cycle 8)
+**Stack:** local throwaway — `postgres:16-alpine` (port 5440) + `redis:7-alpine` (6381) + backend `NODE_ENV=production` on :4100, migrations applied, demo data seeded (`clinic_owner@kartela.al`, PRO plan, seeded patients/appointments/invoices). **Rate limits raised** (see above) — both runs recorded **0 rejections of any kind** (0× 429, 0× 401/403, 0× 5xx).
 
-The app's `GenericRateLimitGuard` defaults to **30 reads/min and 5 writes/min** per key. At realistic load-test concurrency the limiter rejects most requests with **429**, so a naive run measures rate-limit rejection, not endpoint latency (an early cycle-6 "15,639 requests, p99 8 ms" run was ~99% 429s — **withdrawn** as an artifact).
+### Run 1 — k6 v2.4.0 (`tests/perf/baseline.js`), 10 VUs, 30s
 
-**Fix (cycle 8):** the guard's limits are now **environment-configurable** — `RATE_LIMIT_READS_PER_MIN` (default 30), `RATE_LIMIT_WRITES_PER_MIN` (default 5), `RATE_LIMIT_GENERIC_WINDOW_MS` (default 60000). **Defaults are unchanged**, so production behavior is identical unless a variable is explicitly set. `scripts/perf-baseline.sh` raises them for the throwaway perf stack only, which is why the cycle-8 k6 run achieved 0% 429s. The Node smoke loader still separates 2xx / 429 / 401-403 / other and reports latency on 2xx only.
+Load shape: 10 constant VUs; each iteration = 1× `GET /health/ready` + 3× authenticated GET, then 1s sleep. **1045 requests, 0 failures** (`http_req_failed` rate 0.0000). Aggregate p50/p95: **28.9 / 124.2 ms**.
+
+| Endpoint | n | p50 | p95 | avg |
+|----------|---|-----|-----|-----|
+| `GET /health/ready` | 261 | 6.2 ms | 25.3 ms | 11.9 ms |
+| `GET /patients?limit=20` | 261 | 27.8 ms | 108.6 ms | 41.8 ms |
+| `GET /appointments` | 261 | 47.3 ms | 134.5 ms | 54.9 ms |
+| `GET /billing/invoices?limit=20` | 261 | 55.2 ms | 146.2 ms | 66.0 ms |
+
+> k6 2.4.0's JSON summary only computes p(90)/p(95) — it does not expose p(99) even when referenced from thresholds — so per-endpoint **p99 comes from Run 2** (raw client samples). Full raw metrics: `tests/perf/results.json`.
+
+### Run 2 — Node smoke loader (`tests/perf/smoke-load.mjs`), 10 concurrent workers, 30s, no delay
+
+Load shape: 10 workers, each looping the 4 paths back-to-back with no inter-request delay (higher sustained concurrency than Run 1). **2716 requests, 100% 2xx, 0× 429**. Aggregate 2xx p50/p95/p99: **111.0 / 179.6 / 199.3 ms**.
+
+| Endpoint | n (2xx) | p50 | p95 | p99 | avg |
+|----------|---------|-----|-----|-----|-----|
+| `GET /health/ready` | 679 | 50.9 ms | 67.0 ms | **72.9 ms** | 50.8 ms |
+| `GET /patients?limit=20` | 679 | 96.9 ms | 114.4 ms | **125.1 ms** | 97.8 ms |
+| `GET /appointments` | 679 | 132.4 ms | 155.4 ms | **180.6 ms** | 131.9 ms |
+| `GET /billing/invoices?limit=20` | 679 | 162.7 ms | 196.8 ms | **211.0 ms** | 165.8 ms |
+
+Run 2 latencies are higher than Run 1 because it sustains ~2.6× the request rate (no think-time) — both shapes are recorded so regressions can be compared like-for-like.
+
+### Tooling fixes needed to get here (cycle 8)
+
+- **k6 v2 cookie shape:** k6 ≥ 2.x returns `res.cookies.<name>` as an **array of cookie objects**, not a string. The old extraction produced a truthy non-string token → every authenticated request sent `Bearer [object Object]` → 885× **401**. `baseline.js` now handles string/array/object shapes.
+- **Missing `plans` rows:** `SubscriptionGuard` 403s any `@RequireFeature` route (e.g. `/billing/*`) when the tenant's plan row doesn't exist, and the demo seed creates none → `/billing/invoices` was unreachable (403 "Subscription plan not found") regardless of rate limits. `perf-baseline.sh` now upserts a demo **PRO** plan (all features enabled) into the throwaway DB. Worth deciding separately whether the product seed should create plan rows too.
+- **k6 install:** `winget install -e --id GrafanaLabs.k6` (note: the id is `GrafanaLabs.k6`, not `Grafana.k6`). v2.4.0 installed at `C:\Program Files\k6\k6.exe`.
 
 ## What was verified (tooling + auth path)
 
-- **Login works end-to-end:** the access token is an HttpOnly `accessToken` cookie (removed from the JSON body); the perf scripts now extract it from `Set-Cookie` (k6: `res.cookies.accessToken`; Node: `headers.getSetCookie()`). Verified: `logged in as clinic_owner@kartela.al` against the seeded demo stack.
-- **All target paths reachable:** `/health/ready`, `/patients?limit=20`, `/appointments`, `/billing/invoices?limit=20`.
-- **Health endpoint** responds fast under low load (single-digit ms p50); sustained-load numbers are rate-limit-bound (above).
+- **Login works end-to-end:** the access token is an HttpOnly `accessToken` cookie (removed from the JSON body); the perf scripts extract it from `Set-Cookie` (k6: `res.cookies.accessToken[0].value`; Node: `headers.getSetCookie()`). Verified: `logged in as clinic_owner@kartela.al` against the seeded demo stack.
+- **All target paths reachable with 2xx:** `/health/ready`, `/patients?limit=20`, `/appointments`, `/billing/invoices?limit=20`.
 
 | Path | Auth | Reachable | Notes |
 |------|------|-----------|-------|
 | `GET /health/ready` | none | ✅ | public readiness probe |
 | `GET /patients?limit=20` | clinic_owner | ✅ | tenant-scoped list |
 | `GET /appointments` | clinic_owner | ✅ | tenant-scoped list |
-| `GET /billing/invoices?limit=20` | clinic_owner | ✅ | tenant-scoped list |
+| `GET /billing/invoices?limit=20` | clinic_owner | ✅ | tenant-scoped list; requires a `plans` row (SubscriptionGuard) |
 
 ## How to run
 
@@ -46,13 +71,13 @@ The app's `GenericRateLimitGuard` defaults to **30 reads/min and 5 writes/min** 
 ```bash
 bash scripts/perf-baseline.sh
 ```
-Brings up a **throwaway** stack (uniquely-named containers `kartela-perf-pg` / `kartela-perf-redis` + a perf-only database), applies migrations, seeds demo data, builds + starts the backend, then runs k6 if installed (else the dependency-free Node smoke loader). Tears everything down on exit. Never touches an existing database.
+Brings up a **throwaway** stack (uniquely-named containers `kartela-perf-pg` / `kartela-perf-redis` + a perf-only database), applies migrations, seeds demo data + the demo PRO plan, builds + starts the backend **with rate limits raised for the perf stack only**, then runs k6 if installed (else the dependency-free Node smoke loader). Tears everything down on exit. Never touches an existing database.
 
-Tunables: `PERF_VUS`, `PERF_DURATION` (k6), `SMOKE_VUS`, `SMOKE_DURATION_SEC` (Node), `SKIP_TEARDOWN=1` (leave the stack up).
+Tunables: `PERF_VUS`, `PERF_DURATION` (k6), `SMOKE_VUS`, `SMOKE_DURATION_SEC`, `SMOKE_DELAY_MS` (Node), `SKIP_TEARDOWN=1` (leave the stack up).
 
 ### Option B — k6 directly (once the backend is running)
 ```bash
-# install k6:  winget install -e --id Grafana.k6   (or https://k6.io/docs/get-started/installation/)
+# install k6:  winget install -e --id GrafanaLabs.k6   (or https://k6.io/docs/get-started/installation/)
 BASE_URL=http://localhost:4000/api/v1 k6 run tests/perf/baseline.js
 ```
 
@@ -61,16 +86,19 @@ BASE_URL=http://localhost:4000/api/v1 k6 run tests/perf/baseline.js
 BASE_URL=http://localhost:4000/api/v1 node tests/perf/smoke-load.mjs
 ```
 
+Note: when pointing at a stack with DEFAULT rate limits, sustained runs will be dominated by 429s (30 reads/min per IP). The scripts' raised limits exist precisely to avoid that; Run 2-style numbers require the overrides.
+
 ## Files
-- `tests/perf/baseline.js` — k6 scenario: login (setup) + health/ready, patients, appointments, invoices; writes `tests/perf/results.json` + a summary.
-- `tests/perf/smoke-load.mjs` — Node-built-in-fetch concurrency loader (no k6 required); health + authenticated paths.
-- `scripts/perf-baseline.sh` — orchestrates the throwaway stack + runner.
+- `tests/perf/baseline.js` — k6 scenario: login (setup) + health/ready, patients, appointments, invoices; per-endpoint `Trend`/`Counter` metrics; writes `tests/perf/results.json` + a per-endpoint summary.
+- `tests/perf/smoke-load.mjs` — Node-built-in-fetch concurrency loader (no k6 required); health + authenticated paths; per-path p50/p95/**p99** over 2xx samples (k6 2.4 summary lacks p99).
+- `scripts/perf-baseline.sh` — orchestrates the throwaway stack + runner; raises all rate limits for the perf stack only.
 
 ## Observations & follow-ups
-- The health/readiness endpoint is fast (p99 8 ms under light load) — expected, it is a `SELECT 1`-style probe.
-- The interesting baseline is the **authenticated clinical read paths** (patient/appointment/invoice lists). Capture these next (k6, once installed, with a valid seeded login). Watch for: N+1 queries on list endpoints, missing indexes on `tenant_id` + filter columns, and the in-memory aggregation in `billing.getPatientBalances` (loads all tenant invoices into memory — fine at clinic scale, revisit if volume grows).
+- The health/readiness endpoint is fast (p50 ≈ 6 ms under k6 load) — expected, it is a `SELECT 1`-style probe.
+- The authenticated clinical read paths scale predictably with the seeded demo data (≈20–100 rows per list): patients p95 ≈ 109 ms, appointments ≈ 135 ms, invoices ≈ 146 ms at 10 VUs with think-time; p99 ≤ 211 ms at ~2.6× higher sustained rate. Watch for: N+1 queries on list endpoints, missing indexes on `tenant_id` + filter columns, and the in-memory aggregation in `billing.getPatientBalances` (loads all tenant invoices into memory — fine at clinic scale, revisit if volume grows).
 - Re-run this baseline before each release and record the numbers here (or in `tests/perf/results.json`) to spot regressions.
 
 ## Caveats
-- Baseline only: 3 VUs / 10s on a single container is **not** a load or stress test. Do not read these as SLOs.
-- Measured on the dev host against a local PostgreSQL 16 container; production hardware will differ.
+- Baseline only: 10 VUs / 30s on a single dev-machine container is **not** a load or stress test. Do not read these as SLOs.
+- Measured on the dev host (Windows, Node v22.23.4, k6 v2.4.0) against a local PostgreSQL 16 container; production hardware will differ.
+- Demo dataset is small (seeded); per-row costs will differ on real tenant volumes.
