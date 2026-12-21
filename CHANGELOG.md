@@ -3,6 +3,20 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 15)
+
+### Clinical (Phase-4 foundation)
+- **Configurable clinical template engine:** new `ClinicalTemplate` model (specialty, name, **versioned** JSON `content` of typed sections, soft-deactivate) + migration `20261226000000` with **RLS enabled + FORCE**. Full CRUD under `/emr/clinical-templates` (create/list/get/patch/delete) with role gating, server-side content validation (400 on malformed), **automatic version-bump on content change**, soft-delete (never hard-delete), and `CREATE/UPDATE/DEACTIVATE_CLINICAL_TEMPLATE` audits. This is the §8 "configurable specialty-specific forms" foundation — clinics define reusable, versioned templates per specialty that render into the encounter; the frontend renderer is the follow-up (the content contract + rendering notes are documented).
+
+### Interoperability
+- **FHIR write support extended:** `POST /fhir/Condition` (→ `diagnoses`, creating the appointment→SOAP-note→Diagnosis container chain per the domain convention) and `POST /fhir/AllergyIntolerance` (→ `allergies`). Strict FHIR R4 validation (status/category value sets; 400 on malformed, nothing silently coerced), tenant-scoped subject resolution (cross-tenant 404, no existence leak), role-gated like the Observation slice, audited `FHIR_CONDITION_CREATE` / `FHIR_ALLERGY_CREATE`. All 12 read resources + the Observation write stay byte-identical; CapabilityStatement now advertises `create` for Observation + Condition + AllergyIntolerance. (PUT/DELETE/versioning + the other 9 resources remain read-only — a later cycle.)
+
+### Documentation (master-spec §20)
+- **Four required docs created, grounded in the repo:** `docs/DATABASE.md` (data model + RLS + immutability + audit), `docs/SECURITY.md` (auth/RBAC/RLS/audit/CSP/rate-limiting posture + the production-gated launch path), `docs/DECISIONS.md` (11 ADR-style entries), `docs/INCIDENT_RESPONSE.md` (SEV levels, tenant-isolation-first containment, immutable-audit evidence preservation, restore recovery, legal-review flags). Fabrication-checked; production-gated items explicitly marked.
+
+### Verification (cycle 15)
+- Backend build clean; **933/933 unit tests** (67 suites); fresh-DB **24-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; `clinical_templates` RLS enabled+forced; FHIR 128/128, emr/template 110/110.
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 14)
 
 ### Clinical

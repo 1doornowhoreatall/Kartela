@@ -418,3 +418,17 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **The next phase is Phase 1: production launch.** A full launch-readiness assessment is in **`docs/PHASE1_LAUNCH_READINESS.md`** — it maps every release criterion to its state (5 ready, 2 tooling-ready-but-run-gated, 1 gated) and gives an ordered launch checklist. **Nothing blocks on code;** the launch critical path is gated on: (1) make the repo **private** (public + Redis password in history), (2) **credential rotation**, (3) **staged RLS rollout**, (4) **restore drill** against a prod backup, (5) **offsite encrypted backups**, (6) **monitoring live**, (7) **Albanian medical-terminology human review**. Order matters: do not activate RLS before credential rotation.
 
 Incremental, non-launch-blocking code items remain tracked above (broader FHIR writes, CSP flexibility, e2e-gate first CI run).
+
+---
+
+## 22. Cycle 15 Status (2026-12-21, fifteenth swarm — all 3 agents completed; the fhir agent needed a convergence nudge to start writing)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Configurable clinical template engine (§8 Phase-4 foundation) | clinical-template-agent | Done — ClinicalTemplate model (specialty, versioned JSON content, soft-delete) + migration 20261226000000 (RLS enabled+FORCE); full CRUD under /emr/clinical-templates with validation + auto version-bump + audits; emr 110/110; fresh-DB zero drift + RLS functional proof |
+| FHIR write support (Condition + AllergyIntolerance) | fhir-write4-agent (nudged to converge) | Done — POST /fhir/Condition (-> diagnoses via appointment->SOAP->Diagnosis chain) + POST /fhir/AllergyIntolerance (-> allergies); strict R4 validation, tenant-scoped subject (cross-tenant 404), audited; reads + Observation byte-identical; fhir 128/128 |
+| Required docs (§20) | docs-agent | Done — DATABASE.md, SECURITY.md, DECISIONS.md (11 ADRs), INCIDENT_RESPONSE.md; grounded in the repo, fabrication-checked, production-gated items marked |
+
+**Integration verification (lead):** backend build clean; **933/933 unit tests** (67 suites); fresh-DB **24-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; clinical_templates RLS enabled+forced; FHIR 128/128, emr/template 110/110.
+
+**Carried forward to cycle 16:** frontend rendering of clinical templates into the encounter (the content contract + rendering notes are documented — specialty picker -> template list -> render form; record template_id+version on the encounter); full FHIR write support (PUT/DELETE/versioning + the other 9 resources; a Condition status column + AllergyIntolerance status/category columns would let those round-trip); CSP localhost:4000 flexibility; e2e-gate first CI run confirmation; human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access).

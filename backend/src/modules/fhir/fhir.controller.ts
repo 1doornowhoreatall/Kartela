@@ -1,10 +1,11 @@
-// Kartela.al FHIR R4 — REST controller (Phase 0 cycle 6; Observation write slice).
+// Kartela.al FHIR R4 — REST controller (Phase 0 cycle 6; Observation/Condition/AllergyIntolerance write slices).
 //
 // Emits RAW FHIR (application/fhir+json), bypassing the app's response envelope
 // via @RawResponse(). Tenant-scoped + authenticated like every module; restricted
 // to clinical staff roles (FHIR search is tenant-wide, so PATIENT is excluded).
-// Reads are unchanged; the single write (POST /fhir/Observation) is gated to the
-// same roles as the domain's vitals-write endpoint (see createObservation).
+// Reads are unchanged; the create-only writes (POST /fhir/Observation,
+// POST /fhir/Condition, POST /fhir/AllergyIntolerance) are gated to the same
+// clinical-staff roles as the domain's vitals-write endpoint.
 
 import { Controller, Get, Post, Param, Query, Body, Header, UseInterceptors, NotFoundException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
@@ -12,7 +13,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RawResponse } from '../../common/decorators/raw-response.decorator';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { FhirService } from './fhir.service.js';
-import { SUPPORTED_RESOURCES, SupportedResource, FHIR_VERSION } from './fhir.types.js';
+import { SUPPORTED_RESOURCES, SupportedResource, FHIR_VERSION, WRITABLE_RESOURCES } from './fhir.types.js';
 
 @Controller('fhir')
 @UseInterceptors(TenantInterceptor)
@@ -47,8 +48,9 @@ export class FhirController {
           mode: 'server',
           resource: SUPPORTED_RESOURCES.map((type) => ({
             type,
-            // Observation is the only writable resource (narrow write slice).
-            interaction: type === 'Observation'
+            // Only the narrow create-only write slices advertise create
+            // (no update/delete/versioning in this phase).
+            interaction: (WRITABLE_RESOURCES as readonly string[]).includes(type)
               ? [{ code: 'read-only' }, { code: 'create' }]
               : [{ code: 'read-only' }],
           })),
@@ -100,6 +102,39 @@ export class FhirController {
   @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
   async createObservation(@Body() body: unknown) {
     return this.fhirService.createObservation(body);
+  }
+
+  /**
+   * Create a FHIR Condition (narrow write slice).
+   *
+   * Maps ONE inbound FHIR Condition onto the domain Diagnosis model (field
+   * mapping + validation: FhirService.createCondition; a container SOAP note
+   * is created following the EmrService.createSoap convention) and returns the
+   * created resource re-mapped through the read mapper. Gating matches the
+   * Observation write slice. Writes are tenant-scoped and audited
+   * (FHIR_CONDITION_CREATE).
+   */
+  @Post('Condition')
+  @Header('Content-Type', 'application/fhir+json')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  async createCondition(@Body() body: unknown) {
+    return this.fhirService.createCondition(body);
+  }
+
+  /**
+   * Create a FHIR AllergyIntolerance (narrow write slice).
+   *
+   * Maps ONE inbound FHIR AllergyIntolerance onto the domain Allergy model
+   * (field mapping + validation: FhirService.createAllergyIntolerance) and
+   * returns the created resource re-mapped through the read mapper. Gating
+   * matches the Observation write slice. Writes are tenant-scoped and audited
+   * (FHIR_ALLERGY_CREATE).
+   */
+  @Post('AllergyIntolerance')
+  @Header('Content-Type', 'application/fhir+json')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  async createAllergyIntolerance(@Body() body: unknown) {
+    return this.fhirService.createAllergyIntolerance(body);
   }
 }
 

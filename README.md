@@ -170,6 +170,7 @@ Production Albanian integrations (DPT fiscalization, AKSHI PKI) ship as **stubs*
 - [Production Readiness Audit](PRODUCTION_READINESS.md)
 - [Architecture](docs/architecture.md)
 - [Product specs](docs/product_specs.md)
+- New core docs: [Database](docs/DATABASE.md) · [Security](docs/SECURITY.md) · [Decision log](docs/DECISIONS.md) · [Incident response](docs/INCIDENT_RESPONSE.md)
 - [VPS deployment](docs/vps_deployment.md)
 - [AWS / EKS scaling](docs/deployment_and_scaling.md)
 
