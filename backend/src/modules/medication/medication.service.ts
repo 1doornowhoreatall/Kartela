@@ -179,6 +179,78 @@ export class MedicationService {
   }
 
   /**
+   * READ-ONLY medication history (cycle 8): a chronological medication timeline for
+   * one patient — every prescription (FINALIZED, plus DRAFT/CANCELLED flagged) with
+   * its items, prescriber and dates, most recent first. History only: no dispensing
+   * or pharmacy writes happen here (a dispensing workflow would need its own
+   * Dispensing/MedicationAdministration model — a later schema cycle).
+   *
+   * All queries go through `prisma.client.*` so tenant RLS applies. A PATIENT-role
+   * user may only read their own timeline (same convention as AllergyService).
+   */
+  async getPatientHistory(
+    tenantId: string,
+    patientId: string,
+    user?: { role?: string; patient_id?: string | null },
+    status?: 'DRAFT' | 'FINALIZED' | 'CANCELLED',
+  ) {
+    // PATIENT role can only read their own history.
+    if (user?.role === 'PATIENT' && user?.patient_id && user.patient_id !== patientId) {
+      throw new NotFoundException('The requested record was not found');
+    }
+
+    // Explicit tenant-scoped patient check keeps error semantics consistent with
+    // AllergyService/PrescriptionService (RLS also enforces isolation).
+    const patient = await this.prisma.client.patient.findFirst({
+      where: { id: patientId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!patient) {
+      throw new NotFoundException('The requested record was not found');
+    }
+
+    const where: any = { tenant_id: tenantId, patient_id: patientId };
+    if (status) {
+      where.prescription_status = status;
+    }
+
+    const prescriptions = await this.prisma.client.prescription.findMany({
+      where,
+      orderBy: { created_at: 'desc' },
+      include: {
+        items: { include: { medication: { select: { id: true, name: true } } } },
+        doctor: { select: { id: true, first_name: true, last_name: true } },
+      },
+    });
+
+    return {
+      patient_id: patientId,
+      total: prescriptions.length,
+      prescriptions: prescriptions.map((p) => ({
+        prescription_id: p.id,
+        prescription_number: p.prescription_number ?? null,
+        prescription_status: p.prescription_status,
+        is_cancelled: p.is_cancelled,
+        created_at: p.created_at,
+        signed_at: p.signed_at,
+        prescriber: p.doctor
+          ? { id: p.doctor.id, name: (p.doctor.first_name + ' ' + p.doctor.last_name).trim() }
+          : null,
+        items: p.items.map((i) => ({
+          item_id: i.id,
+          medication_name: i.medication_name,
+          active_ingredient: i.active_ingredient,
+          dosage: i.dosage,
+          frequency: i.frequency,
+          duration_days: i.duration_days,
+          instructions: i.instructions,
+          catalog_medication: i.medication ? { id: i.medication.id, name: i.medication.name } : null,
+        })),
+      })),
+    };
+  }
+
+  /**
    * SOFT delete: flips is_active to false. Catalog entries are never hard-deleted —
    * prescription items may reference them (and deleting a referenced row would null
    * out those references). Reactivation goes through update({ is_active: true }).

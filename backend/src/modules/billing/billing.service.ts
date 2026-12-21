@@ -658,7 +658,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     const limit = pagination?.limit || 20;
 
     const invoices = await this.prisma.client.invoice.findMany({
-      where: { tenant_id: tenantId, status: { notIn: [InvoiceStatus.CANCELLED] } },
+      where: { tenant_id: tenantId, status: { notIn: [InvoiceStatus.CANCELLED, InvoiceStatus.REFUNDED] } },
       select: {
         patient_id: true,
         grand_total: true,
@@ -734,7 +734,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
    */
   async getAgingReport(tenantId: string) {
     const invoices = await this.prisma.client.invoice.findMany({
-      where: { tenant_id: tenantId, status: { notIn: [InvoiceStatus.CANCELLED] } },
+      where: { tenant_id: tenantId, status: { notIn: [InvoiceStatus.CANCELLED, InvoiceStatus.REFUNDED] } },
       select: {
         id: true,
         created_at: true,
@@ -1075,15 +1075,15 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     return correctionInvoice;
   }
 
-  // ── Refunds (full + partial, no schema change) ───────────────────────
+  // ── Refunds (full + partial; REFUNDED status from cycle 8) ────────────
 
   /**
-   * Refund a fully-paid invoice — FULL or PARTIAL (cycle 6). No schema change:
-   * refunds are recorded as negative Payment rows, so partial refunds work
-   * within the existing ledger.
+   * Refund a fully-paid invoice — FULL or PARTIAL (cycle 6; REFUNDED status cycle 8).
+   * Refunds are recorded as negative Payment rows, so partial refunds work within
+   * the existing ledger.
    *
    *   - No `amount` (or amount >= refundable balance) => FULL refund: books the
-   *     full refundable balance and moves the invoice to CANCELLED (terminal).
+   *     full refundable balance and moves the invoice to REFUNDED (terminal).
    *   - `amount` < refundable balance => PARTIAL refund: books that amount, the
    *     invoice keeps its PAID status, and the outstanding balance drops (balances
    *     and aging already subtract payments).
@@ -1091,17 +1091,16 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
    *     grand_total minus refunds already booked (prior negative Payment rows), so
    *     an invoice can never be over-refunded across multiple partial refunds.
    *
-   * STATUS DESIGN (no schema change): the InvoiceStatus enum has no REFUNDED
-   * value yet (REFUNDED exists only on PaymentStatus, used by SubscriptionPayment).
-   * Until a schema cycle adds InvoiceStatus.REFUNDED, a FULLY refunded invoice is
-   * transitioned to CANCELLED — the only terminal "no longer collectible" state —
-   * and the refund is authoritatively recorded via:
+   * STATUS DESIGN (cycle 8): InvoiceStatus.REFUNDED was added (migration
+   * 20261221900000) so a fully refunded invoice is distinct from an
+   * administratively CANCELLED one. The refund is authoritatively recorded via:
    *   1. a negative Payment row booking the money-out flow in the ledger;
    *   2. a REFUND_INVOICE audit entry carrying old/new values, partial flag, + reason.
-   * Balances and aging exclude CANCELLED invoices, so fully refunded invoices drop
-   * out of outstanding totals; partial refunds reduce the outstanding via the netted
-   * payment. Re-refund protection: a second full refund hits the CANCELLED branch (409),
-   * and partial refunds are capped by the refundable balance.
+   * Balances and aging exclude CANCELLED and REFUNDED invoices, so fully refunded
+   * invoices drop out of outstanding totals; partial refunds reduce the outstanding
+   * via the netted payment. Re-refund protection: a second refund of a CANCELLED or
+   * REFUNDED invoice hits the terminal-state branch (409), and partial refunds are
+   * capped by the refundable balance.
    *
    * FISCAL NOTE: voidInvoice() creates a DPT-fiscalized correction invoice for tax
    * reversals. This refund flow records the money flow + status but does NOT emit a
@@ -1121,9 +1120,8 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
       throw new NotFoundException(`Invoice with ID ${id} not found`);
     }
 
-    if (invoice.status === InvoiceStatus.CANCELLED) {
-      // Refunds land on CANCELLED (see method doc), so a CANCELLED invoice is
-      // either already refunded or administratively cancelled — either way 409.
+    if (invoice.status === InvoiceStatus.CANCELLED || invoice.status === InvoiceStatus.REFUNDED) {
+      // A CANCELLED or REFUNDED invoice has no refundable balance left — 409.
       throw new ConflictException('Invoice is already cancelled or refunded');
     }
 
@@ -1185,7 +1183,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         this.prisma.client.invoice.updateMany({
           where: { id, tenant_id: tenantId },
           data: {
-            status: InvoiceStatus.CANCELLED,
+            status: InvoiceStatus.REFUNDED,
             updated_by: userId,
           },
         }),
@@ -1203,7 +1201,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
       targetId: id,
       oldValue: { status: invoice.status, grand_total: invoice.grand_total },
       newValue: {
-        status: isFullRefund ? InvoiceStatus.CANCELLED : invoice.status,
+        status: isFullRefund ? InvoiceStatus.REFUNDED : invoice.status,
         refunded: true,
         partial: !isFullRefund,
         refund_amount: refundAmount,

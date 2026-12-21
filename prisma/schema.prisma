@@ -62,6 +62,7 @@ enum InvoiceStatus {
   PAID
   CANCELLED
   OVERDUE
+  REFUNDED // cycle 8: a fully-refunded invoice (distinct from administrative CANCELLED)
 }
 
 enum PaymentMethod {

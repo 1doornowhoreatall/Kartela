@@ -3,6 +3,22 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 8)
+
+### Billing
+- **Dedicated `InvoiceStatus.REFUNDED`:** a full refund now moves the invoice to `REFUNDED` (migration `20261221900000`) instead of conflating it with administrative `CANCELLED`. Partial refunds still leave the invoice `PAID`. Balances and aging exclude both `CANCELLED` and `REFUNDED`; re-refund protection covers both terminal states. The reports-export status label map gained `REFUNDED` (the only exhaustive `InvoiceStatus` map).
+
+### Clinical
+- **Medication history (read-only):** `GET /medications/history/:patientId` returns a patient's chronological medication timeline (prescriptions + items + prescriber + catalog link), staff-role or PATIENT-self scoped, tenant-scoped. Dispensing/pharmacy workflow deferred (needs its own model — documented).
+- **Duplicate patient detection (read-only):** `GET /patients/duplicates` surfaces likely duplicates within a tenant (same national_id, same phone, or same normalized name + date-of-birth), with identifiers masked and a suggested primary (earliest record). Detection only — the merge/write operation is deferred to a schema cycle.
+
+### Performance
+- **Rate limits made env-configurable:** `GenericRateLimitGuard` now reads `RATE_LIMIT_READS_PER_MIN` (default 30), `RATE_LIMIT_WRITES_PER_MIN` (default 5), `RATE_LIMIT_GENERIC_WINDOW_MS` (default 60000). **Defaults unchanged** — production behavior is identical unless explicitly overridden. `scripts/perf-baseline.sh` raises them for the throwaway perf stack.
+- **First measured k6 baseline:** 1,029 requests, **0% failure**, p50 31.3 ms / p90 106.4 ms / p95 141.8 ms / max 960.5 ms across health + patients + appointments + invoices (`tests/perf/results.json`; `docs/PERFORMANCE_BASELINE.md`).
+
+### Verification (cycle 8)
+- Backend build clean; **734/734 unit tests** (58 suites); fresh-DB migration chain (19 migrations) zero drift; billing 52/52, medication history 7/7, duplicate detection 21/21.
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 7)
 
 ### Interoperability (FHIR completion)

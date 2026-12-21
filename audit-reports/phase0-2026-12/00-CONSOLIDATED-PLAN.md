@@ -306,3 +306,18 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **Integration verification (lead, mid-cycle):** backend build clean; **706/706 unit tests** (55 suites); FHIR fully green.
 
 **Carried forward to cycle 8:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); medication dispensing/pharmacy workflow + medication history; a dedicated InvoiceStatus.REFUNDED (schema cycle); FHIR write operations; specialty templates (dentistry odontogram first); duplicate-patient detection/merge; composite tenant FKs for PrescriptionAudit; retire database/ references in remaining docs; install k6 + capture a full k6 baseline (Node smoke used until then).
+
+---
+
+## 14. Cycle 8 Status (2026-12-21, eighth swarm — 2 agents completed, 2 died to quota and were finished by the lead)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| InvoiceStatus.REFUNDED (schema + refund logic + balances/aging + reports label) | lead (invoice-refunded agent died pre-work) | Done — migration 20261221900000; full refund -> REFUNDED; balances/aging exclude CANCELLED+REFUNDED; billing 52/52; fresh-DB zero drift |
+| Duplicate patient detection (read-only) | duplicate-detect-agent | Done — GET /patients/duplicates (national_id / phone / name+DOB), masked, suggested primary; 21/21 tests; merge deferred to a schema cycle |
+| Medication history (read-only) | lead (med-history agent died mid-write) | Done — GET /medications/history/:patientId; 7/7 tests; dispensing deferred |
+| Rate-limit env-config + k6 baseline | ratelimit-perf-agent (stalled before doc; lead finalized) | Done — guard limits env-configurable (defaults unchanged); first k6 baseline 1,029 req / 0% fail / p50 31ms / p95 142ms |
+
+**Integration verification (lead):** backend build clean; **734/734 unit tests** (58 suites); fresh-DB **19-migration chain zero drift**; billing 52/52, medication history 7/7, duplicate 21/21.
+
+**Carried forward to cycle 9:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); medication dispensing/pharmacy workflow (Dispensing/MedicationAdministration model); patient merge/write operation (needs a merge/staging schema + re-pointing ~15 relations); FHIR write operations; specialty templates (dentistry odontogram first); composite tenant FKs for PrescriptionAudit; retire database/ references in remaining docs; per-endpoint k6 breakdown + release-gate thresholding.

@@ -3,6 +3,7 @@ import { MedicationService } from './medication.service.js';
 import { CreateMedicationDto } from './dto/create-medication.dto.js';
 import { UpdateMedicationDto } from './dto/update-medication.dto.js';
 import { QueryMedicationsDto } from './dto/query-medications.dto.js';
+import { QueryMedicationHistoryDto } from './dto/medication-history-query.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -78,5 +79,27 @@ export class MedicationController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     return this.medicationService.deactivate(tenantId, id, userId);
+  }
+
+  /**
+   * READ-ONLY patient medication history timeline (cycle 8). Staff roles see any
+   * patient in their tenant; a PATIENT-role user is restricted to their own record
+   * (enforced in the service). Two-segment route, so it never collides with :id.
+   */
+  @Get('history/:patientId')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.PATIENT)
+  async getHistory(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Param('patientId', new ParseUUIDPipe()) patientId: string,
+    @CurrentUser('role') role: string,
+    @CurrentUser('patient_id') patientIdOfUser: string | null,
+    @Query() query: QueryMedicationHistoryDto,
+  ) {
+    return this.medicationService.getPatientHistory(
+      tenantId,
+      patientId,
+      { role, patient_id: patientIdOfUser },
+      query.status,
+    );
   }
 }

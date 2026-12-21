@@ -478,7 +478,7 @@ describe('BillingService', () => {
       payments: [{ payment_method: 'CASH', paid_at: new Date() }],
     };
 
-    it('books a negative payment, moves the invoice to CANCELLED, and audits REFUND_INVOICE', async () => {
+    it('books a negative payment, moves the invoice to REFUNDED, and audits REFUND_INVOICE', async () => {
       mockPrisma.client.invoice.findFirst.mockResolvedValue(paidInvoice);
       const audit = (service as any).audit;
 
@@ -498,10 +498,10 @@ describe('BillingService', () => {
       const ref = mockPrisma.client.payment.create.mock.calls[0][0].data.transaction_ref;
       expect(ref).toMatch(/^REFUND-invoice-/);
 
-      // Terminal state transition, tenant-predicated.
+      // Terminal state transition (REFUNDED), tenant-predicated.
       expect(mockPrisma.client.invoice.updateMany).toHaveBeenCalledWith({
         where: { id: 'invoice-uuid-1', tenant_id: tenantId },
-        data: expect.objectContaining({ status: InvoiceStatus.CANCELLED, updated_by: userId }),
+        data: expect.objectContaining({ status: InvoiceStatus.REFUNDED, updated_by: userId }),
       });
 
       // Authoritative refund audit entry.
@@ -527,11 +527,15 @@ describe('BillingService', () => {
     });
 
     it('throws ConflictException for already cancelled/refunded invoices (re-refund protection)', async () => {
-      mockPrisma.client.invoice.findFirst.mockResolvedValue({ ...paidInvoice, status: InvoiceStatus.CANCELLED });
-      await expect(
-        service.refundInvoice(tenantId, 'invoice-uuid-1', {}, userId),
-      ).rejects.toThrow(ConflictException);
-      expect(mockPrisma.client.payment.create).not.toHaveBeenCalled();
+      // CANCELLED (administrative) and REFUNDED (cycle 8) are both terminal.
+      for (const terminal of [InvoiceStatus.CANCELLED, InvoiceStatus.REFUNDED]) {
+        mockPrisma.client.invoice.findFirst.mockResolvedValue({ ...paidInvoice, status: terminal });
+        mockPrisma.client.payment.create.mockClear();
+        await expect(
+          service.refundInvoice(tenantId, 'invoice-uuid-1', {}, userId),
+        ).rejects.toThrow(ConflictException);
+        expect(mockPrisma.client.payment.create).not.toHaveBeenCalled();
+      }
     });
 
     it('throws BadRequestException for unpaid invoices', async () => {
@@ -572,11 +576,11 @@ describe('BillingService', () => {
       expect(mockPrisma.client.payment.create).not.toHaveBeenCalled();
     });
 
-    it('treats a refund equal to the balance as FULL (CANCELLED terminal state)', async () => {
+    it('treats a refund equal to the balance as FULL (REFUNDED terminal state)', async () => {
       mockPrisma.client.invoice.findFirst.mockResolvedValue(paidInvoice);
       await service.refundInvoice(tenantId, 'invoice-uuid-1', { amount: 7500 }, userId);
       expect(mockPrisma.client.invoice.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ status: InvoiceStatus.CANCELLED }) }),
+        expect.objectContaining({ data: expect.objectContaining({ status: InvoiceStatus.REFUNDED }) }),
       );
     });
 
@@ -625,12 +629,12 @@ describe('BillingService', () => {
       });
       expect(result.meta.total).toBe(1);
 
-      // Outstanding math excludes CANCELLED invoices and is tenant-scoped.
+      // Outstanding math excludes CANCELLED and REFUNDED invoices; tenant-scoped.
       expect(mockPrisma.client.invoice.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             tenant_id: tenantId,
-            status: { notIn: [InvoiceStatus.CANCELLED] },
+            status: { notIn: [InvoiceStatus.CANCELLED, InvoiceStatus.REFUNDED] },
           }),
         }),
       );

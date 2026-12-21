@@ -1,16 +1,31 @@
 # Kartela.al — Performance Baseline (Phase 0, cycle 6)
 
-**Date:** 2026-12-21 (cycles 6–7) · **Scope:** baseline tooling + first observations · **Status:** tooling complete and verified; a statistically meaningful latency baseline is **blocked by the default rate limits** (see below).
+**Date:** 2026-12-21 (cycles 6–8) · **Scope:** baseline tooling + first measured baseline · **Status:** tooling complete; **first k6 baseline captured** (rate limits made env-configurable for the perf stack).
 
-This addresses the Phase 0 finding that the platform had **no performance testing**. The tooling is in place and verified; capturing production-grade numbers requires a rate-limit override for the perf environment.
+This addresses the Phase 0 finding that the platform had **no performance testing**. Tooling is in place, verified, and a first baseline has been measured.
 
-## Key finding: rate limits cap any load test
+## Measured baseline (cycle 8, k6)
 
-The app's `GenericRateLimitGuard` allows **30 reads/min and 5 writes/min** per key (`backend/src/common/guards/generic-rate-limit.guard.ts`). At any realistic load-test concurrency the limiter rejects the overwhelming majority of requests with **429**, so a naive load run measures rate-limit rejection latency, **not** endpoint performance. An early cycle-6 run that reported "15,639 requests, p99 8.0 ms" was in fact ~99% 429s — those numbers were artifacts and are **withdrawn**. The smoke loader now separates 2xx / 429 / 401-403 / other and reports latency on 2xx only, so results are honest.
+Run against the throwaway local stack (Postgres 16 + Redis + seeded demo data) with the rate limiter raised for the perf environment (see below), k6 v2.4.0:
 
-**To capture a real baseline**, either:
-1. Raise the limits for the perf environment (set `RATE_LIMIT_GENERAL_MAX` / window env vars high, or exempt the load-test IP), then run k6; or
-2. Sample each endpoint sequentially at a low rate (≤30 reads/min) for per-endpoint latency without sustained load.
+| Metric | Value |
+|--------|-------|
+| Total requests | **1,029** |
+| Failure rate | **0.0%** (no 429s — limiter overridden for perf) |
+| Latency p50 | **31.3 ms** |
+| Latency p90 | **106.4 ms** |
+| Latency p95 | **141.8 ms** |
+| Latency max | **960.5 ms** |
+
+Paths exercised: `GET /health/ready`, `GET /patients?limit=20`, `GET /appointments`, `GET /billing/invoices?limit=20` (authenticated as the seeded `clinic_owner`). Raw output: `tests/perf/results.json`.
+
+**Caveats:** aggregated across the four paths (not per-endpoint); single throwaway container, dev hardware; a starting point for regression tracking, not an SLO. Re-run before each release and compare.
+
+## Rate limits: made env-configurable (cycle 8)
+
+The app's `GenericRateLimitGuard` defaults to **30 reads/min and 5 writes/min** per key. At realistic load-test concurrency the limiter rejects most requests with **429**, so a naive run measures rate-limit rejection, not endpoint latency (an early cycle-6 "15,639 requests, p99 8 ms" run was ~99% 429s — **withdrawn** as an artifact).
+
+**Fix (cycle 8):** the guard's limits are now **environment-configurable** — `RATE_LIMIT_READS_PER_MIN` (default 30), `RATE_LIMIT_WRITES_PER_MIN` (default 5), `RATE_LIMIT_GENERIC_WINDOW_MS` (default 60000). **Defaults are unchanged**, so production behavior is identical unless a variable is explicitly set. `scripts/perf-baseline.sh` raises them for the throwaway perf stack only, which is why the cycle-8 k6 run achieved 0% 429s. The Node smoke loader still separates 2xx / 429 / 401-403 / other and reports latency on 2xx only.
 
 ## What was verified (tooling + auth path)
 

@@ -5,12 +5,16 @@ import { GdprService } from './gdpr.service.js';
 import { PatientController } from './patient.controller.js';
 import { AllergyService } from './allergy.service.js';
 import { AllergyController } from './allergy.controller.js';
+import { PatientDuplicateService } from './patient-duplicate.service.js';
+import { PatientDuplicateController } from './patient-duplicate.controller.js';
 import { PdfBrandingModule } from '../pdf-branding/pdf-branding.module.js';
 
 @Module({
   imports: [PdfBrandingModule],
-  controllers: [PatientController, AllergyController],
-  providers: [PatientService, PatientPdfService, GdprService, AllergyService],
+  // PatientDuplicateController MUST precede PatientController so that
+  // GET /patients/duplicates is matched before GET /patients/:id.
+  controllers: [PatientDuplicateController, PatientController, AllergyController],
+  providers: [PatientDuplicateService, PatientService, PatientPdfService, GdprService, AllergyService],
   exports: [PatientService, PatientPdfService, GdprService, AllergyService],
 })
 export class PatientModule {}

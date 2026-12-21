@@ -63,11 +63,37 @@ export PRESCRIPTION_SIGNING_KEY=perf-baseline-prescription-key
 export MFA_ENCRYPTION_KEY=perf-baseline-mfa-key-32bytes-long
 export FRONTEND_ORIGIN=http://localhost:3000
 
+# Raise ALL rate limits for this THROWAWAY perf stack only, so the baseline
+# measures endpoint latency instead of 429 rejections. These exports live in
+# this script's environment (and the backend process it starts) - production
+# is unaffected: code defaults remain 30 reads / 5 writes per minute (generic
+# guard) and 200 requests / 15 min (app-level express-rate-limit).
+export RATE_LIMIT_READS_PER_MIN="${RATE_LIMIT_READS_PER_MIN:-100000}"
+export RATE_LIMIT_WRITES_PER_MIN="${RATE_LIMIT_WRITES_PER_MIN:-100000}"
+export RATE_LIMIT_GENERAL_MAX="${RATE_LIMIT_GENERAL_MAX:-100000}"
+export RATE_LIMIT_AUTH_MAX="${RATE_LIMIT_AUTH_MAX:-1000}"
+
 log "Applying migrations..."
 npx prisma migrate deploy --schema=prisma/schema.prisma
 
 log "Seeding demo data..."
 npm run seed --prefix backend 2>&1 | tail -3 || log "seed reported an error (continuing)"
+
+# The demo account seed does not create Plan rows, but SubscriptionGuard
+# 403s any @RequireFeature route (e.g. /billing/*) when the tenant's plan is
+# missing. Insert a demo PRO plan into the THROWAWAY perf DB so feature-gated
+# baseline paths are measurable. Idempotent (upsert on plan name).
+log "Seeding demo PRO plan (needed by SubscriptionGuard)..."
+docker exec -i "$PG_CONTAINER" psql -U postgres -d "$PERF_DB" -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
+INSERT INTO plans (id, name, display_name_sq, display_name_en, price_monthly, price_yearly, max_users, max_patients, max_storage_mb, features, is_active, sort_order, created_at, updated_at)
+VALUES (
+  'f11eb4cd-9f76-4d2a-8d1c-dfdf42b0a900', 'PRO', 'Profesional', 'Professional',
+  4900, 49000, 50, 10000, 5120,
+  '{"billing": true, "ai_assist": true, "imaging": true, "telemedicine": true, "lab": true}',
+  true, 1, now(), now()
+)
+ON CONFLICT (name) DO UPDATE SET features = EXCLUDED.features;
+SQL
 
 log "Building backend..."
 npm run build --prefix backend >/dev/null 2>&1 || { echo "backend build failed"; exit 1; }

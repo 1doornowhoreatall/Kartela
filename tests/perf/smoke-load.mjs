@@ -50,9 +50,9 @@ async function hit(path, token) {
   try {
     const res = await fetch(BASE + path, { headers });
     const ms = performance.now() - t0;
-    return { ok: res.status >= 200 && res.status < 300, ms, status: res.status };
+    return { ok: res.status >= 200 && res.status < 300, ms, status: res.status, path };
   } catch (e) {
-    return { ok: false, ms: performance.now() - t0, status: 0 };
+    return { ok: false, ms: performance.now() - t0, status: 0, path };
   }
 }
 
@@ -60,6 +60,31 @@ function pct(sorted, p) {
   if (!sorted.length) return 0;
   const idx = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1);
   return sorted[Math.max(0, idx)];
+}
+
+// Per-path latency percentiles over 2xx samples. k6's JSON summary does not
+// expose p(99) (only p(90)/p(95) are computed), so this loader is the source
+// of record for per-endpoint p99 in the documented baseline.
+function perPathStats(results) {
+  const byPath = new Map();
+  for (const r of results) {
+    const key = r.path || 'unknown';
+    if (!byPath.has(key)) byPath.set(key, []);
+    if (r.status >= 200 && r.status < 300) byPath.get(key).push(r.ms);
+  }
+  const lines = [];
+  for (const [key, samples] of byPath) {
+    const sorted = samples.sort((a, b) => a - b);
+    const n = results.filter((r) => (r.path || 'unknown') === key).length;
+    lines.push(
+      key.padEnd(26) + ' n=' + String(n).padStart(5) + ' (2xx: ' + sorted.length + ')' +
+      '  p50=' + (sorted.length ? pct(sorted, 50).toFixed(1) : '?') + 'ms' +
+      '  p95=' + (sorted.length ? pct(sorted, 95).toFixed(1) : '?') + 'ms' +
+      '  p99=' + (sorted.length ? pct(sorted, 99).toFixed(1) : '?') + 'ms' +
+      '  avg=' + (sorted.length ? (sorted.reduce((a, b) => a + b, 0) / sorted.length).toFixed(1) : '?') + 'ms',
+    );
+  }
+  return lines;
 }
 
 const token = await login();
@@ -95,6 +120,8 @@ console.log('429 rate-lim:  ' + rateLimited.length + '  (' + ((rateLimited.lengt
 console.log('401/403 auth:  ' + unauthorized.length);
 console.log('other:         ' + other.length);
 console.log('2xx latency p50/p95/p99 (ms): ' + (okLat.length ? pct(okLat, 50).toFixed(1) + ' / ' + pct(okLat, 95).toFixed(1) + ' / ' + pct(okLat, 99).toFixed(1) : 'n/a'));
+console.log('per-path (2xx only):');
+for (const line of perPathStats(results)) console.log('  ' + line);
 console.log('paths:         ' + paths.join(', '));
 if (rateLimited.length > ok.length) {
   console.log('NOTE: rate-limiter dominated this run — lower SMOKE_VUS / raise SMOKE_DELAY_MS for a latency baseline.');
