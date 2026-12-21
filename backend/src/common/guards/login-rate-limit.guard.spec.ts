@@ -56,6 +56,55 @@ class FakeRedis {
     return chain;
   }
 
+  async eval(script: string, numKeys: number, ...args: any[]): Promise<any> {
+    this.commands.push('EVAL');
+    const keys = args.slice(0, numKeys);
+    const argv = args.slice(numKeys);
+    const increment = (key: string, seconds: number) => {
+      const counter = this.counters.get(key) || { value: 0 };
+      counter.value += 1;
+      if (seconds > 0 && !counter.expiresAt) counter.expiresAt = Date.now() + seconds * 1000;
+      this.counters.set(key, counter);
+      this.commands.push('INCR', 'EXPIRE');
+      return counter.value;
+    };
+    const ttl = (key: string) => {
+      const counter = this.counters.get(key);
+      if (!counter) return -2;
+      if (!counter.expiresAt) return -1;
+      return Math.max(0, Math.ceil((counter.expiresAt - Date.now()) / 1000));
+    };
+
+    if (script.includes('LOGIN_RESERVE')) {
+      const [reservationKey, epochKey, failureKey] = keys;
+      const count = increment(reservationKey, argv[0]);
+      const epoch = this.counters.get(epochKey)?.value || 0;
+      const failures = this.counters.get(failureKey)?.value || 0;
+      const limited = failures >= argv[1] || count > argv[1];
+      return [limited ? 0 : 1, ttl(reservationKey), epoch];
+    }
+
+    if (script.includes('LOGIN_RECORD')) {
+      const [failureKey, epochKey] = keys;
+      const expected = argv[0];
+      const current = String(this.counters.get(epochKey)?.value || 0);
+      if (expected !== '' && current !== expected) return [0, 0];
+      const count = increment(failureKey, argv[1]);
+      return [count, ttl(failureKey)];
+    }
+
+    if (script.includes('LOGIN_CLEAR')) {
+      const [epochKey, reservationKey, failureKey] = keys;
+      const nextEpoch = increment(epochKey, 0);
+      this.counters.delete(reservationKey);
+      this.counters.delete(failureKey);
+      this.commands.push('DEL');
+      return nextEpoch;
+    }
+
+    throw new Error('Unknown fake Redis script');
+  }
+
   async del(...keys: string[]): Promise<number> {
     this.commands.push('DEL');
     let deleted = 0;
@@ -142,6 +191,25 @@ describe('LoginRateLimitGuard', () => {
     }
     await expect(guard.recordFailedAttempt('203.0.113.10', 'person@example.com')).resolves.toBeUndefined();
     expect((redisService as any).logger.warn).toHaveBeenCalled();
+  });
+
+  it('caps parallel reservations atomically and ignores stale failures after success', async () => {
+    const reservations = await Promise.all(
+      Array.from({ length: 20 }, () => redisService.reserveLoginAttempt('person@example.com')),
+    );
+    expect(reservations.filter((r) => r.allowed)).toHaveLength(LOGIN_ACCOUNT_MAX_FAILURES);
+    expect(reservations.some((r) => !r.allowed)).toBe(true);
+
+    const oldest = reservations.find((r) => r.allowed)!;
+    await redisService.clearLoginFailures('person@example.com');
+    // A late failure from the pre-success attempt must not re-lock the account.
+    await redisService.recordLoginFailure('person@example.com', oldest.epoch);
+    const status = await redisService.getLoginAccountStatus('person@example.com');
+    expect(status.allowed).toBe(true);
+
+    const next = await redisService.reserveLoginAttempt('person@example.com');
+    expect(next.allowed).toBe(true);
+    expect(next.epoch).toBeGreaterThan(oldest.epoch);
   });
 });
 

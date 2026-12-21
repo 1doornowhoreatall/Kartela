@@ -1032,7 +1032,8 @@
     "PAID": "Paguar",
     "OVERDUE": "Vonuar",
     "SCHEDULED": "Planifikuar",
-    "IN_PROGRESS": "Në proces"
+    "IN_PROGRESS": "Në proces",
+    "FINALIZED": "Finalizuar"
   },
   "patient_file": {
     "gender": "Gjinia",
@@ -1606,7 +1607,29 @@
       "next": "Para",
       "showing": "Duke shfaqur",
       "of": "nga",
-      "page": "Faqja"
+      "page": "Faqja",
+      "search_subtitle": "Kërko aktivitetin e platformës dhe klinikës në gjithë regjistrin e auditimit.",
+      "events_count": "{{count}} ngjarje",
+      "all_clinics": "Të gjitha klinikat dhe ngjarjet në nivel platforme",
+      "actor_type": "Lloji i aktorit",
+      "actor_clinic_user": "Përdorues i klinikës",
+      "actor_platform_admin": "Administrator i platformës",
+      "actor_id_optional": "ID e aktorit (opsionale)",
+      "from": "Nga",
+      "to_inclusive": "Deri më (përfshirëse)",
+      "events_per_page": "Ngjarje për faqe",
+      "clear_filters": "Pastro filtrat",
+      "apply_filters": "Apliko filtrat",
+      "no_events_filtered": "Asnjë ngjarje auditimi nuk përputhet me këto filtra",
+      "no_events": "Ende nuk ka ngjarje auditimi",
+      "no_events_filtered_desc": "Provoni një interval më të gjerë datash ose pastroni një ose më shumë filtra.",
+      "no_events_desc": "Aktiviteti i ri i platformës dhe klinikës do të shfaqet këtu.",
+      "actor": "Aktori",
+      "platform_admin": "Administrator i platformës",
+      "platform_wide": "Në gjithë platformën",
+      "previous": "Prapa",
+      "page_of": "Faqja {{page}} nga {{total}}",
+      "showing_range": "Duke shfaqur {{first}}–{{last}} nga {{total}}"
     },
     "blog": {
       "category": "Kategoria",

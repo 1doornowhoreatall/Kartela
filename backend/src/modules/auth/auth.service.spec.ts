@@ -65,6 +65,7 @@ describe('AuthService', () => {
       recordLoginFailure: jest.fn().mockResolvedValue({ allowed: true, retryAfter: 0 }),
       clearLoginFailures: jest.fn().mockResolvedValue(undefined),
       getLoginAccountStatus: jest.fn().mockResolvedValue({ allowed: true, retryAfter: 0 }),
+      reserveLoginAttempt: jest.fn().mockResolvedValue({ allowed: true, retryAfter: 0, epoch: 0 }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -173,7 +174,7 @@ describe('AuthService', () => {
 
       const dto: LoginDto = { identifier: 'nonexistent@clinic.al', password: 'password' };
       await expect(service.login(dto)).rejects.toThrow(UnauthorizedException);
-      expect(mockRedis.recordLoginFailure).toHaveBeenCalledWith('nonexistent@clinic.al');
+      expect(mockRedis.recordLoginFailure).toHaveBeenCalledWith('nonexistent@clinic.al', 0);
     });
 
     it('should throw UnauthorizedException for incorrect password', async () => {
@@ -186,7 +187,7 @@ describe('AuthService', () => {
 
       const dto: LoginDto = { identifier: '  Test@Clinic.AL ', password: 'WrongPassword' };
       await expect(service.login(dto)).rejects.toThrow(UnauthorizedException);
-      expect(mockRedis.recordLoginFailure).toHaveBeenCalledWith('test@clinic.al');
+      expect(mockRedis.recordLoginFailure).toHaveBeenCalledWith('test@clinic.al', 0);
     });
 
     it('should clear account failures after a successful login', async () => {
@@ -206,6 +207,16 @@ describe('AuthService', () => {
       await service.login({ identifier: 'Test@Clinic.AL', password: 'CorrectPassword' });
 
       expect(mockRedis.clearLoginFailures).toHaveBeenCalledWith('test@clinic.al');
+    });
+
+    it('rejects before user lookup when the atomic account reservation is exhausted', async () => {
+      mockRedis.reserveLoginAttempt.mockResolvedValueOnce({ allowed: false, retryAfter: 42, epoch: 0 });
+      const findUnique = jest.fn();
+      mockPrisma.runWithoutRls = jest.fn().mockImplementation((fn: any) => fn({ user: { findUnique } }));
+
+      await expect(service.login({ identifier: 'test@clinic.al', password: 'password' }))
+        .rejects.toMatchObject({ status: 429 });
+      expect(findUnique).not.toHaveBeenCalled();
     });
   });
 
@@ -230,7 +241,7 @@ describe('AuthService', () => {
 
       await expect(service.verifyMfa({ temp_token: 'valid-temp-token', code: '000000' }))
         .rejects.toThrow(UnauthorizedException);
-      expect(mockRedis.recordLoginFailure).toHaveBeenCalledWith('test@clinic.al');
+      expect(mockRedis.recordLoginFailure).toHaveBeenCalledWith('test@clinic.al', 0);
     });
   });
 

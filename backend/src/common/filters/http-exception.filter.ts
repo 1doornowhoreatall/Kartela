@@ -43,6 +43,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
       ...(requestId && { requestId }),
     };
 
+    // Preserve rate-limit metadata for service-thrown 429s (not only the
+    // guard, which sets Retry-After itself).
+    if (exceptionResponse && typeof exceptionResponse === 'object') {
+      const retryAfter = Number((exceptionResponse as Record<string, any>).retry_after);
+      if (status === HttpStatus.TOO_MANY_REQUESTS && Number.isFinite(retryAfter) && retryAfter > 0) {
+        response.setHeader('Retry-After', String(Math.ceil(retryAfter)));
+        (errorPayload as any).retry_after = Math.ceil(retryAfter);
+      }
+    }
+
     if (status === HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error(
         `[UnhandledException] ${request.method} ${request.url}`,

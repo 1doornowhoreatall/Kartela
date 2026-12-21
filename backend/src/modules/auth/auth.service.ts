@@ -190,6 +190,21 @@ export class AuthService {
   async login(dto: LoginDto) {
     // Find user by email or username
     const identifier = normalizeLoginIdentifier(dto.identifier);
+    // Reserve before user lookup/bcrypt. This closes the parallel-request race
+    // where many guesses could pass before the first failure was recorded.
+    const reservation = await this.redisService.reserveLoginAttempt(identifier);
+    if (!reservation.allowed) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.TOO_MANY_REQUESTS,
+          error: 'Too Many Requests',
+          message: `Too many login attempts. Please try again in ${reservation.retryAfter} seconds.`,
+          retry_after: reservation.retryAfter,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
     const isEmail = identifier.includes('@');
     const user = await this.prisma.runWithoutRls((tx) =>
       isEmail
@@ -198,7 +213,7 @@ export class AuthService {
     ) as AuthUser | null;
 
     if (!user || !user.is_active) {
-      await this.redisService.recordLoginFailure(identifier);
+      await this.redisService.recordLoginFailure(identifier, reservation.epoch);
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -228,7 +243,7 @@ export class AuthService {
 
     const passwordMatch = await bcrypt.compare(dto.password, user.password_hash);
     if (!passwordMatch) {
-      await this.redisService.recordLoginFailure(identifier);
+      await this.redisService.recordLoginFailure(identifier, reservation.epoch);
       const newFailedAttempts = user.failed_login_attempts + 1;
       const lockoutUntil = newFailedAttempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
 
@@ -354,14 +369,14 @@ export class AuthService {
     }
 
     const identifier = normalizeLoginIdentifier(payload.login_identifier || user.email);
-    const accountStatus = await this.redisService.getLoginAccountStatus(identifier);
-    if (!accountStatus.allowed) {
+    const reservation = await this.redisService.reserveLoginAttempt(identifier);
+    if (!reservation.allowed) {
       throw new HttpException(
         {
           statusCode: HttpStatus.TOO_MANY_REQUESTS,
           error: 'Too Many Requests',
-          message: `Too many login attempts. Please try again in ${accountStatus.retryAfter} seconds.`,
-          retry_after: accountStatus.retryAfter,
+          message: `Too many login attempts. Please try again in ${reservation.retryAfter} seconds.`,
+          retry_after: reservation.retryAfter,
         },
         HttpStatus.TOO_MANY_REQUESTS,
       );
@@ -387,7 +402,7 @@ export class AuthService {
       ).then((results) => results.findIndex((matched) => matched));
 
       if (matchIndex === -1) {
-        await this.redisService.recordLoginFailure(identifier);
+        await this.redisService.recordLoginFailure(identifier, reservation.epoch);
         throw new UnauthorizedException('Invalid MFA verification code or recovery code');
       }
 
