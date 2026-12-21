@@ -1,11 +1,13 @@
-// Kartela.al FHIR R4 — REST controller (Phase 0 cycle 6; Observation/Condition/AllergyIntolerance write slices).
+// Kartela.al FHIR R4 — REST controller (Phase 0 cycle 6; Observation/Condition/
+// AllergyIntolerance/MedicationRequest/ServiceRequest write slices).
 //
 // Emits RAW FHIR (application/fhir+json), bypassing the app's response envelope
 // via @RawResponse(). Tenant-scoped + authenticated like every module; restricted
 // to clinical staff roles (FHIR search is tenant-wide, so PATIENT is excluded).
 // Reads are unchanged; the create-only writes (POST /fhir/Observation,
-// POST /fhir/Condition, POST /fhir/AllergyIntolerance) are gated to the same
-// clinical-staff roles as the domain's vitals-write endpoint.
+// POST /fhir/Condition, POST /fhir/AllergyIntolerance, POST /fhir/MedicationRequest,
+// POST /fhir/ServiceRequest) are gated to the same clinical-staff roles as the
+// domain's vitals-write endpoint.
 
 import { Controller, Get, Post, Param, Query, Body, Header, UseInterceptors, NotFoundException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
@@ -135,6 +137,39 @@ export class FhirController {
   @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
   async createAllergyIntolerance(@Body() body: unknown) {
     return this.fhirService.createAllergyIntolerance(body);
+  }
+
+  /**
+   * Create a FHIR MedicationRequest (narrow write slice).
+   *
+   * Maps ONE inbound FHIR MedicationRequest onto the domain Prescription +
+   * PrescriptionItem models (one DRAFT prescription with one item; field
+   * mapping + validation: FhirService.createMedicationRequest) and returns the
+   * created resource re-mapped through the read mapper. Gating matches the
+   * Observation write slice. Writes are tenant-scoped and audited
+   * (FHIR_MEDICATIONREQUEST_CREATE).
+   */
+  @Post('MedicationRequest')
+  @Header('Content-Type', 'application/fhir+json')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  async createMedicationRequest(@Body() body: unknown) {
+    return this.fhirService.createMedicationRequest(body);
+  }
+
+  /**
+   * Create a FHIR ServiceRequest (narrow write slice).
+   *
+   * Maps ONE inbound FHIR ServiceRequest onto the domain LabOrder model (field
+   * mapping + validation: FhirService.createServiceRequest) and returns the
+   * created resource re-mapped through the read mapper. Gating matches the
+   * Observation write slice. Writes are tenant-scoped and audited
+   * (FHIR_SERVICEREQUEST_CREATE).
+   */
+  @Post('ServiceRequest')
+  @Header('Content-Type', 'application/fhir+json')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  async createServiceRequest(@Body() body: unknown) {
+    return this.fhirService.createServiceRequest(body);
   }
 }
 

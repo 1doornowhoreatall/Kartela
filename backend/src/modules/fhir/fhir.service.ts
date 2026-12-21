@@ -1,11 +1,14 @@
-// Kartela.al FHIR R4 — service (Phase 0 cycle 6; Observation/Condition/AllergyIntolerance write slices).
+// Kartela.al FHIR R4 — service (Phase 0 cycle 6; Observation/Condition/AllergyIntolerance/
+// MedicationRequest/ServiceRequest write slices).
 //
 // Queries the tenant-scoped Prisma client (this.prisma.client.*) and maps domain
 // rows to FHIR resources via the pure mappers. Every query is tenant_id-predicated
 // (defense in depth on top of RLS). Reads are read-only (no update/delete); the
 // write slices are create-only: Observation -> VitalSign, Condition -> Diagnosis,
-// AllergyIntolerance -> Allergy (see createObservation / createCondition /
-// createAllergyIntolerance below), tenant-scoped and audited.
+// AllergyIntolerance -> Allergy, MedicationRequest -> Prescription +
+// PrescriptionItem, ServiceRequest -> LabOrder (see createObservation /
+// createCondition / createAllergyIntolerance / createMedicationRequest /
+// createServiceRequest below), tenant-scoped and audited.
 
 import { Injectable, NotFoundException, BadRequestException, InternalServerErrorException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -21,6 +24,8 @@ import {
 import {
   FhirResource, SupportedResource, ObservationWriteInput, VitalSignRow,
   ConditionWriteInput, AllergyIntoleranceWriteInput, DiagnosisRow, AllergyRow,
+  MedicationRequestWriteInput, ServiceRequestWriteInput,
+  PrescriptionItemRow, LabOrderRow,
 } from './fhir.types.js';
 
 // ── Condition / AllergyIntolerance write registries (FHIR write slice) ──────
@@ -543,6 +548,205 @@ export class FhirService {
     return mapAllergyIntolerance(row);
   }
 
+  // ── Write slice: MedicationRequest create ─────────────────────────────
+  //
+  // POST /fhir/MedicationRequest maps ONE inbound FHIR MedicationRequest onto
+  // the domain Prescription + PrescriptionItem models. The READ mapper maps
+  // each prescription ITEM to one MedicationRequest, so this slice creates one
+  // DRAFT prescription with exactly one item — mirroring the domain create
+  // path (PrescriptionService.create), minus the finalization workflow and
+  // digital signature this create-only slice does not cover. Field mapping
+  // (inbound FHIR -> domain):
+  //
+  //   status            required; only 'draft' is accepted. The domain's own
+  //                     create path produces DRAFT prescriptions; 'active'
+  //                     (FINALIZED) / 'cancelled' are lifecycle states owned by
+  //                     the prescription module's workflows and are rejected
+  //                     (400) rather than coerced.
+  //   intent            required; only 'order' (the domain creates orders and
+  //                     the read mapper always emits 'order').
+  //   medicationCodeableConcept  required; text (else the first non-empty
+  //                     coding display) -> prescription_items.medication_name.
+  //   subject           required; 'Patient/<id>' resolved WITHIN THE CURRENT
+  //                     TENANT. Unknown and cross-tenant ids are both 404 (a
+  //                     miss never reveals existence across tenants).
+  //   requester         the prescribing doctor is attributed to the
+  //                     authenticated user (like the domain create path); an
+  //                     inbound requester reference must name the same user
+  //                     (rejected otherwise, never silently overridden).
+  //   dosageInstruction required; exactly ONE entry. text -> dosage;
+  //                     timing.repeat { frequency, period, periodUnit } ->
+  //                     frequency (composed text) + duration_days (period;
+  //                     periodUnit must be 'd' — daily intervals only, no unit
+  //                     conversion). The domain item requires all three
+  //                     columns, so missing timing data is rejected (400).
+  //   authoredOn        -> prescriptions.created_at; defaults to now when absent.
+  //   id/meta/...       ignored — the server assigns the row ids (uuid).
+  //
+  // The created rows are re-mapped through the READ mapper
+  // (mapMedicationRequest) so the 201 response is a valid FHIR
+  // MedicationRequest with the canonical item id, and the write is audited
+  // as FHIR_MEDICATIONREQUEST_CREATE (target prescription_items), following
+  // the EmrService convention of service-managed audit entries.
+
+  async createMedicationRequest(input: unknown): Promise<FhirResource> {
+    const tenantId = this.tenantId();
+    const parsed = this.parseMedicationRequestInput(input);
+
+    // Resolve the subject Patient within the current tenant (tenant_id is
+    // predicated explicitly; RLS is the second line of defense).
+    const patient = await this.prisma.client.patient.findFirst({
+      where: { id: parsed.patientId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!patient) {
+      throw new NotFoundException('Patient not found: ' + parsed.patientId);
+    }
+
+    // The domain prescription requires a doctor; attribute it to the
+    // authenticated user (the route is gated to clinical roles).
+    const userId = TenantContext.getUserId();
+    if (!userId) {
+      throw new BadRequestException('User context is required to record a prescription (the domain prescription requires a doctor)');
+    }
+
+    // One DRAFT prescription with exactly one item (create-only slice: the
+    // finalize/cancel lifecycle stays with the prescription module).
+    const prescription = (await this.prisma.client.prescription.create({
+      data: {
+        tenant_id: tenantId, // defense in depth on top of RLS
+        patient_id: patient.id,
+        doctor_id: userId,
+        soap_note_id: null,
+        prescription_status: 'DRAFT',
+        is_cancelled: false,
+        created_by: userId,
+        ...(parsed.authoredOn ? { created_at: parsed.authoredOn } : {}),
+      } as any,
+    })) as NonNullable<PrescriptionItemRow['prescription']> & { id: string };
+    const item = (await this.prisma.client.prescriptionItem.create({
+      data: {
+        tenant_id: tenantId, // composite tenant FK: must equal the parent's
+        prescription_id: prescription.id,
+        medication_name: parsed.medicationName,
+        active_ingredient: null,
+        dosage: parsed.dosage,
+        frequency: parsed.frequency,
+        duration_days: parsed.durationDays,
+        instructions: null,
+      } as any,
+    })) as PrescriptionItemRow;
+
+    // Audit the write (service-managed, EmrService convention). AuditService.log
+    // swallows its own failures, so this can never break the clinical request.
+    await this.audit.log({
+      tenantId,
+      userId,
+      action: 'FHIR_MEDICATIONREQUEST_CREATE',
+      targetTable: 'prescription_items',
+      targetId: item.id,
+      newValue: {
+        patient_id: parsed.patientId,
+        prescription_id: prescription.id,
+        medication_name: parsed.medicationName,
+        dosage: parsed.dosage,
+        frequency: parsed.frequency,
+        duration_days: parsed.durationDays,
+      },
+    });
+
+    // Reuse the READ mapper so the response is a valid FHIR MedicationRequest.
+    return mapMedicationRequest({ ...item, prescription } as PrescriptionItemRow);
+  }
+
+  // ── Write slice: ServiceRequest create ───────────────────────────────
+  //
+  // POST /fhir/ServiceRequest maps ONE inbound FHIR ServiceRequest onto the
+  // domain LabOrder model, mirroring LabService.createOrder's initial state.
+  // Field mapping (inbound FHIR -> domain):
+  //
+  //   status            required; only 'active' is accepted — the domain
+  //                     creates orders in the ORDERED state (which the read
+  //                     mapper reports as 'active'); the other lifecycle
+  //                     states (draft/on-hold/cancelled/completed/...
+  //                     entered-in-error/...) cannot be created and are
+  //                     rejected (400), never coerced.
+  //   intent            required; only 'order' (the domain creates orders).
+  //   code              optional; text (else the first coding display) ->
+  //                     lab_orders.notes free text (the READ mapper emits
+  //                     code.text = notes || 'Laboratory order'). Absent code
+  //                     leaves notes null. The domain's structured LabResult
+  //                     tests have no FHIR ServiceRequest target in this
+  //                     slice, so the created order has no result rows until
+  //                     the lab module records them.
+  //   subject           required; 'Patient/<id>' resolved WITHIN THE CURRENT
+  //                     TENANT. Unknown and cross-tenant ids are both 404 (a
+  //                     miss never reveals existence across tenants).
+  //   requester         the ordering clinician is attributed to the
+  //                     authenticated user; an inbound requester reference
+  //                     must name the same user (rejected otherwise).
+  //   authoredOn        -> lab_orders.created_at; defaults to now when absent.
+  //   category/occurrence[x]/...  no domain column in this slice; ignored
+  //                     (optional elements with no target).
+  //   id/meta/...       ignored — the server assigns the row id (uuid).
+  //
+  // The created row is re-mapped through the READ mapper (mapServiceRequest)
+  // so the 201 response is a valid FHIR ServiceRequest with the canonical row
+  // id, and the write is audited as FHIR_SERVICEREQUEST_CREATE (target
+  // lab_orders), following the EmrService convention of service-managed
+  // audit entries.
+
+  async createServiceRequest(input: unknown): Promise<FhirResource> {
+    const tenantId = this.tenantId();
+    const parsed = this.parseServiceRequestInput(input);
+
+    // Resolve the subject Patient within the current tenant (tenant_id is
+    // predicated explicitly; RLS is the second line of defense).
+    const patient = await this.prisma.client.patient.findFirst({
+      where: { id: parsed.patientId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!patient) {
+      throw new NotFoundException('Patient not found: ' + parsed.patientId);
+    }
+
+    // The domain lab order requires an ordering clinician; attribute it to
+    // the authenticated user (the route is gated to clinical roles).
+    const userId = TenantContext.getUserId();
+    if (!userId) {
+      throw new BadRequestException('User context is required to record a laboratory order (the domain order requires an ordering clinician)');
+    }
+
+    const row = (await this.prisma.client.labOrder.create({
+      data: {
+        tenant_id: tenantId, // defense in depth on top of RLS
+        patient_id: patient.id,
+        appointment_id: null,
+        ordered_by_id: userId,
+        status: 'ORDERED',
+        notes: parsed.notes,
+        ...(parsed.authoredOn ? { created_at: parsed.authoredOn } : {}),
+      } as any,
+    })) as LabOrderRow;
+
+    // Audit the write (service-managed, EmrService convention).
+    await this.audit.log({
+      tenantId,
+      userId,
+      action: 'FHIR_SERVICEREQUEST_CREATE',
+      targetTable: 'lab_orders',
+      targetId: row.id,
+      newValue: {
+        patient_id: parsed.patientId,
+        notes: parsed.notes,
+        status: 'ORDERED',
+      },
+    });
+
+    // Reuse the read mapper so the response is a valid FHIR ServiceRequest.
+    return mapServiceRequest(row);
+  }
+
   /**
    * Validates an untrusted inbound FHIR Observation body and maps it onto the
    * domain write target. Never trusts the body: every accepted field is
@@ -994,5 +1198,225 @@ export class FhirService {
       throw new BadRequestException('recordedDate is not a valid datetime: ' + raw);
     }
     return d;
+  }
+
+  // ── MedicationRequest / ServiceRequest write-slice parsers ────────────
+  // Same validation philosophy as the other write slices: every accepted field
+  // is type- and value-checked, and anything the slice cannot represent is
+  // rejected with 400 rather than silently dropped or coerced.
+
+  private parseMedicationRequestInput(input: unknown): MedicationRequestWriteInput {
+    if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+      throw new BadRequestException('Body must be a FHIR MedicationRequest JSON object');
+    }
+    const body = input as Record<string, unknown>;
+
+    if (body.resourceType !== 'MedicationRequest') {
+      throw new BadRequestException("resourceType must be 'MedicationRequest'");
+    }
+
+    // status: required; only 'draft' is creatable — finalized/cancelled are
+    // lifecycle states owned by the prescription module's workflows.
+    if (body.status === undefined || body.status === null) {
+      throw new BadRequestException('status is required');
+    }
+    if (body.status !== 'draft') {
+      throw new BadRequestException(
+        "status must be 'draft' (this create-only slice creates DRAFT prescriptions; 'active'/'cancelled'/'on-hold'/'entered-in-error'/'stopped' are lifecycle states that cannot be created here)",
+      );
+    }
+
+    // intent: required; only 'order' (the domain creates orders and the read
+    // mapper always emits 'order').
+    if (body.intent === undefined || body.intent === null) {
+      throw new BadRequestException('intent is required');
+    }
+    if (body.intent !== 'order') {
+      throw new BadRequestException("intent must be 'order' (the domain prescription model represents orders only)");
+    }
+
+    const medicationName = this.parseMedicationName(body.medicationCodeableConcept);
+    const patientId = this.parsePatientReference(body.subject, 'subject');
+    this.assertRequesterIsAuthenticatedUser(body.requester);
+    const dosage = this.parseDosageInstruction(body.dosageInstruction);
+    const authoredOn = this.parseAuthoredOn(body);
+
+    return {
+      patientId,
+      medicationName,
+      dosage: dosage.dosage,
+      frequency: dosage.frequency,
+      durationDays: dosage.durationDays,
+      authoredOn,
+    };
+  }
+
+  private parseServiceRequestInput(input: unknown): ServiceRequestWriteInput {
+    if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+      throw new BadRequestException('Body must be a FHIR ServiceRequest JSON object');
+    }
+    const body = input as Record<string, unknown>;
+
+    if (body.resourceType !== 'ServiceRequest') {
+      throw new BadRequestException("resourceType must be 'ServiceRequest'");
+    }
+
+    // status: required; only 'active' is creatable — the domain creates orders
+    // in the ORDERED state (which the read mapper reports as 'active'); the
+    // other lifecycle states cannot be created.
+    if (body.status === undefined || body.status === null) {
+      throw new BadRequestException('status is required');
+    }
+    if (body.status !== 'active') {
+      throw new BadRequestException(
+        "status must be 'active' (this create-only slice creates orders in the domain ORDERED state; 'draft'/'on-hold'/'cancelled'/'completed'/'entered-in-error'/'revoked'/'stopped' cannot be created here)",
+      );
+    }
+
+    // intent: required; only 'order' (the domain creates orders).
+    if (body.intent === undefined || body.intent === null) {
+      throw new BadRequestException('intent is required');
+    }
+    if (body.intent !== 'order') {
+      throw new BadRequestException("intent must be 'order' (the domain laboratory-order model represents orders only)");
+    }
+
+    const patientId = this.parsePatientReference(body.subject, 'subject');
+    this.assertRequesterIsAuthenticatedUser(body.requester);
+    const notes = this.parseServiceRequestCode(body.code);
+    const authoredOn = this.parseAuthoredOn(body);
+
+    return { patientId, notes, authoredOn };
+  }
+
+  /** medicationCodeableConcept -> domain medication_name (text, else coding display). */
+  private parseMedicationName(concept: unknown): string {
+    if (typeof concept !== 'object' || concept === null) {
+      throw new BadRequestException('medicationCodeableConcept is required (CodeableConcept)');
+    }
+    const c = concept as Record<string, unknown>;
+    if (typeof c.text === 'string' && c.text.trim()) {
+      return c.text.trim();
+    }
+    const codings = c.coding;
+    if (Array.isArray(codings)) {
+      for (const coding of codings) {
+        if (typeof coding !== 'object' || coding === null) continue;
+        const display = (coding as Record<string, unknown>).display;
+        if (typeof display === 'string' && display.trim()) {
+          return display.trim();
+        }
+      }
+    }
+    throw new BadRequestException('medicationCodeableConcept.text (or coding[].display) is required as the medication name');
+  }
+
+  /**
+   * dosageInstruction -> domain dosage + frequency + duration_days. The domain
+   * prescription item requires all three columns, so the slice requires a
+   * single entry with text + timing.repeat; multiple entries have no domain
+   * target within one MedicationRequest and are rejected.
+   */
+  private parseDosageInstruction(di: unknown): { dosage: string; frequency: string; durationDays: number } {
+    if (!Array.isArray(di) || di.length === 0) {
+      throw new BadRequestException('dosageInstruction is required (the domain prescription item requires dosage, frequency and duration)');
+    }
+    if (di.length > 1) {
+      throw new BadRequestException('this FHIR slice supports exactly one dosageInstruction entry (one MedicationRequest maps to one prescription item)');
+    }
+    const entry = di[0];
+    if (typeof entry !== 'object' || entry === null) {
+      throw new BadRequestException('dosageInstruction entries must be objects');
+    }
+    const e = entry as Record<string, unknown>;
+    if (typeof e.text !== 'string' || !e.text.trim()) {
+      throw new BadRequestException('dosageInstruction[0].text is required (the domain dosage column is free text)');
+    }
+    const dosage = e.text.trim();
+
+    if (typeof e.timing !== 'object' || e.timing === null) {
+      throw new BadRequestException('dosageInstruction[0].timing is required (the domain requires frequency and duration; send timing.repeat with frequency/period/periodUnit)');
+    }
+    const timing = e.timing as Record<string, unknown>;
+    if (typeof timing.repeat !== 'object' || timing.repeat === null) {
+      throw new BadRequestException('dosageInstruction[0].timing.repeat is required (the domain requires frequency and duration)');
+    }
+    const repeat = timing.repeat as Record<string, unknown>;
+
+    const times = repeat.frequency;
+    if (typeof times !== 'number' || !Number.isFinite(times) || times <= 0) {
+      throw new BadRequestException('dosageInstruction[0].timing.repeat.frequency must be a positive number (times per period)');
+    }
+    const period = repeat.period;
+    if (typeof period !== 'number' || !Number.isInteger(period) || period <= 0) {
+      throw new BadRequestException('dosageInstruction[0].timing.repeat.period must be a positive whole number (the domain duration_days column is an integer)');
+    }
+    if (repeat.periodUnit !== 'd') {
+      throw new BadRequestException("dosageInstruction[0].timing.repeat.periodUnit must be 'd' (this slice supports daily dosing intervals only; no unit conversion is performed)");
+    }
+    // Deterministic composition of the R4 repeat schedule into the domain's
+    // free-text frequency column (periodUnit is 'd', so period is in days).
+    const frequency = period === 1
+      ? times + ' x per day'
+      : times + ' x every ' + period + ' days';
+    return { dosage, frequency, durationDays: period };
+  }
+
+  /** code -> lab_orders.notes free text (the read mapper emits code.text). */
+  private parseServiceRequestCode(code: unknown): string | null {
+    if (code === undefined || code === null) return null;
+    if (typeof code !== 'object' || code === null) {
+      throw new BadRequestException('code must be a CodeableConcept object');
+    }
+    const c = code as Record<string, unknown>;
+    if (typeof c.text === 'string' && c.text.trim()) {
+      return c.text.trim();
+    }
+    const codings = c.coding;
+    if (Array.isArray(codings)) {
+      for (const coding of codings) {
+        if (typeof coding !== 'object' || coding === null) continue;
+        const display = (coding as Record<string, unknown>).display;
+        if (typeof display === 'string' && display.trim()) {
+          return display.trim();
+        }
+      }
+    }
+    throw new BadRequestException('code.text (or code.coding[].display) is required when code is present');
+  }
+
+  /** authoredOn -> created_at; undefined when absent. */
+  private parseAuthoredOn(body: Record<string, unknown>): Date | undefined {
+    const raw = body.authoredOn;
+    if (raw === undefined || raw === null) return undefined;
+    if (typeof raw !== 'string') {
+      throw new BadRequestException('authoredOn must be an ISO datetime string');
+    }
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) {
+      throw new BadRequestException('authoredOn is not a valid datetime: ' + raw);
+    }
+    return d;
+  }
+
+  /**
+   * requester: the prescribing/ordering clinician is attributed from the
+   * authenticated session (like the domain create paths). An inbound requester
+   * reference must therefore name the authenticated user; any other reference
+   * is rejected rather than silently overridden.
+   */
+  private assertRequesterIsAuthenticatedUser(requester: unknown): void {
+    if (requester === undefined || requester === null) return;
+    if (typeof requester !== 'object' || requester === null) {
+      throw new BadRequestException('requester must be a Practitioner reference');
+    }
+    const reference = (requester as Record<string, unknown>).reference;
+    if (typeof reference !== 'string' || !/^Practitioner\/[A-Za-z0-9_-]+$/.test(reference)) {
+      throw new BadRequestException("requester.reference must be of the form 'Practitioner/<id>'");
+    }
+    const userId = TenantContext.getUserId();
+    if (reference.slice('Practitioner/'.length) !== userId) {
+      throw new BadRequestException('requester must be the authenticated user (the prescribing/ordering clinician is attributed from the session)');
+    }
   }
 }

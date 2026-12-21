@@ -28,6 +28,8 @@ export const WRITABLE_RESOURCES: readonly SupportedResource[] = [
   'Observation',
   'Condition',
   'AllergyIntolerance',
+  'MedicationRequest',
+  'ServiceRequest',
 ];
 
 export interface FhirReference {
@@ -113,6 +115,39 @@ export interface AllergyIntoleranceWriteInput {
   * the allergen name), so this is echoed to the audit log only.
   */
   categories: string[];
+}
+
+// ── FHIR write slice: MedicationRequest create ─────────────────────────────
+// Normalized, validated form of an inbound FHIR MedicationRequest body, ready
+// to be written onto the domain Prescription + PrescriptionItem models: one
+// DRAFT prescription with exactly one item (the READ mapper maps each
+// prescription ITEM to one MedicationRequest, so one inbound resource maps to
+// one item — see FhirService.createMedicationRequest).
+export interface MedicationRequestWriteInput {
+  /** Domain patient id resolved from subject.reference ('Patient/<id>') within the current tenant. */
+  patientId: string;
+  /** prescription_items.medication_name (medicationCodeableConcept text, else coding display). */
+  medicationName: string;
+  /** prescription_items.dosage (dosageInstruction[0].text free text). */
+  dosage: string;
+  /** prescription_items.frequency (composed from dosageInstruction[0].timing.repeat). */
+  frequency: string;
+  /** prescription_items.duration_days (timing.repeat.period; periodUnit must be 'd'). */
+  durationDays: number;
+  /** created_at override from inbound authoredOn; undefined keeps the DB default (now). */
+  authoredOn?: Date;
+}
+
+// ── FHIR write slice: ServiceRequest create ────────────────────────────────
+// Normalized, validated form of an inbound FHIR ServiceRequest body, ready to
+// be written onto the domain LabOrder model (see FhirService.createServiceRequest).
+export interface ServiceRequestWriteInput {
+  /** Domain patient id resolved from subject.reference ('Patient/<id>') within the current tenant. */
+  patientId: string;
+  /** lab_orders.notes from code.text (else the first coding display); null when absent. */
+  notes: string | null;
+  /** created_at override from inbound authoredOn; undefined keeps the DB default (now). */
+  authoredOn?: Date;
 }
 
 // Domain row shapes consumed by the mappers (kept loose; Prisma rows).

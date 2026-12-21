@@ -3,6 +3,17 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 17)
+
+### Interoperability
+- **FHIR write support extended to 5 resources:** `POST /fhir/MedicationRequest` (→ Prescription + PrescriptionItem — a DRAFT prescription with one item, mirroring the domain's create convention) and `POST /fhir/ServiceRequest` (→ LabOrder, ORDERED). Strict FHIR R4 validation (status/intent/dosage/code value sets; 400 on malformed, nothing silently coerced), tenant-scoped subject resolution (unknown AND cross-tenant 404, no existence leak), role-gated (CLINIC_OWNER/DOCTOR/NURSE), audited `FHIR_MEDICATIONREQUEST_CREATE` / `FHIR_SERVICEREQUEST_CREATE`. All 12 read resources + the Observation/Condition/AllergyIntolerance writes stay byte-identical; the CapabilityStatement now advertises `create` for 5 resources. fhir suite 187/187.
+
+### Security / DevEx
+- **CSP local-dev origin configurable:** `frontend/src/middleware.ts` reads a new `DEV_API_ORIGIN` env var for the `connect-src` local-backend origin (defaults to `http://localhost:4000`). **Production CSP is byte-identical when the var is unset** (verified programmatically against the prior build); the override *replaces* — never widens — the hardcoded origin (no wildcards, no dropped directives). Documented in `.env.example`. Lets dev/E2E stacks run the backend on any port without weakening production.
+
+### Verification (cycle 17)
+- Backend **1004/1004 unit tests** (68 suites); fhir 187/187; frontend build clean. **Note:** the CI release-gate workflows (`e2e-gate`, `perf-gate`) were exercised in CI for the first time this cycle and both **FAIL** — they are wired + YAML-valid but not yet proven end-to-end; tracked as a high-priority follow-up (see the consolidated plan §24), not yet production-ready gates.
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 16)
 
 ### Clinical

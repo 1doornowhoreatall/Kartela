@@ -445,3 +445,17 @@ Incremental, non-launch-blocking code items remain tracked above (broader FHIR w
 **Integration verification (lead):** backend **945/945 unit tests** (67 suites); fresh-DB **25-migration chain zero drift**; soap_notes RLS unchanged.
 
 **Carried forward to cycle 17:** full FHIR write support (PUT/DELETE/versioning + the other 9 resources; a Condition status column + AllergyIntolerance status/category columns would let those round-trip); CSP localhost:4000 flexibility; e2e-gate first CI run confirmation; human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access). (Clinical-template rendering is now COMPLETE end-to-end: engine cycle 15 + SOAP linkage + encounter UI cycle 16.)
+
+---
+
+## 24. Cycle 17 Status (2026-12-21, seventeenth cycle — FHIR writes to 5 resources + CSP flexibility; FIRST CI RUN OF THE GATES REVEALED THEY ARE BROKEN)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| FHIR writes: MedicationRequest + ServiceRequest | fhir-write5-agent | Done — POST /fhir/MedicationRequest (-> Prescription+Item DRAFT) + POST /fhir/ServiceRequest (-> LabOrder ORDERED); strict R4 validation, tenant-scoped subject (cross-tenant 404), role-gated, audited; writable resources now 5 (Observation/Condition/AllergyIntolerance/MedicationRequest/ServiceRequest); reads + prior writes byte-identical; fhir 187/187 |
+| CSP local-dev origin flexibility | csp-fix-agent | Done — frontend/src/middleware.ts reads DEV_API_ORIGIN for connect-src (default localhost:4000); production CSP byte-identical when unset (verified programmatically); override replaces-not-widens; documented in .env.example; frontend build green |
+| e2e-gate / perf-gate first CI run | lead (triggered e2e-gate via workflow_dispatch) | **BOTH GATES FAIL IN CI** — e2e-gate failed early (~3 min, job-level, no specific step; likely a service-container/setup-stage failure); perf-gate also failed (possibly CI-runner-slower threshold breach or setup). They are wired + YAML-valid but NOT yet proven end-to-end. HIGH-PRIORITY FOLLOW-UP: the 'CI release gates' reported in cycles 14-16 are not production-ready until a real run passes. |
+
+**Integration verification (lead):** backend **1004/1004 unit tests** (68 suites); fhir 187/187; frontend build clean; stray CSP verification scripts removed; working tree clean.
+
+**Carried forward to cycle 18:** **FIX THE CI RELEASE GATES (e2e-gate + perf-gate) so a real run passes — HIGH PRIORITY, they are currently broken (diagnose via the GitHub Actions logs; the e2e-gate fails at setup stage, the perf-gate may need CI-calibrated thresholds)**; full FHIR write support (PUT/DELETE/versioning + the other resources); human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access).
