@@ -1,0 +1,20 @@
+name: CI Diagnostic (minimal probe)
+
+# Temporary diagnostic: determines whether GitHub Actions jobs can run AT ALL in
+# this repo. If THIS minimal job (no services, no setup, just echo) also fails at
+# job-init with 0 steps, the cause is repo/environment-level (runner provisioning
+# or repo Actions configuration), NOT workflow content. Triggered manually.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe job-init + runner
+        run: |
+          echo "JOB-INIT-PROBE-OK: the runner provisioned and a step executed"
+          echo "workspace: $PWD"
+          node --version 2>/dev/null || echo "node: not on PATH"
+          docker --version 2>/dev/null || echo "docker: not available"
