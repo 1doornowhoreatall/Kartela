@@ -15,6 +15,7 @@ describe('OdontogramController', () => {
     odontogramService = {
       getChart: jest.fn(),
       upsertTooth: jest.fn(),
+      getHistory: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -56,5 +57,18 @@ describe('OdontogramController', () => {
   it('restricts tooth writes to CLINIC_OWNER and DOCTOR', () => {
     const roles = Reflect.getMetadata(ROLES_KEY, OdontogramController.prototype.upsertTooth);
     expect(roles).toEqual([UserRole.DOCTOR, UserRole.CLINIC_OWNER]);
+  });
+
+  it('delegates history fetch to the service', async () => {
+    const user = { tenant_id: 'tenant-1', role: 'DOCTOR' };
+    await controller.getHistory(user as any, 'patient-1', '16');
+    expect(odontogramService.getHistory).toHaveBeenCalledWith('tenant-1', 'patient-1', user, '16');
+  });
+
+  it('restricts history reads to clinical roles + the patient themselves', () => {
+    const roles = Reflect.getMetadata(ROLES_KEY, OdontogramController.prototype.getHistory);
+    expect(roles).toEqual(
+      expect.arrayContaining([UserRole.DOCTOR, UserRole.NURSE, UserRole.CLINIC_OWNER, UserRole.PATIENT]),
+    );
   });
 });

@@ -1,0 +1,200 @@
+# Kartela.al — Playwright E2E CLINICAL JOURNEY REGRESSION GATE.
+#
+# Runs the EXISTING core-journey E2E specs (tests/e2e/journeys/01-auth ..
+# 05-invoice) plus their API auth setup project against a throwaway stack
+# (service-container Postgres 16 + Redis 7, built backend on :4000, built
+# Next.js frontend on :3017). A failing journey makes the Playwright run
+# exit non-zero and FAILS this job — no continue-on-error, no "|| true".
+#
+# Trigger choice (E2E in CI is heavy — NOT on every PR):
+#   - push to main            -> gate every merge to the release branch
+#   - workflow_dispatch       -> manual run / re-verification
+#   - schedule (weekly)       -> catches drift on a quiet branch too
+#     (GitHub only runs scheduled workflows from the default branch)
+#
+# Stack alignment (read before changing ports):
+#   - frontend/src/middleware.ts CSP hardcodes http://localhost:4000 as the
+#     only plain-http cross-origin API the browser may call (connect-src),
+#     so the backend MUST run on port 4000.
+#   - The frontend runs on :3017 (same as the local harness defaults in
+#     tests/e2e/run-local.mjs); FRONTEND_ORIGIN=http://localhost:3017 is
+#     whitelisted by the backend CORS config for the journey origin.
+#   - NEXT_PUBLIC_API_URL is inlined by Next.js at BUILD time, so it is set
+#     in the job env before `next build` (frontend/src/lib/api-client.ts).
+#   - NODE_ENV=development mirrors the proven local stack
+#     (scripts/e2e-local-stack.ps1): auth cookies are then non-Secure and
+#     CORS additionally allows localhost:3000/127.0.0.1:3000.
+#
+# Rate limits are raised for THIS job only (RATE_LIMIT_* env), same overrides
+# the local stack and perf gate use — journeys make many rapid API calls.
+#
+# Docs: docs/E2E_CI.md; local run: tests/e2e/README.md.
+name: Kartela E2E Journey Gate (Playwright)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '30 3 * * 0'  # weekly, Sunday 03:30 UTC (default branch only;
+                          # offset from the 03:00 perf gate)
+
+concurrency:
+  group: e2e-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-gate:
+    name: Playwright clinical journey gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kartela
+          POSTGRES_PASSWORD: kartela_ci
+          POSTGRES_DB: kartela_emr
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U kartela -d kartela_emr"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # NODE_ENV=development mirrors scripts/e2e-local-stack.ps1 (proven
+      # local journey runs): auth cookies stay non-Secure and the backend
+      # CORS allowlist is permissive for localhost origins.
+      NODE_ENV: development
+      DATABASE_URL: postgresql://kartela:kartela_ci@localhost:5432/kartela_emr?schema=public
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ""
+      REDIS_URL: redis://localhost:6379
+      PORT: 4000
+      JWT_SECRET: e2e-ci-jwt-secret-change-me
+      REFRESH_JWT_SECRET: e2e-ci-refresh-secret-change-me
+      ADMIN_JWT_SECRET: e2e-ci-admin-secret-change-me
+      PRESCRIPTION_SIGNING_KEY: e2e-ci-prescription-signing-key
+      MFA_ENCRYPTION_KEY: e2e-ci-mfa-encryption-key-32bytes-long
+      # CSP in frontend/src/middleware.ts only allows http://localhost:4000
+      # as a plain-http cross-origin API — backend must stay on :4000.
+      FRONTEND_ORIGIN: http://localhost:3017
+      APP_DOMAIN: localhost
+      GOOGLE_CLIENT_ID: ci-google-client-id
+      # Baked into the client bundle by `next build` (api-client.ts reads it
+      # at build time); must match the backend port for the CSP connect-src.
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Journey targets for tests/e2e/run-local.mjs (same defaults it uses).
+      PLAYWRIGHT_BASE_URL: http://localhost:3017
+      PLAYWRIGHT_API_URL: http://localhost:4000/api/v1
+      # --- Rate-limit overrides for THIS job only (same as the local E2E
+      # stack). Journeys fire many rapid API calls; production defaults
+      # (30 reads / 5 writes per min) are unchanged everywhere else.
+      RATE_LIMIT_READS_PER_MIN: 100000
+      RATE_LIMIT_WRITES_PER_MIN: 100000
+      RATE_LIMIT_GENERAL_MAX: 100000
+      RATE_LIMIT_AUTH_MAX: 1000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Install root dependencies (Playwright + prisma CLI)
+        run: npm ci
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+      - name: Generate Prisma client
+        run: npm run prisma:generate --prefix backend
+      - name: Apply migrations
+        run: npx prisma migrate deploy --schema=prisma/schema.prisma
+      - name: Seed demo data
+        # Creates clinic_owner@kartela.al / Password123! (the credentials the
+        # journeys log in with) plus PRO plan + synthetic clinical data.
+        run: npm run seed --prefix backend
+      - name: Build backend
+        run: npm run build --prefix backend
+      - name: Start backend
+        run: |
+          nohup node backend/dist/main.js > /tmp/backend.log 2>&1 &
+          echo $! > /tmp/backend.pid
+          READY=0
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:4000/api/v1/health/ready >/dev/null 2>&1; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$READY" != "1" ]; then
+            echo "backend did not become ready on :4000"
+            tail -n 80 /tmp/backend.log || true
+            exit 1
+          fi
+          echo "Backend ready on :4000 (the CSP connect-src origin)."
+      - name: Build frontend
+        # NEXT_PUBLIC_API_URL is inlined at build time (job env above).
+        run: npm run build --prefix frontend
+      - name: Start frontend
+        run: |
+          nohup frontend/node_modules/.bin/next start -p 3017 > /tmp/frontend.log 2>&1 &
+          echo $! > /tmp/frontend.pid
+          READY=0
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:3017/login >/dev/null 2>&1; then
+              READY=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$READY" != "1" ]; then
+            echo "frontend did not become ready on :3017"
+            tail -n 80 /tmp/frontend.log || true
+            exit 1
+          fi
+          echo "Frontend ready on :3017."
+      - name: Install Playwright browsers (chromium)
+        run: npx playwright install --with-deps chromium
+      - name: Run clinical journey E2E (RELEASE GATE)
+        # Reuses the existing harness: run-local.mjs runs
+        #   playwright test --project=setup --project=journeys
+        # against PLAYWRIGHT_BASE_URL / PLAYWRIGHT_API_URL (job env).
+        # A failing journey exits non-zero and fails this job.
+        # Do NOT add continue-on-error or "|| true" here.
+        run: node tests/e2e/run-local.mjs
+      - name: Stack logs (diagnostics on failure)
+        if: failure()
+        run: |
+          echo "===== backend.log ====="
+          tail -n 120 /tmp/backend.log || true
+          echo "===== frontend.log ====="
+          tail -n 120 /tmp/frontend.log || true
+      - name: Upload Playwright report + traces
+        # playwright.config.ts uses the github + html reporters and keeps
+        # traces/screenshots on failure when CI is set (GitHub Actions sets
+        # CI=true automatically).
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-gate-playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 14

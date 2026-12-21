@@ -181,6 +181,7 @@ model Tenant {
   medications                Medication[]
   medication_administrations MedicationAdministration[]
   odontogram_entries         OdontogramEntry[]
+  odontogram_history         OdontogramHistory[]
   lab_orders                 LabOrder[]
   lab_results                LabResult[]
   imaging_orders             ImagingOrder[]
@@ -265,6 +266,7 @@ model User {
   doctor_breaks           DoctorBreak[]              @relation("DoctorBreaksRelation")
   dispensed_medications   MedicationAdministration[] @relation("DispensedMedications")
   odontogram_entries      OdontogramEntry[]          @relation("OdontogramRecordedEntries")
+  odontogram_history       OdontogramHistory[]       @relation("OdontogramHistoryChangers")
 
   @@unique([tenant_id, username])
   @@index([tenant_id])
@@ -335,6 +337,7 @@ model Patient {
   consent_signatures         ConsentSignature[]
   medication_administrations MedicationAdministration[]
   odontogram_entries         OdontogramEntry[]
+  odontogram_history         OdontogramHistory[]
   mergedInto               Patient?                   @relation("PatientMerge", fields: [merged_into_patient_id], references: [id], onDelete: SetNull)
   mergedDuplicates         Patient[]                  @relation("PatientMerge")
 
@@ -772,6 +775,33 @@ model OdontogramEntry {
   @@index([tenant_id])
   @@index([patient_id])
   @@map("odontogram_entries")
+}
+
+/// Append-only tooth-change history — the audit trail of the current-chart
+/// odontogram. Every upsert of an OdontogramEntry ALSO appends one row here
+/// capturing the new state of that tooth (condition, procedure, notes, who,
+/// when). NO @@unique: it is a log, so many rows per (tenant, patient, tooth)
+/// are expected and correct. tenant + patient CASCADE; changer User SET NULL
+/// (deleting a user must NOT erase the change history).
+model OdontogramHistory {
+  id           String   @id @default(uuid())
+  tenant_id    String
+  patient_id   String
+  tooth_number String // FDI two-digit notation, e.g. "11"
+  condition    String // condition snapshot at the time of the change
+  procedure    String? // procedure snapshot at the time of the change
+  notes        String? // notes snapshot at the time of the change
+  changed_by   String? // user id of the clinician who made the change
+  changed_at   DateTime @default(now())
+
+  tenant  Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  changer User?   @relation("OdontogramHistoryChangers", fields: [changed_by], references: [id], onDelete: SetNull)
+
+  @@index([tenant_id])
+  @@index([patient_id])
+  @@index([patient_id, tooth_number])
+  @@map("odontogram_history")
 }
 
 model LabOrder {

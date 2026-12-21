@@ -3,6 +3,17 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 14)
+
+### Clinical
+- **Append-only odontogram history:** new `OdontogramHistory` model (a change log: tooth, condition/procedure/notes snapshot, changer, timestamp — no unique constraint, many rows per tooth) + migration `20261225000000` with **RLS enabled + FORCE**. Every odontogram upsert now writes the current chart state AND appends a history row **in one transaction** (atomic). New `GET /emr/odontogram/:patientId/history` (newest-first, optional `?toothNumber=` filter, same roles as the chart read incl. PATIENT-self). Gives dentistry a full audit trail of tooth changes.
+
+### Testing / CI
+- **E2E clinical journeys wired into CI:** new `.github/workflows/e2e-gate.yml` runs the cycle-12 Playwright journeys (AUTH/PATIENT/BOOKING/SOAP-sign/INVOICE) as a regression gate on push-to-`main`, weekly, and manual (NOT every PR — it is heavy). Stands up PG+Redis service containers + backend + frontend, aligns the backend port to the CSP `connect-src` origin, seeds, runs the journeys, and **fails the job on any journey failure** (no gate masking); uploads the Playwright report on failure. Documented in `docs/E2E_CI.md`.
+
+### Verification (cycle 14)
+- Backend build clean; **833/833 unit tests** (64 suites); fresh-DB **22-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; `odontogram_history` RLS enabled+forced; e2e-gate.yml YAML-validated. (Broader FHIR write support — Condition/AllergyIntolerance — was scoped again but its agent stalled twice; carried to cycle 15.)
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 13)
 
 ### Bug fixes

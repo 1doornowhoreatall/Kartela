@@ -102,26 +102,43 @@ export class OdontogramService {
     const existing = await this.prisma.client.odontogramEntry.findUnique({ where });
 
     const recordedAt = new Date();
-    const entry = await this.prisma.client.odontogramEntry.upsert({
-      where,
-      create: {
-        tenant_id: tenantId,
-        patient_id: patientId,
-        tooth_number: toothNumber,
-        condition: dto.condition,
-        procedure: dto.procedure ?? null,
-        notes: dto.notes ?? null,
-        recorded_by: userId,
-        recorded_at: recordedAt,
-      },
-      update: {
-        condition: dto.condition,
-        procedure: dto.procedure ?? null,
-        notes: dto.notes ?? null,
-        recorded_by: userId,
-        recorded_at: recordedAt,
-      },
-    });
+    // Upsert the current chart state AND append the append-only history row in ONE
+    // transaction, so the tooth state and its audit-trail entry are written atomically
+    // (cycle 14: OdontogramHistory is the change log; many rows per tooth are expected).
+    const [entry] = await this.prisma.client.$transaction([
+      this.prisma.client.odontogramEntry.upsert({
+        where,
+        create: {
+          tenant_id: tenantId,
+          patient_id: patientId,
+          tooth_number: toothNumber,
+          condition: dto.condition,
+          procedure: dto.procedure ?? null,
+          notes: dto.notes ?? null,
+          recorded_by: userId,
+          recorded_at: recordedAt,
+        },
+        update: {
+          condition: dto.condition,
+          procedure: dto.procedure ?? null,
+          notes: dto.notes ?? null,
+          recorded_by: userId,
+          recorded_at: recordedAt,
+        },
+      }),
+      this.prisma.client.odontogramHistory.create({
+        data: {
+          tenant_id: tenantId,
+          patient_id: patientId,
+          tooth_number: toothNumber,
+          condition: dto.condition,
+          procedure: dto.procedure ?? null,
+          notes: dto.notes ?? null,
+          changed_by: userId,
+          changed_at: recordedAt,
+        },
+      }),
+    ]);
 
     await this.audit.log({
       tenantId,
@@ -148,6 +165,27 @@ export class OdontogramService {
     });
 
     return entry;
+  }
+
+  /**
+   * Append-only change history for a patient's odontogram (newest first). Optional
+   * toothNumber filter. Same role rules as the chart read (PATIENT sees only own).
+   */
+  async getHistory(tenantId: string, patientId: string, user?: any, toothNumber?: string) {
+    if (user?.role === 'PATIENT' && user?.patient_id && user.patient_id !== patientId) {
+      throw new NotFoundException('The requested record was not found');
+    }
+    await this.ensurePatientBelongsToTenant(tenantId, patientId);
+
+    const where: any = { tenant_id: tenantId, patient_id: patientId };
+    if (toothNumber) {
+      where.tooth_number = toothNumber;
+    }
+    const history = await this.prisma.client.odontogramHistory.findMany({
+      where,
+      orderBy: { changed_at: 'desc' },
+    });
+    return { patient_id: patientId, total: history.length, history };
   }
 
   private async ensurePatientBelongsToTenant(tenantId: string, patientId: string) {

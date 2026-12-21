@@ -394,3 +394,17 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **Integration verification (lead):** backend **826/826 unit tests**; frontend build clean; i18n --strict parity clean.
 
 **Carried forward to cycle 14:** broader FHIR write support (Condition/AllergyIntolerance, then PUT/DELETE/versioning + OperationOutcome); human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); append-only odontogram history; CSP localhost:4000 flexibility; wire the E2E journeys into CI (currently local-only); the remaining E2E-surfaced issues (no significance beyond the fixed search bug).
+
+---
+
+## 20. Cycle 14 Status (2026-12-21, fourteenth swarm — odontogram history + E2E-in-CI delivered by lead/agent; broader FHIR writes stalled twice and deferred)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Append-only odontogram history | lead (odontogram-history agent died pre-write; lead completed from its schema design) | Done — OdontogramHistory model + migration 20261225000000 (RLS enabled+FORCE); upsert writes chart + history atomically in one transaction; GET /emr/odontogram/:patientId/history; odontogram tests 23/23 |
+| E2E clinical journeys in CI | e2e-ci-agent2 (first attempt died in recon) | Done — .github/workflows/e2e-gate.yml (push-to-main + weekly + manual; service containers + backend + frontend; CSP/port aligned; fails on journey breach; report artifact); docs/E2E_CI.md |
+| Broader FHIR writes (Condition/AllergyIntolerance) | fhir-write3-agent | DEFERRED (2nd stall — agent died during FHIR value-set recon both times); carried to cycle 15 |
+
+**Integration verification (lead):** backend build clean; **833/833 unit tests** (64 suites); fresh-DB **22-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; odontogram_history RLS enabled+forced; e2e-gate.yml YAML-validated.
+
+**Carried forward to cycle 15:** broader FHIR write support (Condition/AllergyIntolerance — lead to implement directly given repeated agent stalls, then PUT/DELETE/versioning + OperationOutcome); CSP localhost:4000 flexibility; human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); confirm the e2e-gate's first CI run via workflow_dispatch.

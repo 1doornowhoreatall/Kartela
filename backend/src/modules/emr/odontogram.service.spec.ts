@@ -23,9 +23,16 @@ describe('OdontogramService', () => {
           findUnique: jest.fn(),
           upsert: jest.fn(),
         },
+        odontogramHistory: {
+          create: jest.fn().mockResolvedValue({ id: 'hist-uuid-1' }),
+          findMany: jest.fn(),
+        },
         patient: {
           findFirst: jest.fn(),
         },
+        // upsertTooth runs the tooth write + the append-only history write in one
+        // $transaction([...]); resolve the array so the service destructures [entry].
+        $transaction: jest.fn().mockImplementation(async (ops: any[]) => Promise.all(ops)),
       },
     };
     mockAudit = { log: jest.fn().mockResolvedValue(undefined) };
@@ -235,6 +242,80 @@ describe('OdontogramService', () => {
         service.upsertTooth(tenantId, doctorId, patientId, '16', { condition: 'CARIES' }),
       ).rejects.toThrow(NotFoundException);
       expect(mockPrisma.client.odontogramEntry.upsert).not.toHaveBeenCalled();
+    });
+
+    it('appends an append-only history row capturing the new tooth state', async () => {
+      mockPrisma.client.patient.findFirst.mockResolvedValue({ id: patientId });
+      mockPrisma.client.odontogramEntry.findUnique.mockResolvedValue(null);
+      mockPrisma.client.odontogramEntry.upsert.mockResolvedValue(upsertedEntry);
+
+      await service.upsertTooth(tenantId, doctorId, patientId, '16', {
+        condition: 'FILLED',
+        procedure: 'FILLING',
+        notes: 'Composite restoration',
+      });
+
+      expect(mockPrisma.client.odontogramHistory.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenant_id: tenantId,
+            patient_id: patientId,
+            tooth_number: '16',
+            condition: 'FILLED',
+            procedure: 'FILLING',
+            notes: 'Composite restoration',
+            changed_by: doctorId,
+          }),
+        }),
+      );
+    });
+  });
+
+  describe('getHistory', () => {
+    it('returns the append-only change log newest-first, tenant-scoped', async () => {
+      mockPrisma.client.patient.findFirst.mockResolvedValue({ id: patientId });
+      const historyRows = [
+        { id: 'h2', tooth_number: '16', condition: 'FILLED', changed_at: new Date('2026-12-02') },
+        { id: 'h1', tooth_number: '16', condition: 'CARIES', changed_at: new Date('2026-12-01') },
+      ];
+      mockPrisma.client.odontogramHistory.findMany.mockResolvedValue(historyRows);
+
+      const result = await service.getHistory(tenantId, patientId);
+
+      expect(result.total).toBe(2);
+      expect(result.history).toEqual(historyRows);
+      expect(mockPrisma.client.odontogramHistory.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: tenantId, patient_id: patientId },
+          orderBy: { changed_at: 'desc' },
+        }),
+      );
+    });
+
+    it('filters by tooth number when provided', async () => {
+      mockPrisma.client.patient.findFirst.mockResolvedValue({ id: patientId });
+      mockPrisma.client.odontogramHistory.findMany.mockResolvedValue([]);
+
+      await service.getHistory(tenantId, patientId, undefined, '16');
+
+      expect(mockPrisma.client.odontogramHistory.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: tenantId, patient_id: patientId, tooth_number: '16' },
+        }),
+      );
+    });
+
+    it('throws NotFoundException when the patient belongs to another tenant', async () => {
+      mockPrisma.client.patient.findFirst.mockResolvedValue(null);
+      await expect(service.getHistory(tenantId, patientId)).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.client.odontogramHistory.findMany).not.toHaveBeenCalled();
+    });
+
+    it('hides other patients history from the PATIENT role', async () => {
+      await expect(
+        service.getHistory(tenantId, patientId, { role: 'PATIENT', patient_id: 'other-patient' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.client.patient.findFirst).not.toHaveBeenCalled();
     });
   });
 });
