@@ -350,3 +350,17 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **Integration verification (lead):** backend build clean; **776/776 unit tests** (61 suites); fresh-DB **21-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; merge service reviewed (constraint ordering, unique collisions, 1:1 merge, transactionality, gating).
 
 **Carried forward to cycle 11:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); FHIR write operations; specialty templates (dentistry odontogram first); merge UX in the frontend (the merge endpoint exists but the dashboard has no merge UI yet — wire GET /patients/duplicates suggestions + POST /patients/merge into the patient UI); release-gate CI integration (run the k6 gate in CI, not just locally).
+
+---
+
+## 17. Cycle 11 Status (2026-12-21, eleventh swarm — all 3 agents completed)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Patient merge dashboard UI | merge-ui-agent | Done — duplicates modal (list -> merge -> result), CLINIC_OWNER merge gating, 55 sq+en i18n keys (strict parity), role-gated, friendly error handling; frontend build + i18n --strict green |
+| Dentistry odontogram (backend) | odontogram-agent | Done — OdontogramEntry (FDI notation, current-chart per tooth) + migration 20261224000000 (RLS enabled+FORCE); GET full 52-tooth chart + PUT upsert; DB CHECK + API 400 for FDI validity (CHECK verified drift-free); audited; emr+odontogram 61 tests |
+| FHIR write slice (Observation) | fhir-write-agent | Done — POST /fhir/Observation -> vital_signs, strict LOINC/UCUM validation, tenant-scoped subject resolution (cross-tenant 404), CLINIC_OWNER/DOCTOR/NURSE gate, FHIR_OBSERVATION_CREATE audit; reads byte-identical; fhir 70/70 |
+
+**Integration verification (lead):** backend build clean; **824/824 unit tests** (64 suites); frontend build clean; **i18n --strict parity clean**; fresh-DB **22-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; odontogram_entries RLS enabled+forced.
+
+**Carried forward to cycle 12:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); odontogram tooth-chart UI (frontend — constants exported for it); broader FHIR write support (Observation-grade model + per-resource create mappers + PUT/DELETE/versioning + OperationOutcome errors); release-gate CI integration (k6 gate in CI); append-only odontogram history (if needed).

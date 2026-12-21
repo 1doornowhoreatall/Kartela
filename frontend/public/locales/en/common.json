@@ -403,7 +403,72 @@
     "save_section": "Save",
     "systolic": "Systolic BP",
     "view_patient": "View Patient",
-    "weight": "Weight (kg)"
+    "weight": "Weight (kg)",
+    "duplicates": {
+      "button": "Duplicates",
+      "title": "Duplicate Patients",
+      "subtitle": "Records that likely represent the same person, grouped by matching identifiers.",
+      "load_error": "Failed to load duplicate groups",
+      "empty": "No duplicate patient groups found.",
+      "groups_found": "{{count}} duplicate groups",
+      "generated_at": "Generated {{time}}",
+      "dob": "Date of birth",
+      "suggested_primary": "Suggested survivor",
+      "merge_action": "Merge records",
+      "merge_title": "Merge duplicate records",
+      "back_to_list": "Back to duplicate groups",
+      "merge_warning": "Every appointment, vital sign, SOAP note, prescription, invoice, document and other record of the duplicate will be moved to the survivor record. The duplicate record is retired, not deleted - its history is preserved.",
+      "merge_target_label": "Survivor record (kept)",
+      "merge_source_label": "Duplicate record (merged in)",
+      "merge_reason_label": "Reason (optional)",
+      "merge_reason_placeholder": "e.g. the same person was registered twice",
+      "merge_confirm": "Merge records",
+      "merge_required": "Select a survivor record and a different duplicate record to merge.",
+      "merge_success_title": "Merge completed",
+      "merge_success_desc": "The duplicate record has been retired and its records moved to the survivor.",
+      "survivor_label": "Survivor record",
+      "merged_in_label": "Merged in",
+      "repointed_total": "{{count}} records moved in total",
+      "allergies_removed": "{{count}} duplicate allergy entries removed",
+      "done": "Done",
+      "criterion": {
+        "national_id": "Same national ID",
+        "phone": "Same phone number",
+        "name_and_dob": "Same name & date of birth"
+      },
+      "relation": {
+        "allergies": "Allergies",
+        "appointment": "Appointments",
+        "vitalSign": "Vital signs",
+        "sOAPNote": "SOAP notes",
+        "prescription": "Prescriptions",
+        "medicationAdministration": "Medication administrations",
+        "labOrder": "Lab orders",
+        "imagingOrder": "Imaging orders",
+        "invoice": "Invoices",
+        "document": "Documents",
+        "recurringAppointment": "Recurring appointments",
+        "patientIntakeForm": "Intake forms",
+        "recallLog": "Recall logs",
+        "consentSignature": "Consent signatures",
+        "user": "Portal accounts"
+      },
+      "medical_info_action": {
+        "repointed": "Medical info moved to the survivor record",
+        "merged_into_target": "Medical info merged into the survivor record",
+        "none": "No medical info to merge"
+      },
+      "national_id_action": {
+        "kept": "National ID unchanged",
+        "moved_to_target": "National ID moved to the survivor record",
+        "cleared": "National ID removed from the retired record",
+        "not_applicable": "No national ID involved"
+      },
+      "error_conflict": "This merge cannot be completed: one of the records has already been merged. Please refresh the duplicate groups and try again.",
+      "error_forbidden": "Only a clinic owner can merge patient records.",
+      "error_not_found": "One of the patient records was not found. Please refresh the duplicate groups.",
+      "error_generic": "Merge failed. Please try again."
+    }
   },
   "soap": {
     "editor": "SOAP NOTE EDITOR",

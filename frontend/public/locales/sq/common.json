@@ -403,7 +403,72 @@
     "save_section": "Ruaj",
     "systolic": "Tensioni Sistolik",
     "view_patient": "Shiko Pacientin",
-    "weight": "Pesha (kg)"
+    "weight": "Pesha (kg)",
+    "duplicates": {
+      "button": "Të dyfishuara",
+      "title": "Pacient të Dyfishuar",
+      "subtitle": "Kartela që me gjasë i përkasin të njëjtit person, të ndara në grupe sipas të dhënave përputhëse.",
+      "load_error": "Marrja e grupeve të dyfishuara dështoi",
+      "empty": "Nuk u gjet asnjë grup pacientsh të dyfishuar.",
+      "groups_found": "{{count}} grupe të dyfishuara",
+      "generated_at": "Gjeneruar {{time}}",
+      "dob": "Datëlindja",
+      "suggested_primary": "Kryesor i sugjeruar",
+      "merge_action": "Shkri kartelat",
+      "merge_title": "Shkri kartela të dyfishuara",
+      "back_to_list": "Kthehu te grupet e dyfishuara",
+      "merge_warning": "Të gjitha tookat, shenjat vitale, shënimet SOAP, recetat, faturat, dokumentet dhe të dhënat e tjera të kartelës së dyfishuar do të zhvendosen te kartela kryesore. Kartela e dyfishuar nuk fshihet - ajo tërhiqet nga përdorimi dhe historia e saj ruhet.",
+      "merge_target_label": "Kartela kryesore (që ruhet)",
+      "merge_source_label": "Kartela e dyfishuar (që shkrihet)",
+      "merge_reason_label": "Arsyeja (opsionale)",
+      "merge_reason_placeholder": "p.sh. i njëjti person është regjistruar dy herë",
+      "merge_confirm": "Shkri kartelat",
+      "merge_required": "Zgjidh një kartelë kryesore dhe një kartelë të dyfishuar të ndryshme.",
+      "merge_success_title": "Shkrimi u krye me sukses",
+      "merge_success_desc": "Kartela e dyfishuar u tërhoq nga përdorimi dhe të dhënat e saj u zhvendosën te kartela kryesore.",
+      "survivor_label": "Kartela kryesore",
+      "merged_in_label": "E shkrirë",
+      "repointed_total": "{{count}} të dhëna u zhvendosën në total",
+      "allergies_removed": "{{count}} të dhëna alergjie të dyfishuara u hoqën",
+      "done": "Mbyll",
+      "criterion": {
+        "national_id": "I njëjti ID kombëtar",
+        "phone": "I njëjti numër telefoni",
+        "name_and_dob": "I njëjti emër & datëlindje"
+      },
+      "relation": {
+        "allergies": "Alergji",
+        "appointment": "Take",
+        "vitalSign": "Shenja vitale",
+        "sOAPNote": "Shënime SOAP",
+        "prescription": "Receta",
+        "medicationAdministration": "Administrime medikamentesh",
+        "labOrder": "Porosi laboratorike",
+        "imagingOrder": "Porosi imazherie",
+        "invoice": "Fatura",
+        "document": "Dokumente",
+        "recurringAppointment": "Take të përsëritura",
+        "patientIntakeForm": "Formulare hyrëse",
+        "recallLog": "Kontrolle ndjekëse",
+        "consentSignature": "Pëlqime të nënshkruara",
+        "user": "Llogari portali"
+      },
+      "medical_info_action": {
+        "repointed": "Të dhënat mjekësore u zhvendosën te kartela kryesore",
+        "merged_into_target": "Të dhënat mjekësore u kombinuan me kartelën kryesore",
+        "none": "Nuk ka të dhëna mjekësore për t'u shkrirë"
+      },
+      "national_id_action": {
+        "kept": "ID-ja kombëtare nuk ndryshoi",
+        "moved_to_target": "ID-ja kombëtare u zhvendos te kartela kryesore",
+        "cleared": "ID-ja kombëtare u hoq nga kartela e tërhequr",
+        "not_applicable": "Nuk ka ID kombëtar të përfshirë"
+      },
+      "error_conflict": "Ky shkrim nuk mund të përfundojë: njëra nga kartelat është shkruar tashmë. Rifresko grupet e dyfishuara dhe provo përsëri.",
+      "error_forbidden": "Vetëm pronari i klinikës mund të kryejë shkrimin e kartelave të pacientsh.",
+      "error_not_found": "Njëra nga kartelat e pacientit nuk u gjet. Rifresko grupet e dyfishuara.",
+      "error_generic": "Shkrimi dështoi. Provo përsëri."
+    }
   },
   "soap": {
     "editor": "EDITORI I SHËNIMEVE SOAP",

@@ -180,6 +180,7 @@ model Tenant {
   prescription_audits        PrescriptionAudit[]
   medications                Medication[]
   medication_administrations MedicationAdministration[]
+  odontogram_entries         OdontogramEntry[]
   lab_orders                 LabOrder[]
   lab_results                LabResult[]
   imaging_orders             ImagingOrder[]
@@ -263,6 +264,7 @@ model User {
   doctor_time_offs        DoctorTimeOff[]            @relation("DoctorTimeOffsRelation")
   doctor_breaks           DoctorBreak[]              @relation("DoctorBreaksRelation")
   dispensed_medications   MedicationAdministration[] @relation("DispensedMedications")
+  odontogram_entries      OdontogramEntry[]          @relation("OdontogramRecordedEntries")
 
   @@unique([tenant_id, username])
   @@index([tenant_id])
@@ -332,6 +334,7 @@ model Patient {
   recall_logs                RecallLog[]
   consent_signatures         ConsentSignature[]
   medication_administrations MedicationAdministration[]
+  odontogram_entries         OdontogramEntry[]
   mergedInto               Patient?                   @relation("PatientMerge", fields: [merged_into_patient_id], references: [id], onDelete: SetNull)
   mergedDuplicates         Patient[]                  @relation("PatientMerge")
 
@@ -734,6 +737,41 @@ model MedicationAdministration {
   @@index([tenant_id])
   @@index([patient_id])
   @@map("medication_administrations")
+}
+
+/// Current-state tooth-chart record — dentistry odontogram (master-spec cycle 4:
+/// first specialty template). One row per tooth per patient: the API upserts the
+/// current condition, so the chart always reflects the latest known state
+/// (@@unique([tenant_id, patient_id, tooth_number]) enforces one row per tooth;
+/// no append-only history this cycle).
+///
+/// Notation: FDI two-digit — permanent dentition 11-18, 21-28, 31-38, 41-48;
+/// primary dentition 51-55, 61-65, 71-75, 81-85 (Albania uses FDI). Validity is
+/// enforced at the storage layer (odontogram_entries_fdi_tooth_number_check) and
+/// in the API layer (400 on an invalid tooth_number).
+///
+/// condition: HEALTHY / CARIES / FILLED / ROOT_CANAL / CROWN / MISSING /
+/// EXTRACTED / IMPLANT (String, per the schema's low-churn status convention).
+/// procedure (optional): FILLING / EXTRACTION / ROOT_CANAL / CROWN / IMPLANT.
+model OdontogramEntry {
+  id           String   @id @default(uuid())
+  tenant_id    String
+  patient_id   String
+  tooth_number String // FDI two-digit notation, e.g. "11" (upper right first molar)
+  condition    String // HEALTHY / CARIES / FILLED / ROOT_CANAL / CROWN / MISSING / EXTRACTED / IMPLANT
+  procedure    String? // FILLING / EXTRACTION / ROOT_CANAL / CROWN / IMPLANT
+  notes        String?
+  recorded_by  String? // user id of the clinician who last recorded/updated this tooth
+  recorded_at  DateTime @default(now())
+
+  tenant   Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient  Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  recorder User?   @relation("OdontogramRecordedEntries", fields: [recorded_by], references: [id], onDelete: SetNull)
+
+  @@unique([tenant_id, patient_id, tooth_number])
+  @@index([tenant_id])
+  @@index([patient_id])
+  @@map("odontogram_entries")
 }
 
 model LabOrder {

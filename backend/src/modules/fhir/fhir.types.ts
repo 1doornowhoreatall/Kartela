@@ -45,6 +45,27 @@ export interface FhirResource {
   [key: string]: unknown;
 }
 
+// ── FHIR write slice: Observation create ─────────────────────────────────────
+// Normalized, validated form of an inbound FHIR Observation body, ready to be
+// written onto the domain VitalSign model. One inbound Observation maps to
+// exactly one vital field of one new vital_signs row (narrow slice: only the
+// seven vital LOINC codes the domain can represent are accepted; anything
+// else is rejected with 400, never silently dropped).
+export interface ObservationWriteInput {
+  /** Domain patient id resolved from subject.reference ('Patient/<id>') within the current tenant. */
+  patientId: string;
+  /** Domain column on vital_signs to populate (e.g. 'heart_rate'). */
+  field: string;
+  /** Validated numeric value for the field (whole numbers where the column is Int). */
+  value: number;
+  /** recorded_at: effectiveDateTime (or effectivePeriod.start), else now. */
+  recordedAt: Date;
+  /** Echoed for auditing: LOINC code, display name, and UCUM unit of the accepted code. */
+  loinc: string;
+  display: string;
+  unit: string;
+}
+
 // Domain row shapes consumed by the mappers (kept loose; Prisma rows).
 export interface PatientRow {
   id: string;

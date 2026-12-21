@@ -3,6 +3,18 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 11)
+
+### Clinical / UX
+- **Patient merge dashboard UI:** completes the duplicate→merge workflow (backend landed cycles 8 + 10). A "Duplicates" action on the patients page opens a modal that lists duplicate groups from `GET /patients/duplicates` (criterion, masked identifiers, suggested survivor), lets a CLINIC_OWNER pick survivor + duplicate (pre-selected from the suggestion), confirm with an explanation that the source is retired not deleted, and `POST /patients/merge` — then shows a per-relation repoint summary and refreshes. Role-gated (list: owner/doctor/nurse/receptionist; merge: CLINIC_OWNER only), with friendly 403/404/409 handling and full sq+en i18n (55 new keys, strict-parity clean).
+- **Dentistry odontogram (backend):** new `OdontogramEntry` model (FDI two-digit notation, current-chart per tooth via `@@unique([tenant_id, patient_id, tooth_number])`) + migration `20261224000000` with **RLS enabled + FORCE**. `GET /emr/odontogram/:patientId` returns the full 52-tooth chart (unrecorded teeth are `recorded=false`, deliberately not assumed healthy); `PUT /emr/odontogram/:patientId/:toothNumber` upserts a tooth's condition/procedure. FDI validity enforced by a DB CHECK **and** an API 400 (empirically verified: CHECK constraints cause zero Prisma migrate-diff drift). Roles: read DOCTOR/NURSE/CLINIC_OWNER/PATIENT(self), write DOCTOR/CLINIC_OWNER. Audited (`RECORD_/UPDATE_ODONTOGRAM_ENTRY`). The tooth-chart UI is a later frontend cycle.
+
+### Interoperability
+- **FHIR write slice (Observation):** `POST /fhir/Observation` accepts a FHIR Observation (raw `application/fhir+json`, 201 with the created row re-mapped through the read mapper). Strictly validated — only `status=final`, one of the 7 vital LOINC codes selects the target `vital_signs` column, `value[x]` unit must agree with the LOINC UCUM unit (no silent conversion/coercion), `subject` Patient reference resolves **within the tenant** (unknown and cross-tenant both 404, no existence leak). Gated to CLINIC_OWNER/DOCTOR/NURSE (stricter than FHIR reads), audited `FHIR_OBSERVATION_CREATE`. All 12 read resources untouched; CapabilityStatement now truthfully advertises `create` for Observation only.
+
+### Verification (cycle 11)
+- Backend build clean; **824/824 unit tests** (64 suites); frontend build clean; **i18n --strict parity clean**; fresh-DB **22-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; `odontogram_entries` RLS enabled+forced.
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 10)
 
 ### Clinical

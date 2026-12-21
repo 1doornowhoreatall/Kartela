@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { FhirService } from './fhir.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { TenantContext } from '../../common/context/tenant-context';
 
 describe('FhirService', () => {
@@ -41,7 +42,12 @@ describe('FhirService', () => {
     jest.spyOn(TenantContext, 'getTenantId').mockReturnValue(TENANT);
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [FhirService, { provide: PrismaService, useValue: mockPrisma }],
+      providers: [
+        FhirService,
+        { provide: PrismaService, useValue: mockPrisma },
+        // FHIR write slice: FhirService now also injects AuditService.
+        { provide: AuditService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
+      ],
     }).compile();
     service = module.get<FhirService>(FhirService);
   });

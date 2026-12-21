@@ -236,6 +236,41 @@ const VITAL_LOINC: Record<string, { code: string; display: string; unit: string 
   height_cm: { code: '8302-2', display: 'Body height', unit: 'cm' },
 };
 
+// ── Observation write registry (FHIR write slice) ───────────────────────────
+//
+// Reverse index of VITAL_LOINC used by the write path (POST /fhir/Observation):
+// LOINC code -> domain vital field + the column's numeric kind. The domain
+// VitalSign model can represent exactly these seven vitals, so an inbound
+// Observation whose code is not one of them is rejected (400) rather than
+// silently dropped. 'integer' mirrors the Int columns (heart_rate,
+// systolic_bp, diastolic_bp, oxygen_saturation): values for those must be
+// whole numbers, matching the read mapper's valueQuantity round-trip.
+export interface VitalFieldSpec {
+  /** Domain column on vital_signs. */
+  field: string;
+  /** LOINC code as it appears in FHIR code.coding. */
+  loinc: string;
+  /** Human-readable name (same display as VITAL_LOINC). */
+  display: string;
+  /** Expected UCUM unit; an inbound unit/code that differs is rejected. */
+  unit: string;
+  /** True when the domain column is Int (value must be a whole number). */
+  integer: boolean;
+}
+
+const INTEGER_VITAL_FIELDS = new Set(['heart_rate', 'systolic_bp', 'diastolic_bp', 'oxygen_saturation']);
+
+export const VITAL_FIELD_BY_LOINC: Record<string, VitalFieldSpec> = {};
+for (const [field, loinc] of Object.entries(VITAL_LOINC)) {
+  VITAL_FIELD_BY_LOINC[loinc.code] = {
+    field,
+    loinc: loinc.code,
+    display: loinc.display,
+    unit: loinc.unit,
+    integer: INTEGER_VITAL_FIELDS.has(field),
+  };
+}
+
 // ── MedicationRequest (from PrescriptionItem) ─────────────────────────────
 //
 // FHIR MedicationRequest is per-medication, so each prescription ITEM maps to

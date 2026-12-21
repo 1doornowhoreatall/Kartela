@@ -1,10 +1,12 @@
-// Kartela.al FHIR R4 — read-only REST controller (Phase 0 cycle 6).
+// Kartela.al FHIR R4 — REST controller (Phase 0 cycle 6; Observation write slice).
 //
 // Emits RAW FHIR (application/fhir+json), bypassing the app's response envelope
 // via @RawResponse(). Tenant-scoped + authenticated like every module; restricted
 // to clinical staff roles (FHIR search is tenant-wide, so PATIENT is excluded).
+// Reads are unchanged; the single write (POST /fhir/Observation) is gated to the
+// same roles as the domain's vitals-write endpoint (see createObservation).
 
-import { Controller, Get, Param, Query, Header, UseInterceptors, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Post, Param, Query, Body, Header, UseInterceptors, NotFoundException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RawResponse } from '../../common/decorators/raw-response.decorator';
@@ -45,7 +47,10 @@ export class FhirController {
           mode: 'server',
           resource: SUPPORTED_RESOURCES.map((type) => ({
             type,
-            interaction: [{ code: 'read-only' }],
+            // Observation is the only writable resource (narrow write slice).
+            interaction: type === 'Observation'
+              ? [{ code: 'read-only' }, { code: 'create' }]
+              : [{ code: 'read-only' }],
           })),
         },
       ],
@@ -78,6 +83,23 @@ export class FhirController {
   async read(@Param('resourceType') resourceType: string, @Param('id') id: string) {
     const rt = this.assertSupported(resourceType);
     return this.fhirService.read(rt, id);
+  }
+
+  /**
+   * Create a FHIR Observation (narrow write slice).
+   *
+   * Maps ONE inbound FHIR Observation onto the domain VitalSign model (field
+   * mapping + validation: FhirService.createObservation) and returns the
+   * created resource re-mapped through the read mapper. Gating matches the
+   * domain's vitals-write endpoint (POST /patients/:id/vitals): clinical staff
+   * only — stricter than the read roles above (reception/lab staff stay
+   * read-only). Writes are tenant-scoped and audited (FHIR_OBSERVATION_CREATE).
+   */
+  @Post('Observation')
+  @Header('Content-Type', 'application/fhir+json')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  async createObservation(@Body() body: unknown) {
+    return this.fhirService.createObservation(body);
   }
 }
 
