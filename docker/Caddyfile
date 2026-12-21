@@ -1,25 +1,24 @@
 # Kartela.al — production Caddy (origin behind Cloudflare)
 #
 # Canonical public origins: https://kartela.al (app) and https://api.kartela.al (API).
-# Auth cookies use Domain=kartela.al (set in deploy.sh/.env), never a sibling like
-# app.kartela.al; app.kartela.al is kept only as a redirect for old links.
+# Auth cookies use Domain=kartela.al, never a sibling like app.kartela.al;
+# app.kartela.al is kept as a redirect for old links.
 #
-# TLS: Cloudflare is the public edge and uses Full (strict), so the origin must
-# present a certificate Cloudflare trusts. Caddy obtains a publicly trusted
-# Let's Encrypt certificate via the HTTP-01 challenge. Cloudflare passes
-# /.well-known/acme-challenge/* through to the origin on port 80 (observed: the
-# challenge path reaches Caddy's 308 redirect instead of Cloudflare's catch-all
-# 301), so no Cloudflare API token / DNS edit is required.
-# Do not use Cloudflare "Flexible": that sends PHI over plaintext to the origin.
+# TLS: Cloudflare is the public edge. Caddy obtains publicly trusted Let's
+# Encrypt certificates via HTTP-01 (Cloudflare passes /.well-known/acme-challenge
+# through to origin port 80 — verified live for all three hostnames).
 #
-# Security headers are set per app (Next.js for the dashboard, Helmet for the
-# API). Caddy adds the edge-level headers that do not depend on the app and
-# intentionally does NOT set Permissions-Policy (Next.js owns camera/mic policy;
-# a restrictive Caddy header would override it).
+# Cloudflare SSL/TLS mode MUST be Full (strict) for production. The origin also
+# has a compatibility handler for Cloudflare's HTTP leg when the zone is in
+# Flexible mode: Cloudflare marks those requests with X-Forwarded-Proto: https,
+# so they are served instead of redirected (Flexible would otherwise loop:
+# browser→CF HTTPS, CF→origin HTTP, Caddy→HTTPS). This fallback exists so the
+# site is reachable while the zone setting is corrected; it means the
+# Cloudflare↔origin leg is plaintext. Switch the zone to Full (strict) as soon
+# as possible and treat any request served via this fallback as non-production.
+# Do NOT expose this origin directly: UFW only allows Cloudflare ranges.
 
-kartela.al {
-	encode zstd gzip
-
+(kartela_headers) {
 	header {
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
@@ -28,7 +27,6 @@ kartela.al {
 		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
 		-Server
 	}
-
 	@blocked {
 		path /.env* /.* /docker-compose* /docker-compose.* /configuration.xml /config* /backup* /backups* /bitcoind/* /wp-* /xmlrpc.php
 		not path /.well-known/*
@@ -36,6 +34,14 @@ kartela.al {
 	handle @blocked {
 		respond 404
 	}
+}
+
+(kartela_app) {
+	import kartela_headers
+	encode zstd gzip
+
+	@static path *.js *.css *.png *.jpg *.jpeg *.gif *.svg *.woff *.woff2 *.ttf *.eot *.ico
+	header @static Cache-Control "public, max-age=31536000, immutable"
 
 	@api path /api/*
 	handle @api {
@@ -43,35 +49,50 @@ kartela.al {
 	}
 
 	handle {
-		@static path *.js *.css *.png *.jpg *.jpeg *.gif *.svg *.woff *.woff2 *.ttf *.eot *.ico
-		header @static Cache-Control "public, max-age=31536000, immutable"
 		reverse_proxy frontend:3000
 	}
 }
 
-api.kartela.al {
+(kartela_api) {
+	import kartela_headers
 	encode zstd gzip
-
-	header {
-		X-Content-Type-Options nosniff
-		X-Frame-Options DENY
-		X-XSS-Protection 0
-		Referrer-Policy strict-origin-when-cross-origin
-		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
-		-Server
-	}
-
-	@blocked {
-		path /.env* /.* /docker-compose* /docker-compose.* /configuration.xml /config* /backup* /backups* /bitcoind/* /wp-* /xmlrpc.php
-		not path /.well-known/*
-	}
-	handle @blocked {
-		respond 404
-	}
-
 	reverse_proxy backend:4000
 }
 
+kartela.al {
+	import kartela_app
+}
+
+# Compatibility: Cloudflare Flexible connects to origin port 80 and sets
+# X-Forwarded-Proto: https. Serve only those requests; redirect everything else.
+http://kartela.al {
+	@cf_flex header X-Forwarded-Proto https
+	handle @cf_flex {
+		import kartela_app
+	}
+	handle {
+		redir https://kartela.al{uri} permanent
+	}
+}
+
+api.kartela.al {
+	import kartela_api
+}
+
+http://api.kartela.al {
+	@cf_flex header X-Forwarded-Proto https
+	handle @cf_flex {
+		import kartela_api
+	}
+	handle {
+		redir https://api.kartela.al{uri} permanent
+	}
+}
+
 app.kartela.al {
+	redir https://kartela.al{uri} permanent
+}
+
+http://app.kartela.al {
 	redir https://kartela.al{uri} permanent
 }

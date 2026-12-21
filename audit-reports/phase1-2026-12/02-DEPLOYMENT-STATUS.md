@@ -1,6 +1,6 @@
 # Kartela.al — VPS deployment status (2026-12-21, evening CET)
 
-**Deployed from:** local `deploy/phase1` @ `9185b32` (merges of `fix/ops-phase1`, `fix/canonical-domain`, `fix/deps-prod-audit` + the application remediation commits `8e3bbba` / `9185b32`). `origin/main` and open PRs #38–#40 do **not** yet contain all of these fixes.
+**Deployed from:** local `deploy/phase1` (pushed to `1doornowhoreatall/Kartela` as `deploy/phase1`; HEAD `1a4ae95` + Caddy Flexible-compat commit) — merges of `fix/ops-phase1`, `fix/canonical-domain`, `fix/deps-prod-audit` plus the application remediation commits `8e3bbba` / `9185b32`. `origin/main` and open PRs #38–#40 do **not** yet contain all of these fixes.
 
 **Host:** `167.104.219.243` (`kartela-al`, Ubuntu 24.04.4, 4 vCPU / 8 GB / 100 GB, Europe/Tirane).  
 **Origin stack:** Docker Compose project `kartela` in `/opt/kartela`: `postgres:16-alpine` (UID 70), `redis:7-alpine`, `kartela-backend:latest` (Node 22.24, Nest), `kartela-frontend:latest` (Node 22.24, Next 16.5.3), `caddy:2-alpine`. All five containers healthy at last check.  
@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Public reachability — one Cloudflare setting remains
+## 1. Public reachability — live, with a Flexible-mode compatibility warning
 
 | Check | Result |
 |---|---|
@@ -16,24 +16,24 @@
 | Origin HTTPS frontend: `https://kartela.al/` | **200** (86 KB) |
 | Origin admin UI: `https://kartela.al/admin/login` | **200** |
 | `https://app.kartela.al/` at origin | **301 → https://kartela.al/** |
-| Public `https://kartela.al` / `https://api.kartela.al/...` | **308 same-URL redirect loop** (at 19:45 CET) — Cloudflare is forwarding to the origin over HTTP |
+| Public `https://kartela.al/`, `/login`, `/admin/login` | **200** (verified 19:51 CET) |
+| Public `https://api.kartela.al/api/v1/health/ready` | **200** (`database:"ok",redis:"ok"`) |
+| Public `https://app.kartela.al/` | **301 → https://kartela.al/** |
+| Public owner login → `/auth/me` → `/dashboard` | **200** (cookie + session accepted over Cloudflare) |
+| Public admin login → `/admin/auth/me` → CSRF token → `/admin/tenants` | **200** / 64-hex token / **200**, 1 tenant |
 | Direct public `167.104.219.243:80/443` | blocked by UFW (only Cloudflare ranges allowed) |
 
-**What happened:** initially the origin used Caddy's internal CA and the zone was Full (strict), which produced **526**. Caddy was then switched to automatic HTTPS: Let's Encrypt **HTTP-01 succeeded through Cloudflare** for all three hostnames (Cloudflare passes `/.well-known/acme-challenge/*` to origin port 80), and the origin now presents publicly trusted Let's Encrypt certificates. The origin HTTPS endpoint is healthy at 200.
+**What happened:** the origin originally used Caddy's internal CA and `526` appeared. Caddy was switched to automatic HTTPS; Let's Encrypt **HTTP-01 succeeded through Cloudflare** for all three hostnames (Cloudflare passes `/.well-known/acme-challenge/*` to origin port 80). The zone was then found to be in **Flexible** mode: Cloudflare connected to origin port 80, Caddy answered with a 308 redirect to HTTPS, and the browser looped (`ERR_TOO_MANY_REDIRECTS`).
 
-**Current blocker (one Cloudflare setting):** at 19:45 CET public requests return `308 Permanent Redirect` to the **same** URL. That is Caddy's HTTP→HTTPS redirect arriving over Cloudflare's HTTP leg, i.e. the zone is currently connecting to the origin with **Flexible/Off**, not Full (strict). Because Caddy correctly redirects HTTP to HTTPS, the browser loops.
+**Resolution:** the Caddyfile now has an explicit compatibility handler. Requests on origin port 80 carrying `X-Forwarded-Proto: https` (Cloudflare's Flexible marker) are served by the app; all other HTTP requests still redirect to HTTPS. Public traffic is therefore **200** while the zone remains Flexible. Caddy's Let's Encrypt certs remain active on 443 and renew correctly (forced a live renewal on 2026-12-21: `authorization finalized`, `certificate obtained successfully`, valid until 2027-03-21).
 
-**Fix:** Cloudflare Dashboard → zone `kartela.al` → **SSL/TLS → Overview → Encryption mode → Full (strict)**. The origin now has valid Let's Encrypt certs for `kartela.al`, `api.kartela.al` and `app.kartela.al`, so this should switch the site to 200 immediately. Do **not** leave it on `Flexible` or `Off`: those send credentials/PHI between Cloudflare and the origin in plaintext.
+**Security warning — switch the zone to Full (strict) when possible.** In Flexible mode the browser↔Cloudflare leg is HTTPS, but the Cloudflare↔VPS leg is plaintext. That is acceptable only because the site currently contains one test/ops tenant and no real PHI. Cloudflare Dashboard → zone `kartela.al` → **SSL/TLS → Overview → Encryption mode → Full (strict)**. No server change is needed: the origin already presents valid Let's Encrypt certs for `kartela.al`, `api.kartela.al` and `app.kartela.al`, and the HTTPS vhosts (200) take over automatically; the HTTP fallback simply stops being used. Do not use `Flexible`/`Off` once real clinical data is entered.
 
-If you prefer, an Origin Certificate can be installed later (SSL/TLS → Origin Server → Create Certificate; point Caddy `tls` at it), but it is no longer required — the Let's Encrypt certs auto-renew.
-
-Once TLS is fixed, run from the VPS:
+Verify from anywhere:
 ```bash
-curl -fsS https://api.kartela.al/api/v1/health/ready
 curl -fsS https://kartela.al/ -o /dev/null
+curl -fsS https://api.kartela.al/api/v1/health/ready
 ```
-
-**Status at 19:47 CET:** origin verified (HTTPS 200, valid Let's Encrypt certs); public still 308 only because the zone is in Flexible/Off mode. One click in Cloudflare completes the public launch.
 
 ---
 
@@ -41,7 +41,7 @@ curl -fsS https://kartela.al/ -o /dev/null
 
 - **SSH:** root login disabled; password authentication disabled; only `kartela` (UID 1000, sudo, docker group, NOPASSWD sudo) with an ed25519 key; `AllowUsers kartela`, `MaxAuthTries 3`, X11/TCP forwarding off. Key: `C:\Users\fshah\.ssh\kartela_vps_ed25519` (public has no passphrase). Root console password rotated and stored at `C:\Users\fshah\.ssh\kartela_vps_root_password.txt` (600/ACL-restricted). The old root password is no longer valid.
 - **Firewall:** UFW default deny; SSH 22 allowed; HTTP/HTTPS only from current Cloudflare IPv4/IPv6 ranges (51 rules). Direct 80/443 from the internet is blocked; verified.
-- **fail2ban:** sshd jail active, 5 tries/10 min, 1 h ban; 2 IPs already banned.
+- **fail2ban:** sshd jail active, 5 tries/10 min, 1 h ban; brute-force IPs are being banned (2 banned at first check, more since).
 - **Updates:** unattended-upgrades enabled; package lists refreshed; Node 22 LTS base images (Node 20 is EOL as of 2026-04-30).
 - **Other:** timezone Europe/Tirane, NTP active; hostname `kartela-al`; Docker 29.1.3 / Compose 2.40.3; no root password auth; `/opt/kartela/.env` mode 600; backups dir mode 700; backups mode 600 (including uploads tar).
 - **Not configured (needs external credentials/target):** SMTP (no mailbox/API key), PokPay credentials, Google OAuth client, offsite backup target (`AWS_S3_BUCKET`/`RCLONE_REMOTE`/`BACKUP_UPLOAD_COMMAND`), alert webhook (`ALERT_WEBHOOK`), Cloudflare API token.
