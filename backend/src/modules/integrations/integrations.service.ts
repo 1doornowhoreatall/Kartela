@@ -29,6 +29,15 @@ export class IntegrationsService {
         ready: Boolean(process.env.PACS_VIEWER_URL),
         required_for_live: ['PACS_VIEWER_URL', 'DICOM_STORAGE_BUCKET'],
       },
+      telemedicine: {
+        // HONESTY LABEL (Phase 0): the telemedicine module records sessions and
+        // generates a room name + random entry token ONLY. No video/media provider
+        // is wired, so this is metadata-only until a provider is integrated.
+        provider: process.env.TELEMEDICINE_PROVIDER || 'none',
+        ready: Boolean(process.env.TELEMEDICINE_PROVIDER),
+        required_for_live: ['TELEMEDICINE_PROVIDER'],
+        note: 'Session + room-token records only; no video/media provider connected. Treat as metadata-only.',
+      },
     };
   }
 }

@@ -7,6 +7,7 @@ import { useSessionStore } from '@/store/use-session-store';
 import DoctorWorkspace from '@/components/dashboard/doctor-workspace';
 import apiClient from '@/lib/api-client';
 import { VitalsTrendChart } from '@/components/dashboard/vitals-trend-chart';
+import OdontogramChart from '@/components/dashboard/odontogram-chart';
 import { Heart, Thermometer, Activity, FileText, ArrowLeft, Plus, Loader2, AlertTriangle, Upload, Trash2, Download, File, Calendar, Pill, Receipt, Clock, Edit3, ShieldAlert, Stethoscope, History, FileDown } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
 import Modal from '@/components/ui/modal';
@@ -234,6 +235,13 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  onSaved={fetchPatient}
  />
 
+ {/* Odontogram — read-only on this surface; clinical roles record teeth in the workspace. */}
+ {(user?.role === 'NURSE' || user?.role === 'PATIENT') && (
+ <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
+ <OdontogramChart patientId={params.id} canEdit={false} />
+ </div>
+ )}
+
  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
  {/* Vitals chart */}
  <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 p-5 shadow-sm">
@@ -340,11 +348,14 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  <div className="flex items-center justify-between gap-3">
  <div>
  <p className="text-sm font-medium text-slate-900 dark:text-white ">{note.assessment || t('patient_file.no_assessment_recorded')}</p>
- <p className="text-xs text-slate-400 mt-1">
- {note.doctor ? `Dr. ${note.doctor.first_name} ${note.doctor.last_name}` : t('patients.unknown_doctor')} &middot; {note.created_at ? new Date(note.created_at).toLocaleDateString(lang === 'sq' ? 'sq-AL' : 'en-US') : ''}
- </p>
- </div>
- <button
+<p className="text-xs text-slate-400 mt-1">
+{note.doctor ? `Dr. ${note.doctor.first_name} ${note.doctor.last_name}` : t('patients.unknown_doctor')} &middot; {note.created_at ? new Date(note.created_at).toLocaleDateString(lang === 'sq' ? 'sq-AL' : 'en-US') : ''}
+</p>
+ <span className={`ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${note.status === 'SIGNED' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'}`}>
+ {note.status === 'SIGNED' ? t('soap.status_signed') : t('soap.status_draft')}
+ </span>
+</div>
+<button
   type="button"
   onClick={(event) => {
   event.stopPropagation();

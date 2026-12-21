@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import apiClient from '@/lib/api-client';
 import { useSessionStore } from '@/store/use-session-store';
+import OdontogramChart from '@/components/dashboard/odontogram-chart';
 import {
   Calendar,
   FileText,
@@ -397,6 +398,13 @@ export default function PatientPortalPage() {
           </div>
         </div>
       </div>
+
+      {/* My dental chart — read-only for the patient */}
+      {patientId && user?.role === 'PATIENT' && (
+        <div className="mt-6 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
+          <OdontogramChart patientId={patientId} canEdit={false} headingKey="odontogram.my_chart" />
+        </div>
+      )}
 
       {/* Medical Alerts Section */}
       {profile?.medical_info && profile.medical_info.allergies && profile.medical_info.allergies.length > 0 && (

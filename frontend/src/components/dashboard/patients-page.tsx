@@ -6,13 +6,26 @@ import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import apiClient from '@/lib/api-client';
 import { formatDate } from '@/lib/date-format';
-import { Search, Plus, UserCircle, Phone, Shield, Loader2, X, Pencil, Trash2 } from 'lucide-react';
+import { Search, Plus, UserCircle, Phone, Shield, Loader2, X, Pencil, Trash2, Copy } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import { useSessionStore } from '@/store/use-session-store';
+import PatientDuplicatesModal from '@/components/dashboard/patient-duplicates-modal';
 import type { Patient, PaginationMeta } from '@/types';
 
 export default function PatientsPage() {
  const { t, i18n } = useTranslation();
  const router = useRouter();
+ const { user } = useSessionStore();
+
+ // Duplicates & merge workflow: GET /patients/duplicates is allowed for these roles
+ // (backend @Roles gate); the merge action itself is CLINIC_OWNER-only and is
+ // gated inside PatientDuplicatesModal.
+ const canViewDuplicates =
+ user?.role === 'CLINIC_OWNER' ||
+ user?.role === 'DOCTOR' ||
+ user?.role === 'NURSE' ||
+ user?.role === 'RECEPTIONIST';
+ const [showDuplicates, setShowDuplicates] = useState(false);
  const [search, setSearch] = useState('');
  const [patients, setPatients] = useState<Patient[]>([]);
   const [paginationMeta, setPaginationMeta] = useState<PaginationMeta | null>(null);
@@ -181,13 +194,25 @@ export default function PatientsPage() {
  </p>
  </div>
 
-        <Link
-          href="/dashboard/patients/new"
-          className="flex items-center gap-2 bg-gradient-to-r from-sky-500 to-teal-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-sky-300/30 hover:shadow-sky-400/40 transition-all duration-300"
-        >
-          <Plus className="w-4 h-4" />
-          {t('patients.add_patient')}
-        </Link>
+        <div className="flex items-center gap-3">
+          {canViewDuplicates && (
+            <button
+              type="button"
+              onClick={() => setShowDuplicates(true)}
+              className="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 px-4 py-2.5 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            >
+              <Copy className="w-4 h-4" />
+              {t('patients.duplicates.button')}
+            </button>
+          )}
+          <Link
+            href="/dashboard/patients/new"
+            className="flex items-center gap-2 bg-gradient-to-r from-sky-500 to-teal-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-sky-300/30 hover:shadow-sky-400/40 transition-all duration-300"
+          >
+            <Plus className="w-4 h-4" />
+            {t('patients.add_patient')}
+          </Link>
+        </div>
  </div>
 
  {/* Search bar */}
@@ -599,6 +624,13 @@ export default function PatientsPage() {
           </div>
         </div>
       )}
+
+      {/* Duplicates & Merge Modal */}
+      <PatientDuplicatesModal
+        isOpen={showDuplicates}
+        onClose={() => setShowDuplicates(false)}
+        onMerged={fetchPatients}
+      />
  </div>
  );
 }

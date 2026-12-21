@@ -274,3 +274,57 @@ export interface SafetyCheckResult {
   alerts: SafetyAlert[];
   blocking_alerts: SafetyAlert[];
 }
+
+// === Patient duplicates & merge (GET /patients/duplicates + POST /patients/merge) ===
+
+/** Criterion that caused two patient records to be flagged as likely duplicates. */
+export type DuplicateCriterion = 'national_id' | 'phone' | 'name_and_dob';
+
+/** Minimal, PHI-masked patient summary included in a duplicate group. */
+export interface DuplicatePatientSummary {
+  id: string;
+  full_name: string;
+  /** ISO date string (Date serialized over the wire). */
+  date_of_birth: string;
+  /** Masked national ID (last 4 characters visible) or null. */
+  national_id: string | null;
+  /** Masked phone number or null. */
+  phone: string | null;
+  /** ISO date string. */
+  created_at: string;
+}
+
+/** A group of patient records that likely represent the same person. */
+export interface DuplicateGroup {
+  criterion: DuplicateCriterion;
+  /** Matched value (masked for national_id/phone; normalized name + DOB otherwise). */
+  match_key: string;
+  patients: DuplicatePatientSummary[];
+  /** Id of the record suggested as the merge survivor (earliest created_at). */
+  suggested_primary_id: string;
+}
+
+/** Read-only duplicate detection report for one tenant. */
+export interface DuplicateReport {
+  generated_at: string;
+  total_groups: number;
+  groups: DuplicateGroup[];
+}
+
+/** Per-relation count of rows re-pointed from the source to the target patient. */
+export interface MergeRepointCounts {
+  [relation: string]: number;
+}
+
+/** Summary returned by POST /patients/merge. */
+export interface MergePatientsResult {
+  source_id: string;
+  target_id: string;
+  merged: boolean;
+  /** Rows re-pointed per relation (allergies included; medical_infos see medical_info_action). */
+  repointed: MergeRepointCounts;
+  /** Source allergies deleted because the target already had the same allergen. */
+  allergies_removed: number;
+  medical_info_action: 'repointed' | 'merged_into_target' | 'none';
+  national_id_action: 'kept' | 'moved_to_target' | 'cleared' | 'not_applicable';
+}

@@ -114,6 +114,7 @@ export class ReportsExportService {
       PAID: 'E paguar',
       CANCELLED: 'E anuluar',
       OVERDUE: 'E vonuar',
+      REFUNDED: 'E refunduar',
     };
     return labels[status] || status;
   }

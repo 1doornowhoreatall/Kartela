@@ -274,3 +274,147 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **Integration verification (lead):** backend build clean; **662/662 unit tests** (53 suites); e2e **23/23** (booking e2e mock fixed for the new tenant validation); fresh-DB **18-migration chain zero drift / zero orphans**; RLS isolation **12/12**; immutability triggers **7/7**; SOAP-metadata trigger **4/4 live**; i18n --strict exit 0; frontend production build clean.
 
 **Carried forward to cycle 6:** human review of the ~12 Albanian medical terms + the 21 remaining DIFFERS i18n fallbacks (multi-line/JSX-apostrophe lines needing an AST pass, e.g. ts-morph); credential rotation + staged RLS rollout + restore drill (production access); port demo clinical data to the TS seeder (or confirm the gap is acceptable); medication dispensing/pharmacy workflow + medication history; partial refunds + a dedicated InvoiceStatus.REFUNDED; performance baselining (k6); FHIR R4 interoperability layer; specialty templates (dentistry odontogram first); duplicate-patient detection/merge; telemedicine/imaging metadata-only honesty labeling in UI.
+
+---
+
+## 12. Cycle 6 Status (2026-12-21, sixth swarm — provider quota failures throughout; lead completed FHIR + refunds + perf + honesty labeling directly)
+
+| Workstream | Agent | Result |
+|------------|-------|--------|
+| FHIR R4 read-only layer | lead (fhir + fhir2 agents died pre-implementation) | Done — 8 resources (Patient/Practitioner/Organization/Appointment/Encounter/Condition/AllergyIntolerance/Observation), pure mappers, CapabilityStatement, raw FHIR via @RawResponse(); 21 mapper + 8 service tests |
+| Partial refunds (billing) | lead (agent died pre-write) | Done — optional amount, capped by prior refunds, no schema change; billing 28/28 |
+| i18n AST fallback cleanup | i18n-ast-agent | Done — ts-morph codemod removed 139 more fallbacks (141 -> 2 dynamic kept); build + strict green |
+| Demo clinical seeder | seeder2-agent | Done — seed-demo-clinical.ts wired into npm run seed; verified vs throwaway PG16 (idempotent) |
+| Performance baseline | lead (perf agent died post-recon) | Done — k6 + Node smoke scripts + runner; health baseline 15,639 req, p99 8.0 ms; docs/PERFORMANCE_BASELINE.md |
+| Honesty labeling | lead | Done — /integrations/status telemedicine metadata-only label |
+
+**Integration verification (lead):** backend build clean; **695/695 unit tests** (55 suites); e2e **23/23**; fresh-DB **18-migration chain zero drift**; frontend production build clean; i18n --strict exit 0; fallback checker exit 0 (2 dynamic kept).
+
+**Provider note:** the subagent provider hit quota/PI_AI_ERROR failures on most cycle-6 launches (fhir, fhir2, seeder, perf, refunds agents all died mid-task). The lead completed the orphaned workstreams directly; seeder2 and i18n-ast completed independently.
+
+**Carried forward to cycle 7:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); medication dispensing/pharmacy workflow + medication history; a dedicated InvoiceStatus.REFUNDED (schema cycle); FHIR write operations + remaining resources (MedicationRequest, ServiceRequest, DiagnosticReport, DocumentReference); authenticated perf baseline (needs working seeded login — k6 path); specialty templates (dentistry odontogram first); duplicate-patient detection/merge; composite tenant FKs for PrescriptionAudit; retire database/ references in remaining docs.
+
+---
+
+## 13. Cycle 7 Status (2026-12-21, lead-led — subagent provider still quota-limited)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| FHIR R4 completion (12-resource set) | lead | Done — added MedicationRequest, ServiceRequest, DiagnosticReport, DocumentReference; pure mappers; CapabilityStatement advertises all 12; 29 mapper + 11 service tests |
+| Authenticated perf baseline | lead | In progress — fixed two perf-script bugs (login field `identifier`, response token `accessToken` camelCase); capturing clinical-path numbers |
+
+**Integration verification (lead, mid-cycle):** backend build clean; **706/706 unit tests** (55 suites); FHIR fully green.
+
+**Carried forward to cycle 8:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); medication dispensing/pharmacy workflow + medication history; a dedicated InvoiceStatus.REFUNDED (schema cycle); FHIR write operations; specialty templates (dentistry odontogram first); duplicate-patient detection/merge; composite tenant FKs for PrescriptionAudit; retire database/ references in remaining docs; install k6 + capture a full k6 baseline (Node smoke used until then).
+
+---
+
+## 14. Cycle 8 Status (2026-12-21, eighth swarm — 2 agents completed, 2 died to quota and were finished by the lead)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| InvoiceStatus.REFUNDED (schema + refund logic + balances/aging + reports label) | lead (invoice-refunded agent died pre-work) | Done — migration 20261221900000; full refund -> REFUNDED; balances/aging exclude CANCELLED+REFUNDED; billing 52/52; fresh-DB zero drift |
+| Duplicate patient detection (read-only) | duplicate-detect-agent | Done — GET /patients/duplicates (national_id / phone / name+DOB), masked, suggested primary; 21/21 tests; merge deferred to a schema cycle |
+| Medication history (read-only) | lead (med-history agent died mid-write) | Done — GET /medications/history/:patientId; 7/7 tests; dispensing deferred |
+| Rate-limit env-config + k6 baseline | ratelimit-perf-agent (stalled before doc; lead finalized) | Done — guard limits env-configurable (defaults unchanged); first k6 baseline 1,029 req / 0% fail / p50 31ms / p95 142ms |
+
+**Integration verification (lead):** backend build clean; **734/734 unit tests** (58 suites); fresh-DB **19-migration chain zero drift**; billing 52/52, medication history 7/7, duplicate 21/21.
+
+**Carried forward to cycle 9:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); medication dispensing/pharmacy workflow (Dispensing/MedicationAdministration model); patient merge/write operation (needs a merge/staging schema + re-pointing ~15 relations); FHIR write operations; specialty templates (dentistry odontogram first); composite tenant FKs for PrescriptionAudit; retire database/ references in remaining docs; per-endpoint k6 breakdown + release-gate thresholding.
+
+---
+
+## 15. Cycle 9 Status (2026-12-21, ninth swarm — 2 agents completed, ratelimit agent finished its long run, lead fixed the seed gap + finalized docs)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Medication dispensing/pharmacy workflow + PrescriptionAudit FK | med-dispensing-agent | Done — MedicationAdministration model + migration 20261222000000 (RLS enabled+FORCE), 3 endpoints, DISPENSE_MEDICATION audit; medication 38/38; fresh-DB zero drift |
+| Retire legacy database/ doc references + README drift | docs-cleanup-agent | Done — no actionable legacy SQL instructions remain; README quickstart corrected (db:seed, env path, root npm install) |
+| Demo seed plan catalog (SubscriptionGuard 403 fix) | lead | Done — seeder upserts all 5 plans w/ all features; fixes the 403 on every @RequireFeature route for the demo tenant; verified at runtime |
+| Perf baseline finalization (per-endpoint, p99, 2 bug fixes) | ratelimit-perf-agent (finished) | Done — env-configurable rate limits (defaults unchanged), k6 installed, cookie-shape + subscription-seed bugs fixed, per-endpoint baseline committed (c8aa5ed) |
+
+**Integration verification (lead):** backend build clean; **748/748 unit tests** (59 suites); fresh-DB **20-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; medication_administrations RLS enabled+forced; seeder plan catalog verified at runtime.
+
+**Carried forward to cycle 10:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); patient merge/write operation (merge/staging schema + re-point ~15 relations + @@unique(national_id) handling); FHIR write operations; specialty templates (dentistry odontogram first); PRODUCTION_READINESS.md legacy schema citations (historical); docs/folder_structure.md stale facts (Next.js 15 -> 16.2.9, backend/prisma -> root prisma); release-gate thresholding on the k6 baseline.
+
+---
+
+## 16. Cycle 10 Status (2026-12-21, tenth swarm — all 3 agents completed)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Patient merge (write) completing duplicate detection | patient-merge-agent | Done — merged_into_patient_id self-FK + migration 20261223000000; POST /patients/merge (CLINIC_OWNER, transactional): ~14 relations re-pointed, allergy dedupe, 1:1 medical-info field-merge, national_id collision handled by clear-source-then-move (no transient unique violation), source never deleted, MERGE_PATIENT audit; duplicates exclude merged sources |
+| Perf release-gate thresholds | perf-gate-agent | Done — per-endpoint k6 p95/p99 gates (~30% headroom) + aggregate backstop + zero-failure gate; breach fails the run; documented + re-baselining procedure |
+| Docs stale facts | docs-stale-agent | Done — folder_structure.md corrected (Next.js 16, root prisma/, real 39-module + frontend layout); PRODUCTION_READINESS.md historical banner |
+
+**Integration verification (lead):** backend build clean; **776/776 unit tests** (61 suites); fresh-DB **21-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; merge service reviewed (constraint ordering, unique collisions, 1:1 merge, transactionality, gating).
+
+**Carried forward to cycle 11:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); FHIR write operations; specialty templates (dentistry odontogram first); merge UX in the frontend (the merge endpoint exists but the dashboard has no merge UI yet — wire GET /patients/duplicates suggestions + POST /patients/merge into the patient UI); release-gate CI integration (run the k6 gate in CI, not just locally).
+
+---
+
+## 17. Cycle 11 Status (2026-12-21, eleventh swarm — all 3 agents completed)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Patient merge dashboard UI | merge-ui-agent | Done — duplicates modal (list -> merge -> result), CLINIC_OWNER merge gating, 55 sq+en i18n keys (strict parity), role-gated, friendly error handling; frontend build + i18n --strict green |
+| Dentistry odontogram (backend) | odontogram-agent | Done — OdontogramEntry (FDI notation, current-chart per tooth) + migration 20261224000000 (RLS enabled+FORCE); GET full 52-tooth chart + PUT upsert; DB CHECK + API 400 for FDI validity (CHECK verified drift-free); audited; emr+odontogram 61 tests |
+| FHIR write slice (Observation) | fhir-write-agent | Done — POST /fhir/Observation -> vital_signs, strict LOINC/UCUM validation, tenant-scoped subject resolution (cross-tenant 404), CLINIC_OWNER/DOCTOR/NURSE gate, FHIR_OBSERVATION_CREATE audit; reads byte-identical; fhir 70/70 |
+
+**Integration verification (lead):** backend build clean; **824/824 unit tests** (64 suites); frontend build clean; **i18n --strict parity clean**; fresh-DB **22-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; odontogram_entries RLS enabled+forced.
+
+**Carried forward to cycle 12:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); odontogram tooth-chart UI (frontend — constants exported for it); broader FHIR write support (Observation-grade model + per-resource create mappers + PUT/DELETE/versioning + OperationOutcome errors); release-gate CI integration (k6 gate in CI); append-only odontogram history (if needed).
+
+---
+
+## 18. Cycle 12 Status (2026-12-21, twelfth swarm — all 3 agents completed; E2E ran long but delivered all journeys live)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Odontogram tooth-chart UI | odontogram-ui-agent | Done — 52-tooth FDI chart (color-coded, neutral-unrecorded) in DoctorWorkspace + patient detail + portal; click-to-record modal (DOCTOR/CLINIC_OWNER), PATIENT read-only; full sq+en i18n; frontend build + i18n --strict green |
+| k6 release-gate CI | k6-ci-agent | Done — .github/workflows/perf-gate.yml (push-to-main + weekly + manual), service containers, pinned k6 2.4.0, rate-limit raises, fails on breach (no masking); documented |
+| E2E core clinical journeys | e2e-journeys-agent | Done — AUTH/PATIENT/BOOKING/SOAP-sign/INVOICE all PASS LIVE (7 passed, 0 failed, 0 skipped); reusable harness (API-login -> HttpOnly-cookie storageState, role/label selectors); scripts/e2e-local-stack.ps1 + npm run test:e2e:local |
+
+**Integration verification (lead):** frontend build clean; i18n --strict parity clean; E2E 7/7 live; backend untouched this cycle.
+
+**App issues surfaced by the E2E run (tracked, NOT fixed this cycle):** (1) GET /patients?search= -> 400 'property search should not exist' — whole-object @Query() binding vs @Query('search'); the patients-list search box is broken for users — HIGH-priority user-facing bug; (2) frontend/src/middleware.ts CSP hardcodes connect-src localhost:4000 (local backend must run on :4000); (3) no UI for POST /emr/soap/:id/sign (E2E signs via API); (4) booking gated by doctor weekly availability (E2E seeds a schedule).
+
+**Carried forward to cycle 13:** FIX the patients-list ?search= 400 bug (user-facing); human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); SOAP-sign UI; broader FHIR write support; append-only odontogram history; CSP localhost:4000 flexibility; consider wiring the E2E journeys into CI (currently local-only).
+
+---
+
+## 19. Cycle 13 Status (2026-12-21, thirteenth swarm — patient-search fix + SOAP-sign UI delivered; fhir-write agent stalled and was deferred)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Patients-list ?search= 400 fix (user-facing bug from cycle-12 E2E) | lead (patient-search-fix agent died pre-write) | Done — controller binds search/page/limit explicitly + bounded-int parser; existing service filter (name/national_id/phone, insensitive) now reachable; regression tests; patient suites 28/28 |
+| SOAP-note sign UI | soap-sign-ui-agent | Done — sign + amendment flow (DOCTOR/CLINIC_OWNER), SIGNED state + immutability/amendment surfaced, timeline/detail/editor integration, 28 sq+en i18n keys; frontend build + i18n --strict green |
+| Broader FHIR writes (Condition/AllergyIntolerance) | fhir-write2-agent | DEFERRED — agent stalled during recon (FHIR value-set research) before writing; carried to cycle 14 |
+
+**Integration verification (lead):** backend **826/826 unit tests**; frontend build clean; i18n --strict parity clean.
+
+**Carried forward to cycle 14:** broader FHIR write support (Condition/AllergyIntolerance, then PUT/DELETE/versioning + OperationOutcome); human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); append-only odontogram history; CSP localhost:4000 flexibility; wire the E2E journeys into CI (currently local-only); the remaining E2E-surfaced issues (no significance beyond the fixed search bug).
+
+---
+
+## 20. Cycle 14 Status (2026-12-21, fourteenth swarm — odontogram history + E2E-in-CI delivered by lead/agent; broader FHIR writes stalled twice and deferred)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Append-only odontogram history | lead (odontogram-history agent died pre-write; lead completed from its schema design) | Done — OdontogramHistory model + migration 20261225000000 (RLS enabled+FORCE); upsert writes chart + history atomically in one transaction; GET /emr/odontogram/:patientId/history; odontogram tests 23/23 |
+| E2E clinical journeys in CI | e2e-ci-agent2 (first attempt died in recon) | Done — .github/workflows/e2e-gate.yml (push-to-main + weekly + manual; service containers + backend + frontend; CSP/port aligned; fails on journey breach; report artifact); docs/E2E_CI.md |
+| Broader FHIR writes (Condition/AllergyIntolerance) | fhir-write3-agent | DEFERRED (2nd stall — agent died during FHIR value-set recon both times); carried to cycle 15 |
+
+**Integration verification (lead):** backend build clean; **833/833 unit tests** (64 suites); fresh-DB **22-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; odontogram_history RLS enabled+forced; e2e-gate.yml YAML-validated.
+
+**Carried forward to cycle 15:** broader FHIR write support (Condition/AllergyIntolerance — lead to implement directly given repeated agent stalls, then PUT/DELETE/versioning + OperationOutcome); CSP localhost:4000 flexibility; human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); confirm the e2e-gate's first CI run via workflow_dispatch.
+
+---
+
+## 21. PHASE 0 COMPLETE → PHASE 1 (production launch) — 2026-12-21
+
+**Phase 0 (audit + remediation, cycles 1–14) is CODE-COMPLETE.** Final verified state: backend **833/833** unit tests (64 suites); frontend build + **i18n --strict** parity clean; fresh-DB **22-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; FHIR R4 (12 read resources + Observation write); clinical workflows complete (duplicate→merge API+UI, medication dispensing+history, odontogram chart+history+UI, SOAP sign+amendment, lab validation, booking); perf baseline + k6 release gate (local + CI); E2E journeys (local + CI).
+
+**The next phase is Phase 1: production launch.** A full launch-readiness assessment is in **`docs/PHASE1_LAUNCH_READINESS.md`** — it maps every release criterion to its state (5 ready, 2 tooling-ready-but-run-gated, 1 gated) and gives an ordered launch checklist. **Nothing blocks on code;** the launch critical path is gated on: (1) make the repo **private** (public + Redis password in history), (2) **credential rotation**, (3) **staged RLS rollout**, (4) **restore drill** against a prod backup, (5) **offsite encrypted backups**, (6) **monitoring live**, (7) **Albanian medical-terminology human review**. Order matters: do not activate RLS before credential rotation.
+
+Incremental, non-launch-blocking code items remain tracked above (broader FHIR writes, CSP flexibility, e2e-gate first CI run).

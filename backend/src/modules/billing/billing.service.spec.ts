@@ -478,7 +478,7 @@ describe('BillingService', () => {
       payments: [{ payment_method: 'CASH', paid_at: new Date() }],
     };
 
-    it('books a negative payment, moves the invoice to CANCELLED, and audits REFUND_INVOICE', async () => {
+    it('books a negative payment, moves the invoice to REFUNDED, and audits REFUND_INVOICE', async () => {
       mockPrisma.client.invoice.findFirst.mockResolvedValue(paidInvoice);
       const audit = (service as any).audit;
 
@@ -498,10 +498,10 @@ describe('BillingService', () => {
       const ref = mockPrisma.client.payment.create.mock.calls[0][0].data.transaction_ref;
       expect(ref).toMatch(/^REFUND-invoice-/);
 
-      // Terminal state transition, tenant-predicated.
+      // Terminal state transition (REFUNDED), tenant-predicated.
       expect(mockPrisma.client.invoice.updateMany).toHaveBeenCalledWith({
         where: { id: 'invoice-uuid-1', tenant_id: tenantId },
-        data: expect.objectContaining({ status: InvoiceStatus.CANCELLED, updated_by: userId }),
+        data: expect.objectContaining({ status: InvoiceStatus.REFUNDED, updated_by: userId }),
       });
 
       // Authoritative refund audit entry.
@@ -527,11 +527,15 @@ describe('BillingService', () => {
     });
 
     it('throws ConflictException for already cancelled/refunded invoices (re-refund protection)', async () => {
-      mockPrisma.client.invoice.findFirst.mockResolvedValue({ ...paidInvoice, status: InvoiceStatus.CANCELLED });
-      await expect(
-        service.refundInvoice(tenantId, 'invoice-uuid-1', {}, userId),
-      ).rejects.toThrow(ConflictException);
-      expect(mockPrisma.client.payment.create).not.toHaveBeenCalled();
+      // CANCELLED (administrative) and REFUNDED (cycle 8) are both terminal.
+      for (const terminal of [InvoiceStatus.CANCELLED, InvoiceStatus.REFUNDED]) {
+        mockPrisma.client.invoice.findFirst.mockResolvedValue({ ...paidInvoice, status: terminal });
+        mockPrisma.client.payment.create.mockClear();
+        await expect(
+          service.refundInvoice(tenantId, 'invoice-uuid-1', {}, userId),
+        ).rejects.toThrow(ConflictException);
+        expect(mockPrisma.client.payment.create).not.toHaveBeenCalled();
+      }
     });
 
     it('throws BadRequestException for unpaid invoices', async () => {
@@ -540,6 +544,64 @@ describe('BillingService', () => {
         service.refundInvoice(tenantId, 'invoice-uuid-1', {}, userId),
       ).rejects.toThrow(BadRequestException);
       expect(mockPrisma.client.payment.create).not.toHaveBeenCalled();
+    });
+
+    it('books a PARTIAL refund, keeps the invoice PAID, and audits partial:true', async () => {
+      // Paid 7500; refund 2500 (partial).
+      mockPrisma.client.invoice.findFirst.mockResolvedValue(paidInvoice);
+      const audit = (service as any).audit;
+
+      await service.refundInvoice(tenantId, 'invoice-uuid-1', { amount: 2500, reason: 'Unused portion' }, userId);
+
+      expect(mockPrisma.client.payment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ amount: -2500, tenant_id: tenantId }),
+        }),
+      );
+      // Partial refund must NOT move the invoice to a terminal state.
+      expect(mockPrisma.client.invoice.updateMany).not.toHaveBeenCalled();
+      expect(audit.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'REFUND_INVOICE',
+          newValue: expect.objectContaining({ partial: true, refund_amount: 2500, refundable_balance: 7500 }),
+        }),
+      );
+    });
+
+    it('rejects a refund amount above the refundable balance', async () => {
+      mockPrisma.client.invoice.findFirst.mockResolvedValue(paidInvoice);
+      await expect(
+        service.refundInvoice(tenantId, 'invoice-uuid-1', { amount: 99999 }, userId),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.client.payment.create).not.toHaveBeenCalled();
+    });
+
+    it('treats a refund equal to the balance as FULL (REFUNDED terminal state)', async () => {
+      mockPrisma.client.invoice.findFirst.mockResolvedValue(paidInvoice);
+      await service.refundInvoice(tenantId, 'invoice-uuid-1', { amount: 7500 }, userId);
+      expect(mockPrisma.client.invoice.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ status: InvoiceStatus.REFUNDED }) }),
+      );
+    });
+
+    it('caps the refundable balance by prior partial refunds', async () => {
+      // Paid 7500, already refunded 5000 (negative payment) -> balance 2500.
+      mockPrisma.client.invoice.findFirst.mockResolvedValue({
+        ...paidInvoice,
+        payments: [
+          { payment_method: 'CASH', paid_at: new Date(), amount: 7500 },
+          { payment_method: 'CASH', paid_at: new Date(), amount: -5000 },
+        ],
+      });
+      await expect(
+        service.refundInvoice(tenantId, 'invoice-uuid-1', { amount: 3000 }, userId),
+      ).rejects.toThrow(BadRequestException);
+      // A refund within the reduced balance is allowed.
+      mockPrisma.client.payment.create.mockClear();
+      await service.refundInvoice(tenantId, 'invoice-uuid-1', { amount: 2500 }, userId);
+      expect(mockPrisma.client.payment.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ amount: -2500 }) }),
+      );
     });
   });
 
@@ -567,12 +629,12 @@ describe('BillingService', () => {
       });
       expect(result.meta.total).toBe(1);
 
-      // Outstanding math excludes CANCELLED invoices and is tenant-scoped.
+      // Outstanding math excludes CANCELLED and REFUNDED invoices; tenant-scoped.
       expect(mockPrisma.client.invoice.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             tenant_id: tenantId,
-            status: { notIn: [InvoiceStatus.CANCELLED] },
+            status: { notIn: [InvoiceStatus.CANCELLED, InvoiceStatus.REFUNDED] },
           }),
         }),
       );

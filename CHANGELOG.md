@@ -3,6 +3,133 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 14)
+
+### Clinical
+- **Append-only odontogram history:** new `OdontogramHistory` model (a change log: tooth, condition/procedure/notes snapshot, changer, timestamp — no unique constraint, many rows per tooth) + migration `20261225000000` with **RLS enabled + FORCE**. Every odontogram upsert now writes the current chart state AND appends a history row **in one transaction** (atomic). New `GET /emr/odontogram/:patientId/history` (newest-first, optional `?toothNumber=` filter, same roles as the chart read incl. PATIENT-self). Gives dentistry a full audit trail of tooth changes.
+
+### Testing / CI
+- **E2E clinical journeys wired into CI:** new `.github/workflows/e2e-gate.yml` runs the cycle-12 Playwright journeys (AUTH/PATIENT/BOOKING/SOAP-sign/INVOICE) as a regression gate on push-to-`main`, weekly, and manual (NOT every PR — it is heavy). Stands up PG+Redis service containers + backend + frontend, aligns the backend port to the CSP `connect-src` origin, seeds, runs the journeys, and **fails the job on any journey failure** (no gate masking); uploads the Playwright report on failure. Documented in `docs/E2E_CI.md`.
+
+### Verification (cycle 14)
+- Backend build clean; **833/833 unit tests** (64 suites); fresh-DB **22-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; `odontogram_history` RLS enabled+forced; e2e-gate.yml YAML-validated. (Broader FHIR write support — Condition/AllergyIntolerance — was scoped again but its agent stalled twice; carried to cycle 15.)
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 13)
+
+### Bug fixes
+- **Patients-list search restored (user-facing):** `GET /patients?search=...` returned **400 "property search should not exist"** — the endpoint bound the whole query object to `PaginationDto`, and the global ValidationPipe (`forbidNonWhitelisted`) rejected the `search` param. The controller now binds `search`/`page`/`limit` explicitly (with a bounded-int parser: malformed values fall back, out-of-range clamp), so stray params are ignored and the existing service-level filter (case-insensitive `full_name` / `national_id` / `phone`) works. Surfaced by the cycle-12 E2E run; regression tests added.
+
+### Clinical / UX
+- **SOAP-note sign UI:** closes the gap where signing existed only as an API. A "Sign note" action (DOCTOR/CLINIC_OWNER) on a DRAFT note opens a confirmation dialog (the note becomes immutable + audit-logged), calls `POST /emr/soap/:id/sign`, and reflects the SIGNED state (badge, signer, signed-at, lock + "file an amendment" notice). An amendment flow lists existing amendments and files new ones (`POST /emr/soap/:id/amendments`). Surfaced in the doctor-workspace history timeline, patient detail, and inline editor. 28 new sq+en i18n keys (strict parity).
+
+### Verification (cycle 13)
+- Backend **826/826 unit tests**; frontend build clean; **i18n --strict parity clean**. (Broader FHIR write support — Condition/AllergyIntolerance — was scoped this cycle but deferred: its agent stalled before writing; carried to cycle 14.)
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 12)
+
+### Clinical / UX
+- **Dentistry odontogram UI:** the tooth-chart frontend completing the odontogram feature (backend landed cycle 11). A 52-tooth FDI chart (upper + lower arches, color-coded by condition with a legend; unrecorded teeth render neutral, never assumed healthy) integrated into the DoctorWorkspace, the patient detail view, and the patient portal. Clicking a tooth (DOCTOR/CLINIC_OWNER) opens a modal to set condition/procedure/notes via `PUT /emr/odontogram/:patientId/:toothNumber`; PATIENT views their own chart read-only. Full sq+en i18n (strict parity).
+
+### Performance / CI
+- **k6 performance release gate in CI:** new `.github/workflows/perf-gate.yml` (separate from PR CI) runs the k6 threshold gate on push to `main`, weekly (Sun 03:00 UTC), and via `workflow_dispatch`. It stands up Postgres+Redis service containers, migrates + seeds (the cycle-9 plan seed prevents billing 403s), builds + starts the backend, installs pinned k6 2.4.0, raises the rate limits for the run, and **fails the job on any threshold breach** (no gate masking). Documented in `docs/PERFORMANCE_BASELINE.md` with re-baselining guidance.
+
+### Testing
+- **End-to-end core clinical journeys (Playwright):** automated the core journeys against a live local stack — **AUTH (API + UI login), PATIENT (create→list→open), BOOKING (book→calendar), SOAP (create→sign→immutability 409), INVOICE (build→fiscalize→PAID)**. A reusable harness (`tests/e2e/`: API-login → HttpOnly-cookie storageState reused by pages and API contexts, role/label selectors only — no test ids) with `scripts/e2e-local-stack.ps1` to bring the stack up/tear down and `npm run test:e2e:local` to run. **All 5 journeys pass live (7 passed, 0 failed, 0 skipped).** Public smoke specs unchanged.
+
+### Verification (cycle 12)
+- Frontend build clean; **i18n --strict parity clean**; E2E **7/7 live**; backend untouched this cycle. The E2E run also surfaced four pre-existing app issues (tracked for follow-up, not fixed here): patients-list `?search=` returns 400, the CSP hardcodes `connect-src localhost:4000`, there is no UI for SOAP signing, and booking is gated by doctor availability.
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 11)
+
+### Clinical / UX
+- **Patient merge dashboard UI:** completes the duplicate→merge workflow (backend landed cycles 8 + 10). A "Duplicates" action on the patients page opens a modal that lists duplicate groups from `GET /patients/duplicates` (criterion, masked identifiers, suggested survivor), lets a CLINIC_OWNER pick survivor + duplicate (pre-selected from the suggestion), confirm with an explanation that the source is retired not deleted, and `POST /patients/merge` — then shows a per-relation repoint summary and refreshes. Role-gated (list: owner/doctor/nurse/receptionist; merge: CLINIC_OWNER only), with friendly 403/404/409 handling and full sq+en i18n (55 new keys, strict-parity clean).
+- **Dentistry odontogram (backend):** new `OdontogramEntry` model (FDI two-digit notation, current-chart per tooth via `@@unique([tenant_id, patient_id, tooth_number])`) + migration `20261224000000` with **RLS enabled + FORCE**. `GET /emr/odontogram/:patientId` returns the full 52-tooth chart (unrecorded teeth are `recorded=false`, deliberately not assumed healthy); `PUT /emr/odontogram/:patientId/:toothNumber` upserts a tooth's condition/procedure. FDI validity enforced by a DB CHECK **and** an API 400 (empirically verified: CHECK constraints cause zero Prisma migrate-diff drift). Roles: read DOCTOR/NURSE/CLINIC_OWNER/PATIENT(self), write DOCTOR/CLINIC_OWNER. Audited (`RECORD_/UPDATE_ODONTOGRAM_ENTRY`). The tooth-chart UI is a later frontend cycle.
+
+### Interoperability
+- **FHIR write slice (Observation):** `POST /fhir/Observation` accepts a FHIR Observation (raw `application/fhir+json`, 201 with the created row re-mapped through the read mapper). Strictly validated — only `status=final`, one of the 7 vital LOINC codes selects the target `vital_signs` column, `value[x]` unit must agree with the LOINC UCUM unit (no silent conversion/coercion), `subject` Patient reference resolves **within the tenant** (unknown and cross-tenant both 404, no existence leak). Gated to CLINIC_OWNER/DOCTOR/NURSE (stricter than FHIR reads), audited `FHIR_OBSERVATION_CREATE`. All 12 read resources untouched; CapabilityStatement now truthfully advertises `create` for Observation only.
+
+### Verification (cycle 11)
+- Backend build clean; **824/824 unit tests** (64 suites); frontend build clean; **i18n --strict parity clean**; fresh-DB **22-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; `odontogram_entries` RLS enabled+forced.
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 10)
+
+### Clinical
+- **Patient merge (write operation):** completes cycle 8's read-only duplicate detection. New `patients.merged_into_patient_id` self-relation (nullable, ON DELETE SET NULL) + migration `20261223000000`. `POST /patients/merge` (CLINIC_OWNER only, tenant-scoped, single transaction) retires a duplicate SOURCE record into the correct TARGET: re-points ~14 patient_id relations (appointments, vitals, SOAP notes, prescriptions, medication administrations, lab orders, imaging, invoices, documents, recurring appointments, intake forms, recall logs, consent signatures, portal user accounts), **dedupes allergies** against `@@unique([tenant_id, patient_id, allergen])`, **field-merges 1:1 medical_infos** (target wins, list union), and handles the `@@unique([tenant_id, national_id])` collision by clearing the source's national_id *before* moving it to the target (no transient violation). The source row is never deleted (history/audit preserved) and `MERGE_PATIENT` is audited after commit. Duplicate detection now excludes already-merged sources.
+
+### Performance
+- **Release-gate thresholding:** k6 baseline (`tests/perf/baseline.js`) now enforces per-endpoint p95/p99 thresholds derived from the measured baseline with ~30% headroom, plus an aggregate backstop and a zero-failure gate; a breach fails the run (non-zero exit). `scripts/perf-baseline.sh` surfaces the gate (locates k6 off-PATH). Documented in `docs/PERFORMANCE_BASELINE.md` with a re-baselining procedure.
+
+### Docs
+- **`docs/folder_structure.md` corrected** against the repo (Next.js 16 not 15, root `prisma/` not `backend/prisma/`, the real 39-module + frontend layout, legacy `database/` tree noted as removed). **`PRODUCTION_READINESS.md`** got a historical-document banner (its `database/schema.sql` line citations refer to a removed file; body findings left intact).
+
+### Verification (cycle 10)
+- Backend build clean; **776/776 unit tests** (61 suites); fresh-DB **21-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; merge service reviewed (constraint-ordering, unique-collision, 1:1 merge, transactionality, gating).
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 9)
+
+### Clinical
+- **Medication dispensing / pharmacy workflow:** new `MedicationAdministration` model (a dispensing record: patient, optional prescription/item link, medication_name, quantity, dispenser, status, notes) + migration `20261222000000` with **RLS enabled + FORCE** and the standard tenant-isolation policy. Endpoints: `POST /medications/administrations` (dispense), `GET /medications/administrations/:patientId` (per-patient dispensing history, PATIENT-self scoped), `GET /medications/administrations` (tenant-scoped paginated list). Audit action `DISPENSE_MEDICATION`. Completes the medication module arc (catalog → history → dispensing).
+- **PrescriptionAudit tenant FK:** the bundled schema hardening adds the missing `prescription_audits.tenant_id -> tenants(id)` FK.
+
+### Demo / Dev environment
+- **Demo seed now creates the plan catalog:** the seeder upserts all five plans (FREE/BASIC/PRO/PREMIUM/ENTERPRISE) with all features enabled + tiered limits. **Fixes a real bug:** `SubscriptionGuard` resolves a tenant's plan by name and checks `plan.features`, but the demo seed created no `Plan` rows — so every `@RequireFeature` route (billing, lab, imaging, ai_assist, telemedicine) returned **403** for the seeded demo tenant. Verified at runtime: plans created, demo tenant references PRO. (Prices intentionally left at 0 — pricing is a business decision, not demo data.)
+
+### Docs
+- **README quickstart drift corrected:** `db:seed` description (it is the Prisma/TS seeder, not psql), env template path (`backend/.env.example`), and the missing root `npm install` step. A full-repo audit confirmed no actionable legacy `database/` SQL instructions remain in docs/ or README (remaining mentions are intentional historical/deprecation notes).
+
+### Verification (cycle 9)
+- Backend build clean; **748/748 unit tests** (59 suites); fresh-DB **20-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; `medication_administrations` RLS enabled+forced confirmed; seeder plan catalog verified at runtime.
+- (Cycle-8 performance work finalized separately: env-configurable rate limits with unchanged defaults + per-endpoint k6 baseline — see `docs/PERFORMANCE_BASELINE.md`, commit c8aa5ed.)
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 8)
+
+### Billing
+- **Dedicated `InvoiceStatus.REFUNDED`:** a full refund now moves the invoice to `REFUNDED` (migration `20261221900000`) instead of conflating it with administrative `CANCELLED`. Partial refunds still leave the invoice `PAID`. Balances and aging exclude both `CANCELLED` and `REFUNDED`; re-refund protection covers both terminal states. The reports-export status label map gained `REFUNDED` (the only exhaustive `InvoiceStatus` map).
+
+### Clinical
+- **Medication history (read-only):** `GET /medications/history/:patientId` returns a patient's chronological medication timeline (prescriptions + items + prescriber + catalog link), staff-role or PATIENT-self scoped, tenant-scoped. Dispensing/pharmacy workflow deferred (needs its own model — documented).
+- **Duplicate patient detection (read-only):** `GET /patients/duplicates` surfaces likely duplicates within a tenant (same national_id, same phone, or same normalized name + date-of-birth), with identifiers masked and a suggested primary (earliest record). Detection only — the merge/write operation is deferred to a schema cycle.
+
+### Performance
+- **Rate limits made env-configurable:** `GenericRateLimitGuard` now reads `RATE_LIMIT_READS_PER_MIN` (default 30), `RATE_LIMIT_WRITES_PER_MIN` (default 5), `RATE_LIMIT_GENERIC_WINDOW_MS` (default 60000). **Defaults unchanged** — production behavior is identical unless explicitly overridden. `scripts/perf-baseline.sh` raises them for the throwaway perf stack.
+- **First measured k6 baseline:** 1,029 requests, **0% failure**, p50 31.3 ms / p90 106.4 ms / p95 141.8 ms / max 960.5 ms across health + patients + appointments + invoices (`tests/perf/results.json`; `docs/PERFORMANCE_BASELINE.md`).
+
+### Verification (cycle 8)
+- Backend build clean; **734/734 unit tests** (58 suites); fresh-DB migration chain (19 migrations) zero drift; billing 52/52, medication history 7/7, duplicate detection 21/21.
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 7)
+
+### Interoperability (FHIR completion)
+- **FHIR R4 layer completed to the full 12-resource set** from the master spec: added **MedicationRequest** (per prescription item, with dosage instructions), **ServiceRequest** (lab orders), **DiagnosticReport** (lab results, final/preliminary by validation state), and **DocumentReference** (documents with category + attachment pointer). Pure unit-tested mappers; tenant-scoped; read-only. CapabilityStatement now advertises all 12 resources. FHIR tests: 29 mapper + 11 service.
+
+### Performance baseline (tooling + finding)
+- Perf scripts made **cookie-aware** (the access token is an HttpOnly `accessToken` cookie removed from the body) and **rate-limit-aware** (separate 2xx / 429 / 401-403 / other; latency on 2xx only). Verified login + all target paths against the seeded demo stack.
+- **Finding:** the default `GenericRateLimitGuard` (30 reads/min, 5 writes/min) makes sustained load-testing measure 429 rejections, not endpoint latency. A meaningful baseline requires a perf-env rate-limit override or low-rate sequential sampling. Corrected `docs/PERFORMANCE_BASELINE.md` accordingly (withdrew the earlier rate-limit-contaminated health numbers).
+
+### Verification (cycle 7)
+- Backend build clean; **706/706 unit tests** (55 suites); FHIR fully green (29 mapper + 11 service tests). No frontend changes this cycle.
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 6)
+
+### Interoperability
+- **FHIR R4 read-only layer:** new `fhir` module — `GET /fhir/metadata` (CapabilityStatement), `GET /fhir/:ResourceType` (searchset Bundle), `GET /fhir/:ResourceType/:id` (read). Implements Patient, Practitioner, Organization, Appointment, Encounter, Condition, AllergyIntolerance, and Observation (LOINC-coded vital signs) via pure, unit-tested mappers. Tenant-scoped + staff-role-guarded; emits raw `application/fhir+json` through a new backward-compatible `@RawResponse()` opt-out of the response envelope. Read-only; write operations and the remaining resources (MedicationRequest, ServiceRequest, DiagnosticReport, DocumentReference) are documented follow-ups.
+
+### Billing
+- **Partial refunds:** `POST /billing/invoices/:id/refund` now accepts an optional `amount`. Partial refunds book a negative payment and leave the invoice PAID (outstanding drops automatically); full refunds keep the CANCELLED terminal state. The refundable balance is capped by prior refunds so an invoice can never be over-refunded. No schema change.
+
+### Internationalization
+- **AST-based fallback removal (completion of cycle 5):** a ts-morph codemod (`scripts/codemod-strip-fallbacks-ast.mjs`) removed the remaining **139 static inline fallbacks** (mostly multi-line / JSX-apostrophe lines the line-based pass couldn't parse safely). Inline-fallback calls are now **2** (both dynamic `defaultValue` expressions, deliberately kept). Frontend build + `check-i18n --strict` green.
+
+### Demo data & performance
+- **Clinical demo seeder:** `backend/scripts/seed-demo-clinical.ts` (wired into `npm run seed`) populates a realistic synthetic clinic — 10 patients, 14 appointments, SOAP notes (3 signed), diagnoses, prescriptions (2 finalized), lab orders/results (validated), vitals, allergies, invoices/payments — idempotently and tenant-scoped. Verified against a throwaway PostgreSQL 16.
+- **Performance baseline:** `tests/perf/baseline.js` (k6) + `tests/perf/smoke-load.mjs` (dependency-free) + `scripts/perf-baseline.sh` (local throwaway stack). First measured baseline (health endpoint, 3 VUs): **15,639 requests, p50/p95/p99 = 1.6 / 3.7 / 8.0 ms**. `docs/PERFORMANCE_BASELINE.md` documents methodology + re-run.
+
+### Honesty labeling
+- `GET /integrations/status` now reports **telemedicine** explicitly as metadata-only (session + room-token records; no video/media provider connected).
+
+### Verification (cycle 6)
+- Backend build clean; **695/695 unit tests** (55 suites); e2e **23/23**; fresh-DB **18-migration chain zero drift**; frontend production build clean; i18n `--strict` exit 0; fallback checker exit 0 (2 dynamic kept).
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 5)
 
 ### Clinical / product

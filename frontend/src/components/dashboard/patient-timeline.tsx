@@ -1,16 +1,20 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Download, ChevronDown, ChevronUp, Clock, Calendar, User,
   FileText, Filter, Search, FileDown
 } from 'lucide-react';
+import SoapSignControls from './soap-sign-controls';
 
 interface PatientTimelineProps {
   soapHistory: any[];
   loading: boolean;
   expandedSoap: string | null;
   setExpandedSoap: (id: string | null) => void;
+  /** Optional refetch hook invoked after a note is signed or amended. */
+  onNoteChanged?: () => void;
 }
 
 const formatDate = (d?: string) => {
@@ -41,10 +45,11 @@ function getVisitBadge(note: any) {
   );
 }
 
-export default function PatientTimeline({ soapHistory, loading, expandedSoap, setExpandedSoap }: PatientTimelineProps) {
+export default function PatientTimeline({ soapHistory, loading, expandedSoap, setExpandedSoap, onNoteChanged }: PatientTimelineProps) {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [visitFilter, setVisitFilter] = useState<string>('all');
+  const { t } = useTranslation();
 
   // Filter logic
   const filtered = soapHistory.filter((note) => {
@@ -205,6 +210,15 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
                       {formatDate(note.created_at)}
                     </span>
                     {getVisitBadge(note)}
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                        note.status === 'SIGNED'
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                          : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                      }`}
+                    >
+                      {note.status === 'SIGNED' ? t('soap.status_signed') : t('soap.status_draft')}
+                    </span>
                     <span className="font-medium text-slate-900 dark:text-white truncate">
                       {note.subjective?.substring(0, 80) || 'Shënim SOAP'}
                       {note.subjective?.length > 80 ? '…' : ''}
@@ -308,6 +322,7 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
                         <Search className="w-3.5 h-3.5" />
                         Kopjo lidhjen
                       </button>
+                      <SoapSignControls note={note} onChanged={onNoteChanged} />
                     </div>
                   </div>
                 )}

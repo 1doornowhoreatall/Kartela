@@ -24,6 +24,7 @@ Multi-tenant healthcare EMR platform for Albanian clinics. NestJS REST API + Nex
 1. **Clone and install**
 
    ```bash
+   npm install                 # root dev tooling (Prisma CLI used by `npx prisma` below)
    npm install --prefix backend
    npm install --prefix frontend
    npm run prisma:generate
@@ -31,7 +32,7 @@ Multi-tenant healthcare EMR platform for Albanian clinics. NestJS REST API + Nex
 
 2. **Configure environment**
 
-   Copy `.env.example` to `backend/.env` and set required secrets:
+   Copy `backend/.env.example` to `backend/.env` and set required secrets:
 
    - `DATABASE_URL`
    - `JWT_SECRET` (32+ chars)
@@ -126,7 +127,7 @@ The `deploy.sh` script will:
 | `npm test` | Backend unit tests |
 | `npm run prisma:generate` | Generate Prisma client |
 | `npm run prisma:migrate` | Run Prisma migrations (dev) |
-| `npm run db:seed` | Load demo seed data via psql |
+| `npm run db:seed` | Load demo seed data (alias of `npm run seed`; Prisma/TS seeder) |
 | `npm run seed` | Seed demo accounts via Prisma |
 | `npm run deploy` | Run production deploy script |
 | `npm run test:e2e` | Playwright e2e (smoke) |

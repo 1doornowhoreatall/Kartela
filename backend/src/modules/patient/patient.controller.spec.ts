@@ -81,7 +81,8 @@ describe('PatientController', () => {
       const result = await controller.findAll(
         { tenant_id: 'tenant-1', role: 'DOCTOR' },
         undefined,
-        { page: 1, limit: 20 },
+        '1',
+        '20',
       );
 
       expect(patientService.findAll).toHaveBeenCalledWith('tenant-1', undefined, { page: 1, limit: 20 }, { tenant_id: 'tenant-1', role: 'DOCTOR' });
@@ -94,10 +95,35 @@ describe('PatientController', () => {
       await controller.findAll(
         { tenant_id: 'tenant-1', role: 'DOCTOR' },
         'John',
-        { page: 1, limit: 20 },
+        '1',
+        '20',
       );
 
       expect(patientService.findAll).toHaveBeenCalledWith('tenant-1', 'John', { page: 1, limit: 20 }, expect.any(Object));
+    });
+
+    it('trims search and treats a blank search as absent', async () => {
+      patientService.findAll.mockResolvedValue({ data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } });
+
+      await controller.findAll({ tenant_id: 'tenant-1', role: 'DOCTOR' }, '  John  ', '1', '20');
+      expect(patientService.findAll).toHaveBeenCalledWith('tenant-1', 'John', { page: 1, limit: 20 }, expect.any(Object));
+
+      patientService.findAll.mockClear();
+      await controller.findAll({ tenant_id: 'tenant-1', role: 'DOCTOR' }, '   ', '1', '20');
+      expect(patientService.findAll).toHaveBeenCalledWith('tenant-1', undefined, { page: 1, limit: 20 }, expect.any(Object));
+    });
+
+    it('defaults malformed page/limit and clamps out-of-range values', async () => {
+      patientService.findAll.mockResolvedValue({ data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } });
+
+      // malformed input falls back to safe defaults (page 1, limit 20)
+      await controller.findAll({ tenant_id: 'tenant-1', role: 'DOCTOR' }, undefined, 'abc', 'xyz');
+      expect(patientService.findAll).toHaveBeenCalledWith('tenant-1', undefined, { page: 1, limit: 20 }, expect.any(Object));
+
+      // out-of-range values are clamped (page floor 1, limit cap 100)
+      patientService.findAll.mockClear();
+      await controller.findAll({ tenant_id: 'tenant-1', role: 'DOCTOR' }, undefined, '0', '9999');
+      expect(patientService.findAll).toHaveBeenCalledWith('tenant-1', undefined, { page: 1, limit: 100 }, expect.any(Object));
     });
   });
 

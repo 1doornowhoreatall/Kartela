@@ -1,0 +1,188 @@
+// Kartela.al FHIR R4 — lightweight resource types + supported resource registry.
+// Read-only interoperability layer (Phase 0 cycle 6). These are intentionally
+// minimal shapes (the fields we populate), not a full FHIR spec binding.
+
+export const FHIR_VERSION = '4.0.1';
+
+// Resource types this module can serve, in CapabilityStatement order.
+export const SUPPORTED_RESOURCES = [
+  'Patient',
+  'Practitioner',
+  'Organization',
+  'Appointment',
+  'Encounter',
+  'Condition',
+  'AllergyIntolerance',
+  'Observation',
+  'MedicationRequest',
+  'ServiceRequest',
+  'DiagnosticReport',
+  'DocumentReference',
+] as const;
+
+export type SupportedResource = (typeof SUPPORTED_RESOURCES)[number];
+
+export interface FhirReference {
+  reference: string;
+  display?: string;
+  type?: string;
+}
+
+export interface FhirCoding {
+  system?: string;
+  code?: string;
+  display?: string;
+}
+
+export interface FhirCodeableConcept {
+  text?: string;
+  coding?: FhirCoding[];
+}
+
+export interface FhirResource {
+  resourceType: string;
+  id: string;
+  [key: string]: unknown;
+}
+
+// ── FHIR write slice: Observation create ─────────────────────────────────────
+// Normalized, validated form of an inbound FHIR Observation body, ready to be
+// written onto the domain VitalSign model. One inbound Observation maps to
+// exactly one vital field of one new vital_signs row (narrow slice: only the
+// seven vital LOINC codes the domain can represent are accepted; anything
+// else is rejected with 400, never silently dropped).
+export interface ObservationWriteInput {
+  /** Domain patient id resolved from subject.reference ('Patient/<id>') within the current tenant. */
+  patientId: string;
+  /** Domain column on vital_signs to populate (e.g. 'heart_rate'). */
+  field: string;
+  /** Validated numeric value for the field (whole numbers where the column is Int). */
+  value: number;
+  /** recorded_at: effectiveDateTime (or effectivePeriod.start), else now. */
+  recordedAt: Date;
+  /** Echoed for auditing: LOINC code, display name, and UCUM unit of the accepted code. */
+  loinc: string;
+  display: string;
+  unit: string;
+}
+
+// Domain row shapes consumed by the mappers (kept loose; Prisma rows).
+export interface PatientRow {
+  id: string;
+  full_name: string;
+  date_of_birth: Date | string;
+  gender: string;
+  national_id?: string | null;
+  passport_number?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}
+
+export interface UserRow {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone?: string | null;
+  role: string;
+  is_active: boolean;
+}
+
+export interface TenantRow {
+  id: string;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  is_active: boolean;
+}
+
+export interface AppointmentRow {
+  id: string;
+  patient_id: string;
+  doctor_id: string;
+  scheduled_at: Date | string;
+  duration_minutes: number;
+  status: string;
+  reason?: string | null;
+}
+
+export interface DiagnosisRow {
+  id: string;
+  icd10_code: string;
+  description: string;
+  status: string;
+  created_at: Date | string;
+  soap_note?: { patient_id: string } | null;
+}
+
+export interface AllergyRow {
+  id: string;
+  patient_id: string;
+  allergen: string;
+  severity: string;
+  reaction?: string | null;
+  noted_at: Date | string;
+}
+
+export interface VitalSignRow {
+  id: string;
+  patient_id: string;
+  recorded_at: Date | string;
+  weight_kg?: number | null;
+  height_cm?: number | null;
+  systolic_bp?: number | null;
+  diastolic_bp?: number | null;
+  heart_rate?: number | null;
+  body_temp_c?: number | null;
+  oxygen_saturation?: number | null;
+}
+
+export interface PrescriptionItemRow {
+  id: string;
+  medication_name: string;
+  active_ingredient?: string | null;
+  dosage: string;
+  frequency: string;
+  duration_days: number;
+  instructions?: string | null;
+  prescription?: {
+    id: string;
+    patient_id: string;
+    doctor_id: string;
+    prescription_status: string;
+    is_cancelled: boolean;
+    created_at: Date | string;
+  } | null;
+}
+
+export interface LabOrderRow {
+  id: string;
+  patient_id: string;
+  ordered_by_id: string;
+  status: string;
+  notes?: string | null;
+  created_at: Date | string;
+}
+
+export interface LabResultRow {
+  id: string;
+  test_name: string;
+  value: string;
+  unit?: string | null;
+  reference_range?: string | null;
+  vleresim?: string | null;
+  validated_at?: Date | string | null;
+  created_at: Date | string;
+  lab_order?: LabOrderRow | null;
+}
+
+export interface DocumentRow {
+  id: string;
+  patient_id: string;
+  file_name: string;
+  file_url: string;
+  file_type: string;
+  category: string;
+  created_at: Date | string;
+}
