@@ -63,6 +63,10 @@ export function dateKey(value: Date): string {
  *   2. same phone (non-null)
  *   3. same normalized full_name AND same date_of_birth
  *
+ * Patients already merged into another record (merged_into_patient_id != null — see the
+ * cycle-10 merge operation, POST /patients/merge) are EXCLUDED: a retired source is
+ * never offered as a duplicate suggestion again.
+ *
  * This service NEVER merges or mutates records — it only produces a
  * diagnostic report. Merge/write operations are deferred to a later schema
  * cycle. national_id and phone are masked in the response to limit PHI
@@ -76,7 +80,7 @@ export class PatientDuplicateService {
 
   async findDuplicates(tenantId: string): Promise<DuplicateReport> {
     const patients = await this.prisma.client.patient.findMany({
-      where: { tenant_id: tenantId },
+      where: { tenant_id: tenantId, merged_into_patient_id: null },
       select: {
         id: true,
         full_name: true,

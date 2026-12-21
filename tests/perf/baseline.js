@@ -11,6 +11,12 @@
 //   PERF_EMAIL / PERF_PASSWORD  seeded demo credentials
 //   PERF_VUS / PERF_DURATION    load shape (default 5 VUs / 30s)
 //
+// RELEASE GATE: the thresholds below are derived from the measured baseline in
+// docs/PERFORMANCE_BASELINE.md (~30% headroom over measured p95/p99). k6 exits
+// non-zero when any threshold is breached - that non-zero exit is the release
+// gate (scripts/perf-baseline.sh propagates it). Read the "Release gate"
+// section of docs/PERFORMANCE_BASELINE.md before re-baselining.
+//
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { Trend, Counter } from 'k6/metrics';
@@ -20,9 +26,9 @@ const EMAIL = __ENV.PERF_EMAIL || 'clinic_owner@kartela.al';
 const PASSWORD = __ENV.PERF_PASSWORD || 'Password123!';
 
 // Per-endpoint latency trends + request counters so the summary can report
-// p50/p95/p99 and n per path, not just an aggregate. k6 only computes the
-// percentiles that are referenced somewhere (thresholds), hence the loose
-// p(99) gates below.
+// p50/p95/p99 and n per path, not just an aggregate. These Trends are the
+// first-class per-endpoint breakdown; the RELEASE GATE itself is enforced via
+// tag-keyed http_req_duration thresholds (tag `endpoint`, set in get()).
 const ENDPOINTS = [
   { path: '/health/ready', dur: new Trend('dur_health_ready'), cnt: new Counter('cnt_health_ready') },
   { path: '/patients', dur: new Trend('dur_patients'), cnt: new Counter('cnt_patients') },
@@ -44,13 +50,24 @@ export const options = {
     },
   },
   thresholds: {
-    // Baseline is observational; loose sanity gates, not SLOs.
-    http_req_failed: ['rate<0.05'],
-    http_req_duration: ['p(95)<1500', 'p(99)<5000'],
-    dur_health_ready: ['p(99)<5000'],
-    dur_patients: ['p(99)<5000'],
-    dur_appointments: ['p(99)<5000'],
-    dur_billing_invoices: ['p(99)<5000'],
+    // --- Release gate (docs/PERFORMANCE_BASELINE.md, "Release gate") ---
+    // Zero-failure expectation: every measured baseline run had 0 rejections.
+    http_req_failed: ['count==0'],
+    // Aggregate backstop (Run 1 aggregate p95 124.2 ms; Run 2 aggregate p99
+    // 199.3 ms). The tight per-endpoint gates below are the actual gate; this
+    // only catches shape-wide degradation the per-endpoint gates could miss.
+    http_req_duration: ['p(95)<300', 'p(99)<500'],
+    // Per-endpoint p95: Run 1 (k6 v2.4.0, 10 VUs / 30s) measured p95
+    // x ~1.3 (30% headroom), rounded up to the nearest 5 ms.
+    'http_req_duration{endpoint:/health/ready}': ['p(95)<35', 'p(99)<95'],
+    'http_req_duration{endpoint:/patients}': ['p(95)<145', 'p(99)<165'],
+    'http_req_duration{endpoint:/appointments}': ['p(95)<175', 'p(99)<235'],
+    'http_req_duration{endpoint:/billing/invoices}': ['p(95)<195', 'p(99)<275'],
+    // Note: p95 gates derive from Run 1 (k6) measured p95 x ~1.3 (30%
+    // headroom, rounded up to the nearest 5 ms). p99 gates derive from Run 2
+    // (Node smoke loader, ~2.6x higher sustained rate) measured p99 x ~1.3 -
+    // deliberately conservative for the lower-rate k6 shape, since k6 2.4's
+    // summary does not expose p99 and the gate run's p99 was never recorded.
   },
 };
 
@@ -100,8 +117,12 @@ export function setup() {
 
 function get(path, token) {
   const headers = token ? { Authorization: 'Bearer ' + token } : {};
-  const res = http.get(BASE + path, { headers: headers, tags: { endpoint: path } });
+  // Tag with the canonical endpoint path (query string stripped) so the
+  // threshold keys `http_req_duration{endpoint:...}` stay stable across
+  // query-string variation; unmapped paths keep their literal path.
   const m = metricFor(path);
+  const endpoint = m ? m.path : path;
+  const res = http.get(BASE + path, { headers: headers, tags: { endpoint: endpoint } });
   if (m) {
     m.dur.add(res.timings.duration);
     m.cnt.add(1);

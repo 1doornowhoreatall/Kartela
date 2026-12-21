@@ -1,6 +1,6 @@
 # Kartela.al — Performance Baseline (Phase 0, cycle 6)
 
-**Date:** 2026-12-21 (cycles 6–8) · **Scope:** baseline tooling + first real measured baseline · **Status:** ✅ **baseline captured** — the rate-limit blocker is resolved (limits are now env-configurable; the perf runner raises them for the throwaway stack only). Production defaults are unchanged (30 reads / 5 writes per minute).
+**Date:** 2026-12-21 (cycles 6–8) · **Scope:** baseline tooling + first real measured baseline · **Status:** ✅ **baseline captured** — the rate-limit blocker is resolved (limits are now env-configurable; the perf runner raises them for the throwaway stack only) · ✅ **release-gate thresholds wired** (k6 run fails on regression — see "Release gate" below). Production defaults are unchanged (30 reads / 5 writes per minute).
 
 This addresses the Phase 0 finding that the platform had **no performance testing**. The tooling is in place, verified, and has now produced real per-endpoint numbers (below).
 
@@ -47,6 +47,68 @@ Load shape: 10 workers, each looping the 4 paths back-to-back with no inter-requ
 
 Run 2 latencies are higher than Run 1 because it sustains ~2.6× the request rate (no think-time) — both shapes are recorded so regressions can be compared like-for-like.
 
+## Release gate (thresholds)
+
+The k6 baseline run is a **release gate**: `tests/perf/baseline.js` carries k6
+thresholds derived from the measured numbers above. When any threshold is
+breached, k6 exits **non-zero**, `scripts/perf-baseline.sh` propagates that
+exit (logging `RELEASE GATE FAILED`), and the local/CI run fails.
+
+### Thresholds
+
+| Gate | Threshold | Measured value (source run) | Margin |
+|------|-----------|------------------------------|--------|
+| Failures | `http_req_failed: count==0` | 0 failures in both recorded runs | zero-failure expectation |
+| Aggregate (backstop) | `http_req_duration p(95)<300, p(99)<500` | Run 1 agg p95 124.2 ms; Run 2 agg p99 199.3 ms | ~2.4x / ~2.5x |
+| `/health/ready` | `p(95)<35, p(99)<95` | p95 25.3 ms (Run 1); p99 72.9 ms (Run 2) | ~1.3x / ~1.3x |
+| `/patients` | `p(95)<145, p(99)<165` | p95 108.6 ms (Run 1); p99 125.1 ms (Run 2) | ~1.3x / ~1.3x |
+| `/appointments` | `p(95)<175, p(99)<235` | p95 134.5 ms (Run 1); p99 180.6 ms (Run 2) | ~1.3x / ~1.3x |
+| `/billing/invoices` | `p(95)<195, p(99)<275` | p95 146.2 ms (Run 1); p99 211.0 ms (Run 2) | ~1.3x / ~1.3x |
+
+Mechanism: every measured request is tagged `endpoint:<canonical path>`
+(query string stripped) and the per-endpoint gates key on
+`http_req_duration{endpoint:...}`. The per-endpoint `Trend`/`Counter` metrics
+remain the first-class per-endpoint breakdown (summary on stdout +
+`tests/perf/results.json`). The old loose sanity gates (`rate<0.05`,
+`p(95)<1500`, `p(99)<5000`) were replaced by the gate above.
+
+### Margin rationale
+
+- **~30% headroom over the measured p95** (rounded up to the nearest 5 ms):
+  absorbs normal run-to-run noise on a dev machine (container scheduling,
+  JIT warm-up, OS jitter) while still catching real regressions — a 30%+
+  p95 slowdown on any gated endpoint fails the run.
+- **p99 gates come from Run 2** because k6 2.4's summary does not expose
+  p99 and Run 1 never recorded one. Run 2 sustained ~2.6x the request rate
+  (no think-time), so its p99s are higher than a gate run's p99s would be —
+  the p99 gates are therefore **conservative** (unlikely to false-positive,
+  still bounded).
+- The **aggregate** p95/p99 gates are deliberately loose (~2.4-2.5x): a
+  backstop for shape-wide degradation, not the primary gate.
+- `count==0` on failures keeps the measured "0 rejections" expectation: any
+  4xx/5xx under the raised-limit perf stack fails the run.
+
+### How a breach fails a run
+
+- **`scripts/perf-baseline.sh`:** k6 exits non-zero on any breached
+  threshold; the script logs `RELEASE GATE FAILED` and exits non-zero
+  (stack teardown still runs via the EXIT trap). The Node smoke fallback
+  has **no gate** — it is observational only; install k6 for gating
+  (`winget install -e --id GrafanaLabs.k6`).
+- **Direct k6 runs:** `k6 run tests/perf/baseline.js` exits non-zero on any
+  breached threshold; k6's summary marks each breached threshold `FAIL`.
+
+### Re-baselining when the numbers legitimately shift
+
+1. Re-run the baseline with the recorded shape:
+   `PERF_VUS=10 PERF_DURATION=30s bash scripts/perf-baseline.sh`.
+2. Confirm the shift is legitimate (intentional feature, dataset/hardware
+   change, dependency bump) — not a regression under investigation.
+3. Record the new per-endpoint numbers in this document.
+4. Update the thresholds in `tests/perf/baseline.js` in the **same commit**
+   (same ~30% margin rule) so the gate and the documented baseline never
+   drift apart.
+
 ### Tooling fixes needed to get here (cycle 8)
 
 - **k6 v2 cookie shape:** k6 ≥ 2.x returns `res.cookies.<name>` as an **array of cookie objects**, not a string. The old extraction produced a truthy non-string token → every authenticated request sent `Bearer [object Object]` → 885× **401**. `baseline.js` now handles string/array/object shapes.
@@ -89,14 +151,14 @@ BASE_URL=http://localhost:4000/api/v1 node tests/perf/smoke-load.mjs
 Note: when pointing at a stack with DEFAULT rate limits, sustained runs will be dominated by 429s (30 reads/min per IP). The scripts' raised limits exist precisely to avoid that; Run 2-style numbers require the overrides.
 
 ## Files
-- `tests/perf/baseline.js` — k6 scenario: login (setup) + health/ready, patients, appointments, invoices; per-endpoint `Trend`/`Counter` metrics; writes `tests/perf/results.json` + a per-endpoint summary.
+- `tests/perf/baseline.js` — k6 scenario: login (setup) + health/ready, patients, appointments, invoices; per-endpoint `Trend`/`Counter` metrics (first-class per-endpoint breakdown); `endpoint` request tag + tag-keyed k6 thresholds = the **release gate** (see "Release gate"); writes `tests/perf/results.json` + a per-endpoint summary.
 - `tests/perf/smoke-load.mjs` — Node-built-in-fetch concurrency loader (no k6 required); health + authenticated paths; per-path p50/p95/**p99** over 2xx samples (k6 2.4 summary lacks p99).
 - `scripts/perf-baseline.sh` — orchestrates the throwaway stack + runner; raises all rate limits for the perf stack only.
 
 ## Observations & follow-ups
 - The health/readiness endpoint is fast (p50 ≈ 6 ms under k6 load) — expected, it is a `SELECT 1`-style probe.
 - The authenticated clinical read paths scale predictably with the seeded demo data (≈20–100 rows per list): patients p95 ≈ 109 ms, appointments ≈ 135 ms, invoices ≈ 146 ms at 10 VUs with think-time; p99 ≤ 211 ms at ~2.6× higher sustained rate. Watch for: N+1 queries on list endpoints, missing indexes on `tenant_id` + filter columns, and the in-memory aggregation in `billing.getPatientBalances` (loads all tenant invoices into memory — fine at clinic scale, revisit if volume grows).
-- Re-run this baseline before each release and record the numbers here (or in `tests/perf/results.json`) to spot regressions.
+- Re-run this baseline before each release: the k6 run is now a hard release gate (threshold breach = non-zero exit — see "Release gate"). Record any re-baselined numbers here (or in `tests/perf/results.json`).
 
 ## Caveats
 - Baseline only: 10 VUs / 30s on a single dev-machine container is **not** a load or stress test. Do not read these as SLOs.

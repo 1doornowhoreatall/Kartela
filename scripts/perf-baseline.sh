@@ -10,6 +10,12 @@
 # It NEVER touches an existing database: uniquely-named perf containers
 # (kartela-perf-pg / kartela-perf-redis) + a perf-only database, dropped on exit.
 # Safe to re-run. Skip teardown with SKIP_TEARDOWN=1.
+#
+# RELEASE GATE: when k6 is present, its thresholds in tests/perf/baseline.js
+# ARE the release gate - a threshold breach makes k6 exit non-zero and this
+# script exits non-zero with "RELEASE GATE FAILED" (CI / local runs fail).
+# The Node smoke fallback is observational only (it has no gate) - install k6
+# to get gating. See docs/PERFORMANCE_BASELINE.md, "Release gate".
 # =============================================================================
 set -euo pipefail
 
@@ -114,11 +120,29 @@ if [ "$READY" != "1" ]; then
 fi
 log "Backend ready."
 
-if command -v k6 >/dev/null 2>&1; then
-  log "Running k6 baseline..."
-  BASE_URL="${BASE_URL}" k6 run tests/perf/baseline.js || true
+# Locate k6: PATH first, then the default Windows install location (k6 is
+# often installed but not on PATH, e.g. winget's "C:\Program Files\k6").
+K6_BIN="$(command -v k6 2>/dev/null || true)"
+if [ -z "$K6_BIN" ]; then
+  for candidate in \
+    "/c/Program Files/k6/k6.exe" \
+    "/mnt/c/Program Files/k6/k6.exe" \
+    "$PROGRAMFILES/k6/k6.exe"; do
+    if [ -n "$candidate" ] && [ -x "$candidate" ]; then K6_BIN="$candidate"; break; fi
+  done
+fi
+
+if [ -n "$K6_BIN" ]; then
+  log "Running k6 baseline (RELEASE GATE: threshold breach fails this script)..."
+  if ! BASE_URL="${BASE_URL}" "$K6_BIN" run tests/perf/baseline.js; then
+    log "RELEASE GATE FAILED: a k6 threshold was breached (or the run errored) - see output above."
+    log "Thresholds + rationale: docs/PERFORMANCE_BASELINE.md, \"Release gate\"."
+    exit 1
+  fi
+  log "Release gate PASSED: all k6 thresholds met."
 else
-  log "k6 not found - running Node smoke load (install k6 for the full baseline)."
+  log "k6 not found - running Node smoke load (observational only; NO gate applies)."
+  log "Install k6 (winget install -e --id GrafanaLabs.k6) to enable the release gate."
   BASE_URL="${BASE_URL}" node tests/perf/smoke-load.mjs || true
 fi
 

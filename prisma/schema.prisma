@@ -310,6 +310,11 @@ model Patient {
   created_by String?
   updated_by String?
 
+  // Patient merge support (cycle 10): a merged (retired) duplicate record points at
+  // the surviving record via merged_into_patient_id. The source row is NEVER deleted
+  // (history/audit preservation); ON DELETE SET NULL un-merges if the survivor is deleted.
+  merged_into_patient_id String?
+
   tenant                     Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
   linked_users               User[]
   medical_info               MedicalInfo?
@@ -327,6 +332,8 @@ model Patient {
   recall_logs                RecallLog[]
   consent_signatures         ConsentSignature[]
   medication_administrations MedicationAdministration[]
+  mergedInto               Patient?                   @relation("PatientMerge", fields: [merged_into_patient_id], references: [id], onDelete: SetNull)
+  mergedDuplicates         Patient[]                  @relation("PatientMerge")
 
   @@unique([tenant_id, national_id])
   @@index([tenant_id])

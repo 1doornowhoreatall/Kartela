@@ -3,6 +3,20 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 10)
+
+### Clinical
+- **Patient merge (write operation):** completes cycle 8's read-only duplicate detection. New `patients.merged_into_patient_id` self-relation (nullable, ON DELETE SET NULL) + migration `20261223000000`. `POST /patients/merge` (CLINIC_OWNER only, tenant-scoped, single transaction) retires a duplicate SOURCE record into the correct TARGET: re-points ~14 patient_id relations (appointments, vitals, SOAP notes, prescriptions, medication administrations, lab orders, imaging, invoices, documents, recurring appointments, intake forms, recall logs, consent signatures, portal user accounts), **dedupes allergies** against `@@unique([tenant_id, patient_id, allergen])`, **field-merges 1:1 medical_infos** (target wins, list union), and handles the `@@unique([tenant_id, national_id])` collision by clearing the source's national_id *before* moving it to the target (no transient violation). The source row is never deleted (history/audit preserved) and `MERGE_PATIENT` is audited after commit. Duplicate detection now excludes already-merged sources.
+
+### Performance
+- **Release-gate thresholding:** k6 baseline (`tests/perf/baseline.js`) now enforces per-endpoint p95/p99 thresholds derived from the measured baseline with ~30% headroom, plus an aggregate backstop and a zero-failure gate; a breach fails the run (non-zero exit). `scripts/perf-baseline.sh` surfaces the gate (locates k6 off-PATH). Documented in `docs/PERFORMANCE_BASELINE.md` with a re-baselining procedure.
+
+### Docs
+- **`docs/folder_structure.md` corrected** against the repo (Next.js 16 not 15, root `prisma/` not `backend/prisma/`, the real 39-module + frontend layout, legacy `database/` tree noted as removed). **`PRODUCTION_READINESS.md`** got a historical-document banner (its `database/schema.sql` line citations refer to a removed file; body findings left intact).
+
+### Verification (cycle 10)
+- Backend build clean; **776/776 unit tests** (61 suites); fresh-DB **21-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; merge service reviewed (constraint-ordering, unique-collision, 1:1 merge, transactionality, gating).
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 9)
 
 ### Clinical

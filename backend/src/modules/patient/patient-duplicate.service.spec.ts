@@ -44,7 +44,7 @@ describe('PatientDuplicateService', () => {
       await service.findDuplicates('tenant-uuid-1');
 
       expect(mockPrismaClient.patient.findMany).toHaveBeenCalledWith({
-        where: { tenant_id: 'tenant-uuid-1' },
+        where: { tenant_id: 'tenant-uuid-1', merged_into_patient_id: null },
         select: {
           id: true,
           full_name: true,
@@ -55,6 +55,31 @@ describe('PatientDuplicateService', () => {
         },
         orderBy: { created_at: 'asc' },
       });
+    });
+  });
+
+  describe('merged-patient exclusion (cycle-10 merge)', () => {
+    it('excludes already-merged sources from duplicate suggestions', async () => {
+      // The query filters merged_into_patient_id: null, so retired (merged) sources
+      // never reach group building even if they would still match a criterion.
+      mockPrismaClient.patient.findMany.mockImplementation(async (args: any) => {
+        if (args.where.merged_into_patient_id !== null) return [];
+        return [
+          // Same national_id ONLY: different name + DOB so the name_and_dob
+          // criterion cannot add a second group and confuse the assertion.
+          patient({ id: 'p-1', national_id: '123456789', created_at: new Date('2026-01-01T00:00:00.000Z') }),
+          patient({ id: 'p-2', full_name: 'Besa Hoti', date_of_birth: new Date('1990-09-09T00:00:00.000Z'), national_id: '123456789', created_at: new Date('2026-02-01T00:00:00.000Z') }),
+        ];
+      });
+
+      const report = await service.findDuplicates('tenant-uuid-1');
+
+      expect(mockPrismaClient.patient.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-uuid-1', merged_into_patient_id: null },
+        }),
+      );
+      expect(report.total_groups).toBe(1);
     });
   });
 

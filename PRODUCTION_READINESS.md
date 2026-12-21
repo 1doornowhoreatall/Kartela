@@ -1,5 +1,7 @@
 # Kartela.al — Comprehensive Security & Production Readiness Audit
 
+> **Historical document (June 2026).** This audit predates the Phase 0 remediation (cycles 1-9). Its line-number citations to the legacy `database/schema.sql` refer to a file since removed; the Prisma migration chain (`prisma/migrations/`) is now the single source of truth. For the current state see `audit-reports/phase0-2026-12/00-CONSOLIDATED-PLAN.md` and `CHANGELOG.md`. Findings herein may be stale or already remediated.
+
 ## Audit Metadata
 
 | Field | Value |

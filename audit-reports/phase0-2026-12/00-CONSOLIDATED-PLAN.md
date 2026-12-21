@@ -336,3 +336,17 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **Integration verification (lead):** backend build clean; **748/748 unit tests** (59 suites); fresh-DB **20-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; medication_administrations RLS enabled+forced; seeder plan catalog verified at runtime.
 
 **Carried forward to cycle 10:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); patient merge/write operation (merge/staging schema + re-point ~15 relations + @@unique(national_id) handling); FHIR write operations; specialty templates (dentistry odontogram first); PRODUCTION_READINESS.md legacy schema citations (historical); docs/folder_structure.md stale facts (Next.js 15 -> 16.2.9, backend/prisma -> root prisma); release-gate thresholding on the k6 baseline.
+
+---
+
+## 16. Cycle 10 Status (2026-12-21, tenth swarm — all 3 agents completed)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Patient merge (write) completing duplicate detection | patient-merge-agent | Done — merged_into_patient_id self-FK + migration 20261223000000; POST /patients/merge (CLINIC_OWNER, transactional): ~14 relations re-pointed, allergy dedupe, 1:1 medical-info field-merge, national_id collision handled by clear-source-then-move (no transient unique violation), source never deleted, MERGE_PATIENT audit; duplicates exclude merged sources |
+| Perf release-gate thresholds | perf-gate-agent | Done — per-endpoint k6 p95/p99 gates (~30% headroom) + aggregate backstop + zero-failure gate; breach fails the run; documented + re-baselining procedure |
+| Docs stale facts | docs-stale-agent | Done — folder_structure.md corrected (Next.js 16, root prisma/, real 39-module + frontend layout); PRODUCTION_READINESS.md historical banner |
+
+**Integration verification (lead):** backend build clean; **776/776 unit tests** (61 suites); fresh-DB **21-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; merge service reviewed (constraint ordering, unique collisions, 1:1 merge, transactionality, gating).
+
+**Carried forward to cycle 11:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); FHIR write operations; specialty templates (dentistry odontogram first); merge UX in the frontend (the merge endpoint exists but the dashboard has no merge UI yet — wire GET /patients/duplicates suggestions + POST /patients/merge into the patient UI); release-gate CI integration (run the k6 gate in CI, not just locally).
