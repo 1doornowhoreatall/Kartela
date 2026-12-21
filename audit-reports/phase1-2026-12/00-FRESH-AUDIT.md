@@ -37,6 +37,7 @@ What is actually wrong today:
 | Backend build | `nest build` clean. |
 | Frontend build | `next build` clean (Next 16.2.9), 65 static pages; warnings: `middleware` convention deprecated, stale caniuse-lite. TypeScript `--noEmit` clean. |
 | i18n | `check-i18n.mjs --strict` exit 0; en = sq = **1,829 keys**, 0 used-but-missing. Two dynamic fallbacks remain. |
+| Playwright journeys (local) | **7/7 pass**, independently re-run 3x on 2026-12-21 (fresh DB and repeated runs; 36.8 s / 22.4 s / 22.8 s); UI login journey passes; no flake. Happy path only; CI has never run them. |
 | Database chain | Fresh PG16: **25/25 migrations** apply; `migrate status` clean; zero drift vs `schema.prisma`; 54 tables = 53 models + `_prisma_migrations`. |
 | RLS SQL (when connected as `kartela_app`) | **48/48** `tenant_id` tables have ENABLE + FORCE + a policy; isolation 12/12; immutability 7/7; dynamic check 48/48 fail closed without tenant context; cross-tenant INSERT blocked; `kartela_app` is NOSUPERUSER/NOBYPASSRLS and cannot DDL/`SET ROLE postgres`. |
 | SOAP sign/amend | Sign uses status-conditional update; trigger blocks DELETE and clinical UPDATE on SIGNED rows, permits metadata-only amendment stamps; amendment history append-only at the application layer. |
@@ -295,7 +296,7 @@ Affected controllers: `appointment.controller.ts:34-37`, `billing.controller.ts:
 
 - `1004/1004` is a real unit-test result and useful for regression, but it runs against mocks. No test executes the prescription trigger, the global guard chain for admin login, the global ValidationPipe on the affected filters, the refund Decimal path, the detached notification transaction, a real booking overlap, or the Compose stack.
 - The database tests (RLS 12/12, immutability 7/7, odontogram 4/4, etc.) are real, but the **runner script is broken**, the suites cover only a subset of the 48 tables, and the decisive `app.bypass_rls` escape hatch is settable by the app role itself.
-- The Playwright journeys (last recorded 7/7 at 12:59; not re-run to completion in this audit — the local stack was up and configuration loaded, but I did not independently reproduce a full pass; prior artifacts showed one earlier failure on booking slot overlap before a clean re-run) cover only the happy clinical path and no admin/patient-portal/booking-edge/MFA/contact flows. CI has never run them successfully.
+- The Playwright journeys were independently re-run in this audit (ops, 2026-12-21): **7/7 pass three times** on the local stack — 36.8 s on a fresh DB with 1 worker, then 22.4 s and 22.8 s with the documented 6-worker command repeated on the same DB; no flake or booking-slot overlap; the UI login-form journey passes. They still cover only the happy clinical path (no admin/patient-portal/booking-edge/MFA/contact flows), and CI has never run them successfully.
 
 ---
 
@@ -360,9 +361,10 @@ Do not accept another "CODE-READY" claim until all of these are demonstrated wit
 
 ## 9. Method & evidence notes
 
-- Agents: `be-sec` (task-1), `be-func` (task-2), `fe` (task-3), `db` (task-4), `ops` (task-5), `qa` (task-6), `docs` (task-7), `e2e` (task-8, partial — stack up/query probes/admin probes; did not complete journeys). Read-only; no tracked files modified by agents. The lead restored generated `backend/tsconfig.build.tsbuildinfo` and `frontend/next-env.d.ts` and removed temporary Docker containers.
+- Agents: `be-sec` (task-1), `be-func` (task-2), `fe` (task-3), `db` (task-4), `ops` (task-5), `qa` (task-6), `docs` (task-7), `e2e` + `ops` (task-8, completed: `e2e` did stack/query/admin probes; `ops` re-ran the stack and all 7 Playwright journeys three times — 7/7 each — and reconfirmed admin/query probes). Read-only; no tracked source modified by agents. The lead restored generated `backend/tsconfig.build.tsbuildinfo` and `frontend/next-env.d.ts` and removed temporary Docker containers.
 - Lead live probes: local throwaway stack (`scripts/e2e-local-stack.ps1`, backend :4000, frontend :3017, PG :5447, Redis :6387) seeded with demo data; SQL checks via `docker exec`; curl with seeded clinic-owner and patient accounts; built frontend served on :3099 to confirm `/admin` 307/`/admin/login` 200.
-- Note: Playwright clears the default `test-results/` directory on startup; the agent scratch logs under that directory were removed when the runner started. No tracked source or evidence needed for this report depends on those files; the findings above were captured in agent reports and repeated in the lead's live probes. No tracked source was modified; the only new repository file is this report. No test containers created by this audit remain.
+- Ops task-8 re-run (2026-12-21, 18:00–18:12): stack up via `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\e2e-local-stack.ps1` (pwsh absent; 25 migrations; seed OK; :4000/:3017). Journeys: (1) fresh DB, `--workers=1`, `--output=test-results/audit-e2e/playwright-output` → 7 passed (36.8 s); (2) documented `npm run test:e2e:local`, 6 workers, same DB → 7 passed (22.4 s); (3) repeat → 7 passed (22.8 s). Admin: `/admin` 307 → `/admin/login` 200; `POST /api/v1/admin/auth/login` 401 "No admin token provided", no Set-Cookie; `platform_admins=0`; admin routes 401 even with a valid clinic-owner session. Query filters: `/patients?search=` 200; `/appointments?startDate=…&endDate=…` and `/notifications?unread=true` 400. Logs: `test-results/audit-e2e/findings.md`, `journeys-run*.log`, `admin-probes.txt`. Stack down; generated `frontend/next-env.d.ts` restored.
+- Note: Playwright clears the default `test-results/` directory on startup. The lead's first journey run and ops' first attempt hung silently (zero workers, no output) because the runner log was redirected **inside** `test-results/audit-e2e/` (open file handle on Windows); logging outside `test-results/` or passing `--output` elsewhere runs normally. This is an audit-tooling gotcha, not a product defect. No tracked source was modified; the only tracked file changed by this audit is this report. No test containers created by this audit remain.
 
 ### Confirmed live/DB evidence summary
 
@@ -371,6 +373,7 @@ Do not accept another "CODE-READY" claim until all of these are demonstrated wit
 | Prescription finalize no-op | API 200 → `DRAFT`; before/after DB `DRAFT|null`; SQL `UPDATE 1` but unchanged |
 | PATIENT fail-open | Patient account `patient_id:null`; 6 cross-patient GETs 200 incl. PDF |
 | Query filters 400 | 7 endpoints 400 with `property X should not exist`; `/patients?search=` 200 |
+| Playwright journeys | 7/7 pass 3x (fresh DB + repeated; 36.8/22.4/22.8 s); no flake; UI login passes |
 | Admin login dead | POST login 401 "No admin token provided"; no `platform_admins`; `/admin` 307 |
 | SOAP diagnoses PATCH | 500; diagnosis count unchanged (rollback) |
 | Postgres UID | `id postgres` = 70; initdb as 999 fails; 70 succeeds |
