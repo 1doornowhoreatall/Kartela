@@ -13,6 +13,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const pathname = usePathname();
   const { isAuthenticated, isLoading, hydrate, clearSession, admin } = useAdminSessionStore();
+  const isLoginPage = pathname === '/admin/login';
 
   const NAV = [
     { label: t('admin.nav.overview'), href: '/admin', icon: LayoutDashboard },
@@ -27,14 +28,28 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   ];
 
   useEffect(() => {
+    if (isLoginPage) {
+      // No session probe on the unauthenticated login screen. Avoiding a 401
+      // here also prevents a late hydrate failure from clearing a fresh login.
+      if (!useAdminSessionStore.getState().isAuthenticated) {
+        clearSession();
+      }
+      return;
+    }
     hydrate();
-  }, []);
+  }, [isLoginPage, hydrate, clearSession]);
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated && pathname !== '/admin/login') {
+    if (!isLoading && !isAuthenticated && !isLoginPage) {
       router.push('/admin/login');
     }
-  }, [isLoading, isAuthenticated, pathname, router]);
+  }, [isLoading, isAuthenticated, isLoginPage, router]);
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated && isLoginPage) {
+      router.replace('/admin');
+    }
+  }, [isLoading, isAuthenticated, isLoginPage, router]);
 
   // Show nothing while verifying session
   if (isLoading) {
@@ -46,14 +61,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   // Not authenticated and not on login page — guard will redirect in useEffect
-  if (!isAuthenticated && pathname !== '/admin/login') {
+  if (!isAuthenticated && !isLoginPage) {
     return null;
   }
 
   // On login page while authenticated — redirect to dashboard
-  if (isAuthenticated && pathname === '/admin/login') {
-    router.push('/admin');
+  if (isAuthenticated && isLoginPage) {
     return null;
+  }
+
+  // Login is a standalone screen: no admin header/nav/Logout chrome after logout.
+  if (isLoginPage) {
+    return <div className="min-h-screen bg-slate-950 text-slate-100">{children}</div>;
   }
 
   return (
@@ -104,7 +123,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     await adminApiClient.post('/admin/auth/logout');
                   } finally {
                     clearSession();
-                    router.push('/admin/login');
+                    // Replace the dashboard history entry and drop router cache.
+                    if (typeof window !== 'undefined') {
+                      window.location.replace('/admin/login');
+                    } else {
+                      router.replace('/admin/login');
+                    }
                   }
                 }}
                 className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition"

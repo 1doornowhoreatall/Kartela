@@ -47,7 +47,15 @@ export function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('content-security-policy', buildCsp(nonce));
 
-  const next = () => withCspHeader(NextResponse.next({ request: { headers: requestHeaders } }), nonce);
+  const next = () => {
+    const res = withCspHeader(NextResponse.next({ request: { headers: requestHeaders } }), nonce);
+    // Do not let the browser restore protected admin pages from bfcache after logout.
+    if (pathname.startsWith('/admin')) {
+      res.headers.set('Cache-Control', 'no-store, max-age=0');
+      res.headers.set('Pragma', 'no-cache');
+    }
+    return res;
+  };
   const redirect = (url: URL) => {
     const res = NextResponse.redirect(url);
     res.headers.set('Content-Security-Policy', buildCsp(nonce));

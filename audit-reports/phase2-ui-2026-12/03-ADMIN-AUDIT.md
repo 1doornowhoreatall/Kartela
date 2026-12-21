@@ -194,3 +194,34 @@ The panel was also **not** a static demo: counts, clinic list, user list, subscr
 - **Admin panel is now usable for early-access operations:** you can onboard a clinic → create its owner → assign FREE/BASIC/PREMIUM → verify the clinic can sign in and sees the right modules → suspend/reactivate → cancel/restore subscription → edit content → see who did what. That was not true before this pass.
 - **Do not run paid/real clinics through it yet** until the P0 items from Phase 2 are done (Cloudflare Full strict, SMTP, DPT/AKSHI, offsite backups, legal/DPA) **and** a linked-patient invite flow exists (gap 1). Until then, patient portal accounts must be seeded manually.
 - Treat the admin panel as a **single-operator tool**: no MFA, 15-minute sessions, no admin invite/roles. If more than one person gets platform-admin access, add TOTP first.
+
+---
+
+## 9. Addendum (23:15–23:30 CET) — "logged out and still see the dashboard"
+
+**User report:** after Logout the screen still showed the admin navigation and a Logout button on `/admin/login`.
+
+**Reproduced:** login → `/admin` (header + 9 nav links + Logout) → click Logout → URL becomes `/admin/login`, `adminAccessToken` cookie is gone, `/api/v1/admin/auth/me` = 401, `/admin` redirects to `/admin/login` — **but the page still rendered the full admin header, 9 nav links and a Logout button around the login form**.
+
+**Root cause:** `frontend/src/app/admin/layout.tsx` wrapped **every** admin route, including `/admin/login`, in the authenticated header/nav. After logout `isAuthenticated` became `false`, the layout did not redirect (already on login) and fell through to `return <layout><header…nav…Logout/> {children}</layout>`. The session itself was gone; only the admin chrome remained — which is why it looked like the dashboard was still open. The same chrome also appeared on a first visit to `/admin/login`.
+
+**Fix:**
+- `/admin/login` is now a standalone screen: layout returns only `{children}` (no header, nav, Logout, or mobile nav) when `pathname === '/admin/login'`. Auth redirect moved into a `useEffect` (`router.replace('/admin')` when authenticated on the login page) instead of calling `router.push` during render.
+- Logout now does a full `window.location.replace('/admin/login')` after the API call + `clearSession()`, so the dashboard history entry is replaced and no client-router cache of admin pages survives.
+- Login success uses `router.replace('/admin')`; 401 handling uses `window.location.replace('/admin/login')`.
+- No session probe (401) is fired while on the login page, removing a possible late-hydrate race that could clear a just-created session.
+- Middleware adds `Cache-Control: no-store, max-age=0` + `Pragma: no-cache` to `/admin*` responses so browsers cannot restore admin pages from bfcache after logout.
+
+**Verified live (browser):**
+
+| Step | Result |
+|---|---|
+| `/admin/login` before login | header 0, nav links 0, Logout 0, login form 1; `Cache-Control: no-store, max-age=0` |
+| Login | `/admin`; header 1, nav links 9, Logout 1 |
+| Click Logout | `/admin/login`; header 0, nav 0, Logout 0, form 1; `adminAccessToken` cookie absent; `/admin/auth/me` **401** |
+| Browser Back | stays `/admin/login`, bare login form (no dashboard restored) |
+| `GET /admin` after logout | redirects `/admin/login`, header 0, form 1 |
+| Login again | `/admin`, header 1, nav 9 |
+| New tab → `/admin` after logout | `/admin/login`, header 0, form 1 |
+
+Before/after screenshots: `admin-issue-logout-header.jpg` / `admin-issue-logout-header-before.jpg` (old header visible on login) and `admin-final-login-clean.jpg`, `admin-final-logout-clean.jpg` (new bare login). The dashboard itself was never reachable after logout — confirmed by cookie, `/admin/auth/me` 401 and `/admin` redirect. The fix is purely the admin shell leaking onto the login screen, plus cache/history hardening.

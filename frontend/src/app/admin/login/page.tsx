@@ -22,7 +22,7 @@ export default function AdminLoginPage() {
       const res = await adminApiClient.post('/admin/auth/login', { email, password });
       const { admin } = res.data;
       setAdmin(admin);
-      router.push('/admin');
+      router.replace('/admin');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Invalid credentials');
     } finally {

@@ -49,3 +49,13 @@ Full report + matrix: [04-RBAC.md](04-RBAC.md).
 - **Verified live:** 9 accounts `/auth/me` (owner 24 perms, super-admin 78, doctor 37, nurse 24, reception 25, accountant 13, lab 7, patient 16; FREE owner features only emr/appointments/prescriptions); 105 GET endpoint checks matched policy; owner/reception patient payloads contain no clinical keys; doctor's does; owner cannot assign/edit owner or super-admin; doctor cannot edit another doctor's availability; 14 browser route redirects matched; 9 sidebars matched; portal creation via owner API, owner UI and admin API all worked (patient login 200, own list 1, own write 403); duplicates 409; missing patient_id 400; intake submit = reception 404 (allowed, fake id) / doctor+nurse 403. Test data removed (2 tenants, 9 users, 1 patient, 2 active subs, 0 rbac test users/patients).
 - **Tests:** backend 69 suites / 1,033 tests; includes 27 permission-matrix/guard/decorator-coverage assertions; frontend build clean.
 - **Open decisions:** owner has no calendar/clinical access by design; FHIR write is super-admin only; no portal invite email/forced password change; patient registration (reception) vs portal creation (owner/admin) split; auth login limiter 15/15min per IP (in-memory) may affect shared NATs; super-admin holds patient-self permissions as break-glass artifact.
+
+---
+
+## 11. Addendum — admin logout screen fix (21 Dec 2026, 23:15–23:30)
+
+User reported "logged out and still can see the dashboard" with `/admin/login` showing the full admin nav + Logout button. Root cause: `frontend/src/app/admin/layout.tsx` rendered the admin header/nav on every admin route including `/admin/login`; the session was already gone (cookie cleared, `/admin/auth/me` 401, `/admin` redirects), only the admin chrome remained around the login form.
+
+Fix (frontend only, commit `deploy/phase1`): login is a standalone screen with no header/nav/Logout; authenticated-on-login redirect moved to an effect; logout does `window.location.replace('/admin/login')` after API logout + `clearSession`; login uses `router.replace('/admin')`; 401 uses `window.location.replace`; no 401 hydrate probe on the login page; middleware sends `Cache-Control: no-store` for `/admin*` so Back/bfcache cannot restore admin pages.
+
+Verified in browser: login page before login header=0; login → `/admin` header=1/nav=9; Logout → `/admin/login` header=0/nav=0/Logout=0, admin cookie absent, `/admin/auth/me` 401; Back stays clean login; `GET /admin` redirects clean login; login again works; fresh tab `/admin` redirects clean login. Screenshots: `final-admin-login-clean.jpg`, `final-admin-logout-clean.jpg`, defect `defect-admin-logout-header.jpg`. Detail: 03-ADMIN-AUDIT.md §9.

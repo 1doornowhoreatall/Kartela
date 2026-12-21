@@ -40,7 +40,7 @@ adminApiClient.interceptors.response.use(
     if (error.response?.status === 401) {
       useAdminSessionStore.getState().clearSession();
       if (typeof window !== 'undefined' && window.location.pathname !== '/admin/login') {
-        window.location.href = '/admin/login';
+        window.location.replace('/admin/login');
       }
     }
     return Promise.reject(error);
