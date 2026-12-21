@@ -59,3 +59,17 @@ User reported "logged out and still can see the dashboard" with `/admin/login` s
 Fix (frontend only, commit `deploy/phase1`): login is a standalone screen with no header/nav/Logout; authenticated-on-login redirect moved to an effect; logout does `window.location.replace('/admin/login')` after API logout + `clearSession`; login uses `router.replace('/admin')`; 401 uses `window.location.replace`; no 401 hydrate probe on the login page; middleware sends `Cache-Control: no-store` for `/admin*` so Back/bfcache cannot restore admin pages.
 
 Verified in browser: login page before login header=0; login → `/admin` header=1/nav=9; Logout → `/admin/login` header=0/nav=0/Logout=0, admin cookie absent, `/admin/auth/me` 401; Back stays clean login; `GET /admin` redirects clean login; login again works; fresh tab `/admin` redirects clean login. Screenshots: `final-admin-login-clean.jpg`, `final-admin-logout-clean.jpg`, defect `defect-admin-logout-header.jpg`. Detail: 03-ADMIN-AUDIT.md §9.
+
+---
+
+## 12. Phase 5 — P1 launch-readiness UI/UX pass (21–22 Dec 2026)
+
+Full report: [05-P1-LAUNCH-READINESS.md](05-P1-LAUNCH-READINESS.md). Commits `844b29e`, `eaa3d14`, `b7034ba`, `8908ee6`.
+
+- **Clinical UI + i18n:** responsive doctor workspace, patient history, embedded SOAP editor and analytics now have complete EN/SQ labels, placeholders, errors and empty states. Non-clinical RBAC scoping is unchanged.
+- **Analytics backend:** real `revenue_by_month` and `doctor_performance`; month-keyed appointment joins; no-show rate over resolved appointments; retention over patients with visits; no forecasts below three observations; no-visit patients excluded from churn-risk lists; real average duration.
+- **PDF:** embedded DejaVu Sans regular/bold + license in `backend/assets/fonts`; all PDF generators and shared footer/watermark helpers use Unicode fonts; Docker copies `backend/assets` into the runtime image. Live invoice extraction contains `ë` and `—`, no U+FFFD.
+- **Login throttling:** Redis-backed per-account reservation (5 attempts/15 min) + per-IP cap (100/15 min), failure recording on wrong user/password/MFA, success reset, atomic Lua reservation before credential verification, epoch-checked stale-failure protection, `Retry-After`/`retry_after` propagation. Parallel live burst: 5×401 + 7×429; test keys cleaned.
+- **Admin:** guarded+CSRF `/admin/auth/refresh`, single-flight 401 retry, visible-tab session manager, server-side audit filters/pagination, full EN/SQ audit UI, patient picker and role-lock polish. Admin → Create PATIENT verified in browser with patient login 200.
+- **Verification:** backend 72 suites / 1,054 tests; frontend production build; PDF 7 suites / 18 tests; live doctor chart/history/analytics/admin audit in EN+SQ, mobile 390 px no overflow, owner demographics no clinical leak, admin patient creation login 200. Temporary P1 patient/account removed.
+- **Remaining P0:** Cloudflare Full (strict), SMTP, DPT/AKSHI, offsite encrypted backups/alert webhook, DPA/DPO/legal review. **Next:** SMTP/email flows, then admin MFA and portal invites/forced rotation.
