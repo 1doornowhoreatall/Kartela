@@ -297,10 +297,10 @@ export default function CalendarPage() {
         scheduled_at: newDate.toISOString(),
         duration_minutes: appt.duration_minutes,
       });
-      toast.success(t('calendar.reschedule_success', 'Takimi u riplanifikua me sukses'));
+      toast.success(t('calendar.reschedule_success'));
       await fetchCalendarData();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('calendar.reschedule_error', 'Dështoi riplanifikimi'));
+      toast.error(err.response?.data?.message || t('calendar.reschedule_error'));
     } finally {
       setDragLoading(false);
     }
@@ -341,21 +341,21 @@ export default function CalendarPage() {
     try {
       setUpdatingStatus(true);
       await apiClient.post(`/appointments/${apptId}/status`, { status: newStatus });
-      toast.success(t('calendar.status_updated', 'Statusi i takimit u përditësua'));
+      toast.success(t('calendar.status_updated'));
       setSelectedAppt(null);
       await fetchCalendarData();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('calendar.status_update_error', 'Dështoi përditësimi i statusit'));
+      toast.error(err.response?.data?.message || t('calendar.status_update_error'));
     } finally {
       setUpdatingStatus(false);
     }
   };
 
   const statusWorkflow = [
-    { status: 'BOOKED', label: t('calendar.booked', 'Rezervuar'), icon: CalendarIcon },
-    { status: 'CHECKED_IN', label: t('calendar.check_in', 'Regjistrim'), icon: UserCheck },
-    { status: 'IN_CONSULTATION', label: t('calendar.consultation', 'Konsultim'), icon: PlayCircle },
-    { status: 'COMPLETED', label: t('calendar.complete', 'Kryer'), icon: CheckCircle },
+    { status: 'BOOKED', label: t('calendar.booked'), icon: CalendarIcon },
+    { status: 'CHECKED_IN', label: t('calendar.check_in'), icon: UserCheck },
+    { status: 'IN_CONSULTATION', label: t('calendar.consultation'), icon: PlayCircle },
+    { status: 'COMPLETED', label: t('calendar.complete'), icon: CheckCircle },
   ];
 
   const terminalStatuses = new Set(['COMPLETED', 'CANCELLED', 'NO_SHOW']);
@@ -409,13 +409,13 @@ export default function CalendarPage() {
         reason: rescheduleForm.reason || undefined,
       });
 
-      toast.success(t('calendar.reschedule_success', 'Takimi u riplanifikua me sukses'));
+      toast.success(t('calendar.reschedule_success'));
       setIsRescheduleOpen(false);
       setSelectedAppt(null);
       fetchCalendarData();
     } catch (err: any) {
       const msg = err.response?.data?.message;
-      setRescheduleError(Array.isArray(msg) ? msg.join(', ') : msg || t('calendar.reschedule_error', 'Dështoi riplanifikimi'));
+      setRescheduleError(Array.isArray(msg) ? msg.join(', ') : msg || t('calendar.reschedule_error'));
     } finally {
       setRescheduleSubmitting(false);
     }
@@ -423,8 +423,8 @@ export default function CalendarPage() {
 
   // Delete/Cancel Appointment
   const handleDeleteAppointment = async (apptId: string) => {
-    setConfirmTitle(t('calendar.delete_title', 'Fshi Takimin'));
-    setConfirmMessage(t('calendar.delete_confirm', 'A jeni i sigurt që dëshironi të fshini këtë takim?'));
+    setConfirmTitle(t('calendar.delete_title'));
+    setConfirmMessage(t('calendar.delete_confirm'));
     setConfirmAction(() => async () => {
       try {
         setUpdatingStatus(true);
@@ -432,7 +432,7 @@ export default function CalendarPage() {
         setSelectedAppt(null);
         fetchCalendarData();
       } catch (err: any) {
-        toast.error(err.response?.data?.message || t('calendar.delete_error', 'Dështoi fshirja e takimit'));
+        toast.error(err.response?.data?.message || t('calendar.delete_error'));
       } finally {
         setUpdatingStatus(false);
       }
@@ -476,17 +476,17 @@ export default function CalendarPage() {
   const firstDay = getFirstDayOfMonth(displayedMonth);
   const monthName = displayedMonth.toLocaleString(lang === 'sq' ? 'sq' : 'en', { month: 'long', year: 'numeric' });
 
-  const dayNames = [t('calendar.sun', 'Die'), t('calendar.mon', 'Hën'), t('calendar.tue', 'Mar'), t('calendar.wed', 'Mër'), t('calendar.thu', 'Enj'), t('calendar.fri', 'Pre'), t('calendar.sat', 'Sht')];
+  const dayNames = [t('calendar.sun'), t('calendar.mon'), t('calendar.tue'), t('calendar.wed'), t('calendar.thu'), t('calendar.fri'), t('calendar.sat')];
 
   return (
     <div className="space-y-6">
-      <Breadcrumbs items={[{ label: t('calendar.title', 'Kalendari') }]} />
+      <Breadcrumbs items={[{ label: t('calendar.title') }]} />
 
       {/* Top action header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
-            {t('calendar.title', 'Kalendari i Takimeve')}
+            {t('calendar.title')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             {view === 'month' ? monthName : formatDate(selectedDate)}
@@ -499,7 +499,7 @@ export default function CalendarPage() {
             onChange={(e) => setFilterDoctorId(e.target.value)}
             className="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
           >
-            <option value="">{t('calendar.all_doctors', 'Të gjithë mjekët')}</option>
+            <option value="">{t('calendar.all_doctors')}</option>
             {doctors.map((d) => (
               <option key={d.id} value={d.id}>
                 Dr. {d.first_name} {d.last_name}
@@ -514,7 +514,7 @@ export default function CalendarPage() {
                 view === 'month' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              {t('calendar.month_view', 'Muaji')}
+              {t('calendar.month_view')}
             </button>
             <button
               onClick={() => setView('day')}
@@ -522,7 +522,7 @@ export default function CalendarPage() {
                 view === 'day' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'
               }`}
             >
-              {t('calendar.day_view', 'Dita')}
+              {t('calendar.day_view')}
             </button>
           </div>
 
@@ -531,7 +531,7 @@ export default function CalendarPage() {
             className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600"
           >
             <Plus className="w-4 h-4" />
-            {t('calendar.book_appointment', '+ Rezervo Takim')}
+            {t('calendar.book_appointment')}
           </button>
         </div>
       </div>
@@ -547,10 +547,10 @@ export default function CalendarPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-              {t('calendar.workflow_title', 'Rrjedha e Takimeve')}
+              {t('calendar.workflow_title')}
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {t('calendar.workflow_desc', 'Lëvizni pacientët nga rezervimi te check-in, konsultimi dhe përfundimi.')}
+              {t('calendar.workflow_desc')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -601,7 +601,7 @@ export default function CalendarPage() {
                 <button
                   onClick={view === 'month' ? handlePrevMonth : () => setSelectedDate(new Date(selectedDate.getTime() - 86400000))}
                   className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 transition-colors"
-                  aria-label={t('calendar.prev_month', 'Muaji i mëparshëm')}
+                  aria-label={t('calendar.prev_month')}
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -609,12 +609,12 @@ export default function CalendarPage() {
                   onClick={handleToday}
                   className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 >
-                  {t('common.today', 'Sot')}
+                  {t('common.today')}
                 </button>
                 <button
                   onClick={view === 'month' ? handleNextMonth : () => setSelectedDate(new Date(selectedDate.getTime() + 86400000))}
                   className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 transition-colors"
-                  aria-label={t('calendar.next_month', 'Muaji i ardhshëm')}
+                  aria-label={t('calendar.next_month')}
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -674,12 +674,12 @@ export default function CalendarPage() {
             {view === 'day' && (
               <div className="p-6 space-y-4">
                 <h3 className="text-sm font-bold uppercase text-slate-400 tracking-wider">
-                  {t('calendar.daily_schedule', 'Takimet e ditës')}
+                  {t('calendar.daily_schedule')}
                 </h3>
 
                 {dailyAppointments.length === 0 ? (
                   <div className="py-16 text-center text-slate-400">
-                    {t('calendar.no_appointments_day', 'Nuk ka takime të planifikuara për këtë ditë.')}
+                    {t('calendar.no_appointments_day')}
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -741,7 +741,7 @@ export default function CalendarPage() {
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-xl shadow-2xl">
             <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 dark:border-slate-800">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
-                {t('calendar.book_title', 'Rezervo Takim të Ri')}
+                {t('calendar.book_title')}
               </h2>
               <button onClick={() => setIsBookModalOpen(false)} className="text-slate-400 hover:text-slate-700">
                 <X className="w-5 h-5" />
@@ -756,7 +756,7 @@ export default function CalendarPage() {
               )}
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.patient_label', 'Pacienti *')}</label>
+                <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.patient_label')}</label>
                 <select
                   required
                   name="patient_id"
@@ -764,7 +764,7 @@ export default function CalendarPage() {
                   onChange={(e) => setBookForm({ ...bookForm, patient_id: e.target.value })}
                   className="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-900 dark:text-white"
                 >
-                  <option value="">{t('calendar.select_patient', '-- Zgjidh Pacientin --')}</option>
+                  <option value="">{t('calendar.select_patient')}</option>
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.full_name} ({p.national_id || p.phone || t('calendar.no_id')})
@@ -774,7 +774,7 @@ export default function CalendarPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.doctor_label', 'Mjeku *')}</label>
+                <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.doctor_label')}</label>
                 <select
                   required
                   name="doctor_id"
@@ -782,7 +782,7 @@ export default function CalendarPage() {
                   onChange={(e) => setBookForm({ ...bookForm, doctor_id: e.target.value })}
                   className="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-900 dark:text-white"
                 >
-                  <option value="">{t('calendar.select_doctor', '-- Zgjidh Mjekun --')}</option>
+                  <option value="">{t('calendar.select_doctor')}</option>
                   {doctors.map((d) => (
                     <option key={d.id} value={d.id}>
                       Dr. {d.first_name} {d.last_name}
@@ -793,7 +793,7 @@ export default function CalendarPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.date', 'Data *')}</label>
+                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.date')}</label>
                   <input
                     type="date"
                     required
@@ -803,7 +803,7 @@ export default function CalendarPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.time', 'Koha *')}</label>
+                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.time')}</label>
                   <input
                     type="time"
                     required
@@ -816,7 +816,7 @@ export default function CalendarPage() {
 
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-1.5 col-span-1">
-                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.duration', 'Kohëzgjatja *')}</label>
+                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.duration')}</label>
                   <input
                     type="number"
                     required
@@ -827,7 +827,7 @@ export default function CalendarPage() {
                   />
                 </div>
                 <div className="space-y-1.5 col-span-2">
-                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.reason', 'Arsyeja')}</label>
+                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.reason')}</label>
                   <input
                     type="text"
                     value={bookForm.reason}
@@ -839,7 +839,7 @@ export default function CalendarPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.notes', 'Shënime Shtesë')}</label>
+                <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.notes')}</label>
                 <textarea
                   name="notes"
                   rows={2}
@@ -855,7 +855,7 @@ export default function CalendarPage() {
                   onClick={() => setIsBookModalOpen(false)}
                   className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 >
-                  {t('common.cancel', 'Anulo')}
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -863,7 +863,7 @@ export default function CalendarPage() {
                   className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 text-white text-sm font-semibold disabled:opacity-50 transition-all shadow-md"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {t('calendar.book_btn', 'Rezervo')}
+                  {t('calendar.book_btn')}
                 </button>
               </div>
             </form>
@@ -877,7 +877,7 @@ export default function CalendarPage() {
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-md shadow-2xl overflow-hidden">
             <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <h2 className="text-md font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
-                {t('calendar.details_title', 'Detajet e Takimit')}
+                {t('calendar.details_title')}
               </h2>
               <button onClick={() => setSelectedAppt(null)} className="text-slate-400 hover:text-slate-700">
                 <X className="w-5 h-5" />
@@ -910,7 +910,7 @@ export default function CalendarPage() {
                   <div className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300 border-t border-slate-200 dark:border-slate-700 pt-2 mt-2">
                     <ClipboardList className="w-4 h-4 text-sky-500 mt-0.5" />
                     <div>
-                      <p className="font-semibold text-xs text-slate-400">{t('calendar.reason_label', 'ARSYEJA')}</p>
+                      <p className="font-semibold text-xs text-slate-400">{t('calendar.reason_label')}</p>
                       <p className="mt-0.5">{selectedAppt.reason}</p>
                     </div>
                   </div>
@@ -924,7 +924,7 @@ export default function CalendarPage() {
                   className="flex items-center gap-1.5 text-xs text-red-500 hover:text-red-700 font-bold transition-colors"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  {t('calendar.delete_title', 'Fshi')}
+                  {t('calendar.delete_title')}
                 </button>
 
                 {!terminalStatuses.has(selectedAppt.status) && (
@@ -933,7 +933,7 @@ export default function CalendarPage() {
                     className="flex items-center gap-1.5 text-xs text-sky-600 hover:text-sky-800 font-bold transition-colors"
                   >
                     <CalendarClock className="w-3.5 h-3.5" />
-                    {t('calendar.reschedule', 'Riplanifiko')}
+                    {t('calendar.reschedule')}
                   </button>
                 )}
 
@@ -941,7 +941,7 @@ export default function CalendarPage() {
                   onClick={() => setSelectedAppt(null)}
                   className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-400 hover:bg-slate-200 transition-colors"
                 >
-                  {t('common.close', 'Mbyll')}
+                  {t('common.close')}
                 </button>
               </div>
             </div>
@@ -955,7 +955,7 @@ export default function CalendarPage() {
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-md shadow-2xl">
             <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 dark:border-slate-800">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
-                {t('calendar.reschedule_title', 'Riplanifiko Takimin')}
+                {t('calendar.reschedule_title')}
               </h2>
               <button onClick={() => setIsRescheduleOpen(false)} className="text-slate-400 hover:text-slate-700">
                 <X className="w-5 h-5" />
@@ -978,7 +978,7 @@ export default function CalendarPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.date', 'Data')}</label>
+                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.date')}</label>
                   <input
                     type="date"
                     required
@@ -988,7 +988,7 @@ export default function CalendarPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.time', 'Koha')}</label>
+                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('calendar.time')}</label>
                   <input
                     type="time"
                     required
@@ -1005,7 +1005,7 @@ export default function CalendarPage() {
                   onClick={() => setIsRescheduleOpen(false)}
                   className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 >
-                  {t('common.cancel', 'Anulo')}
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
@@ -1013,7 +1013,7 @@ export default function CalendarPage() {
                   className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 text-white text-sm font-semibold disabled:opacity-50 transition-all shadow-md"
                 >
                   {rescheduleSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {t('calendar.reschedule_btn', 'Riplanifiko')}
+                  {t('calendar.reschedule_btn')}
                 </button>
               </div>
             </form>

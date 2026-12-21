@@ -234,11 +234,11 @@ export default function ContactPage() {
                         name="inquiry_type"
                         className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent"
                       >
-                        <option>{t('contact.inquiry_general', 'Pyetje e përgjithshme')}</option>
-                        <option>{t('contact.inquiry_demo', 'Kërkesë për demo')}</option>
-                        <option>{t('contact.inquiry_support', 'Mbështetje teknike')}</option>
-                        <option>{t('contact.inquiry_pricing', 'Informacion mbi çmimet')}</option>
-                        <option>{t('contact.inquiry_partnership', 'Partneritet')}</option>
+                        <option>{t('contact.inquiry_general')}</option>
+                        <option>{t('contact.inquiry_demo')}</option>
+                        <option>{t('contact.inquiry_support')}</option>
+                        <option>{t('contact.inquiry_pricing')}</option>
+                        <option>{t('contact.inquiry_partnership')}</option>
                       </select>
                     </div>
                     <div>

@@ -10,10 +10,12 @@ import { CreateUserAdminDto } from './dto/create-user-admin.dto.js';
 import { UpdateSubscriptionAdminDto } from './dto/update-subscription-admin.dto.js';
 import { CreatePlanDto, UpdatePlanDto } from './dto/plan-admin.dto.js';
 import { PlatformAdminGuard } from './guards/platform-admin.guard.js';
+import { PlatformAdminRoute } from '../../common/decorators/platform-admin-route.decorator.js';
 import { CsrfGuard } from './guards/csrf.guard.js';
 
 @Controller('admin')
 @UseGuards(PlatformAdminGuard, CsrfGuard)
+@PlatformAdminRoute()
 export class AdminController {
   private readonly isProduction: boolean;
 

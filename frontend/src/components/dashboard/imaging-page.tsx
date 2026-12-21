@@ -114,7 +114,7 @@ export default function ImagingPage() {
         setTotal(data.meta.total || 0);
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || t('imaging.load_error', 'Failed to load imaging orders'));
+      setError(err.response?.data?.message || t('imaging.load_error'));
     } finally {
       setLoading(false);
     }
@@ -151,7 +151,7 @@ export default function ImagingPage() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedPatient || !selectedModality || !bodyPart.trim()) {
-      setSubmitError(t('imaging.fill_required', 'Please fill all required fields'));
+      setSubmitError(t('imaging.fill_required'));
       return;
     }
     try {
@@ -163,7 +163,7 @@ export default function ImagingPage() {
         body_part: bodyPart.trim(),
         notes: notes.trim() || undefined,
       });
-      toast.success(t('imaging.create_success', 'Imaging order created successfully'));
+      toast.success(t('imaging.create_success'));
       setIsCreateOpen(false);
       setSelectedPatient('');
       setSelectedModality('');
@@ -175,7 +175,7 @@ export default function ImagingPage() {
       setSubmitError(
         err.response?.data?.message ||
         (Array.isArray(err.response?.data?.message) ? err.response.data.message.join(', ') : '') ||
-        t('imaging.create_error', 'Failed to create imaging order')
+        t('imaging.create_error')
       );
     } finally {
       setSubmitting(false);
@@ -187,21 +187,21 @@ export default function ImagingPage() {
       await apiClient.delete(`/imaging/${id}`);
       setDeleteConfirm(null);
       setSelectedOrder(null);
-      toast.success(t('imaging.delete_success', 'Imaging order deleted'));
+      toast.success(t('imaging.delete_success'));
       loadOrders();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('imaging.delete_error', 'Failed to delete order'));
+      toast.error(err.response?.data?.message || t('imaging.delete_error'));
     }
   }
 
   async function handleCancel(id: string) {
     try {
       await apiClient.post(`/imaging/${id}/cancel`);
-      toast.success(t('imaging.cancel_success', 'Imaging order cancelled'));
+      toast.success(t('imaging.cancel_success'));
       setSelectedOrder(null);
       loadOrders();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('imaging.cancel_error', 'Failed to cancel order'));
+      toast.error(err.response?.data?.message || t('imaging.cancel_error'));
     }
   }
 
@@ -209,7 +209,7 @@ export default function ImagingPage() {
     e.preventDefault();
     if (!selectedOrder) return;
     if (!completePacsUid.trim() || !completePacsUrl.trim()) {
-      setSubmitError(t('imaging.pacs_required', 'PACS Study UID and URL are required'));
+      setSubmitError(t('imaging.pacs_required'));
       return;
     }
     try {
@@ -219,14 +219,14 @@ export default function ImagingPage() {
         pacs_study_uid: completePacsUid.trim(),
         pacs_url: completePacsUrl.trim(),
       });
-      toast.success(t('imaging.complete_success', 'Imaging order completed'));
+      toast.success(t('imaging.complete_success'));
       setIsCompleteOpen(false);
       setCompletePacsUid('');
       setCompletePacsUrl('');
       setSelectedOrder(null);
       loadOrders();
     } catch (err: any) {
-      setSubmitError(err.response?.data?.message || t('imaging.complete_error', 'Failed to complete order'));
+      setSubmitError(err.response?.data?.message || t('imaging.complete_error'));
     } finally {
       setSubmitting(false);
     }
@@ -239,7 +239,7 @@ export default function ImagingPage() {
       const res = await apiClient.get(`/imaging/${order.id}`);
       setSelectedOrder(res.data);
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('imaging.load_error', 'Failed to load order'));
+      toast.error(err.response?.data?.message || t('imaging.load_error'));
     } finally {
       setDetailLoading(false);
     }
@@ -252,10 +252,10 @@ export default function ImagingPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
-            {t('imaging.title', 'Imaging / PACS')}
+            {t('imaging.title')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            {t('imaging.subtitle', 'Manage imaging orders and PACS studies')}
+            {t('imaging.subtitle')}
           </p>
         </div>
         <button
@@ -263,7 +263,7 @@ export default function ImagingPage() {
           className="flex items-center gap-2 bg-gradient-to-r from-sky-500 to-teal-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-sky-300/30 hover:shadow-sky-400/40 transition-all duration-300"
         >
           <Plus className="w-4 h-4" />
-          {t('imaging.new_order', 'New Imaging Order')}
+          {t('imaging.new_order')}
         </button>
       </div>
 
@@ -283,7 +283,7 @@ export default function ImagingPage() {
             type="text"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder={t('imaging.search_placeholder', 'Search by patient name...')}
+            placeholder={t('imaging.search_placeholder')}
             className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 pl-10 pr-4 py-2.5 text-sm text-slate-700 dark:text-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all"
           />
         </div>
@@ -292,7 +292,7 @@ export default function ImagingPage() {
           onChange={(e) => { setFilterModality(e.target.value); setPage(1); }}
           className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
         >
-          <option value="">{t('imaging.all_modalities', 'All Modalities')}</option>
+          <option value="">{t('imaging.all_modalities')}</option>
           {MODALITIES.map((m) => (
             <option key={m} value={m}>{m}</option>
           ))}
@@ -302,12 +302,12 @@ export default function ImagingPage() {
           onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
           className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-sm text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
         >
-          <option value="">{t('imaging.all_statuses', 'All Statuses')}</option>
-          <option value="ORDERED">{t('status.ORDERED', 'Ordered')}</option>
-          <option value="SCHEDULED">{t('status.SCHEDULED', 'Scheduled')}</option>
-          <option value="IN_PROGRESS">{t('status.IN_PROGRESS', 'In Progress')}</option>
-          <option value="COMPLETED">{t('status.COMPLETED', 'Completed')}</option>
-          <option value="CANCELLED">{t('status.CANCELLED', 'Cancelled')}</option>
+          <option value="">{t('imaging.all_statuses')}</option>
+          <option value="ORDERED">{t('status.ORDERED')}</option>
+          <option value="SCHEDULED">{t('status.SCHEDULED')}</option>
+          <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
+          <option value="COMPLETED">{t('status.COMPLETED')}</option>
+          <option value="CANCELLED">{t('status.CANCELLED')}</option>
         </select>
       </div>
 
@@ -318,7 +318,7 @@ export default function ImagingPage() {
         </div>
       ) : orders.length === 0 ? (
         <div className="rounded-2xl border border-slate-200/60 bg-white dark:bg-slate-900 p-12 text-center text-sm text-slate-400 shadow-sm">
-          {t('imaging.no_orders', 'No imaging orders found')}
+          {t('imaging.no_orders')}
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200/60 bg-white dark:bg-slate-900 shadow-sm">
@@ -326,12 +326,12 @@ export default function ImagingPage() {
             <table className="w-full text-sm">
               <thead className="bg-slate-50 dark:bg-slate-900 text-left text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <tr>
-                  <th className="px-5 py-3">{t('imaging.patient', 'Patient')}</th>
-                  <th className="px-5 py-3">{t('imaging.modality', 'Modality')}</th>
-                  <th className="px-5 py-3">{t('imaging.body_part', 'Body Part')}</th>
-                  <th className="px-5 py-3">{t('imaging.ordered_by', 'Ordered By')}</th>
-                  <th className="px-5 py-3">{t('imaging.status', 'Status')}</th>
-                  <th className="px-5 py-3">{t('imaging.date', 'Date')}</th>
+                  <th className="px-5 py-3">{t('imaging.patient')}</th>
+                  <th className="px-5 py-3">{t('imaging.modality')}</th>
+                  <th className="px-5 py-3">{t('imaging.body_part')}</th>
+                  <th className="px-5 py-3">{t('imaging.ordered_by')}</th>
+                  <th className="px-5 py-3">{t('imaging.status')}</th>
+                  <th className="px-5 py-3">{t('imaging.date')}</th>
                   <th className="px-5 py-3 w-10" />
                 </tr>
               </thead>
@@ -369,7 +369,7 @@ export default function ImagingPage() {
                         <button
                           onClick={() => handleViewDetail(order)}
                           className="p-1.5 rounded-lg hover:bg-sky-50 text-sky-500 hover:text-sky-600 transition-colors"
-                          title={t('imaging.view', 'View')}
+                          title={t('imaging.view')}
                         >
                           <Eye className="w-4 h-4" />
                         </button>
@@ -417,7 +417,7 @@ export default function ImagingPage() {
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-lg shadow-2xl">
             <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
-                {t('imaging.new_order', 'New Imaging Order')}
+                {t('imaging.new_order')}
               </h2>
               <button onClick={() => setIsCreateOpen(false)} className="text-slate-400 hover:text-slate-600 transition-colors">
                 <X className="w-5 h-5" />
@@ -434,13 +434,13 @@ export default function ImagingPage() {
               {/* Patient search & select */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  {t('imaging.patient_label', 'Patient')} <span className="text-red-500">*</span>
+                  {t('imaging.patient_label')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   value={patientSearch}
                   onChange={(e) => setPatientSearch(e.target.value)}
-                  placeholder={t('imaging.search_patient', 'Search patient by name or ID...')}
+                  placeholder={t('imaging.search_patient')}
                   className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                 />
                 <select
@@ -449,7 +449,7 @@ export default function ImagingPage() {
                   onChange={(e) => { setSelectedPatient(e.target.value); setPatientSearch(''); }}
                   className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                 >
-                  <option value="">{t('imaging.select_patient', 'Select a patient')}</option>
+                  <option value="">{t('imaging.select_patient')}</option>
                   {filteredPatients.map((p: any) => (
                     <option key={p.id} value={p.id}>
                       {p.full_name} ({p.national_id || p.phone || '-'})
@@ -461,7 +461,7 @@ export default function ImagingPage() {
               {/* Modality */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  {t('imaging.modality_label', 'Modality')} <span className="text-red-500">*</span>
+                  {t('imaging.modality_label')} <span className="text-red-500">*</span>
                 </label>
                 <select
                   required
@@ -469,7 +469,7 @@ export default function ImagingPage() {
                   onChange={(e) => setSelectedModality(e.target.value)}
                   className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                 >
-                  <option value="">{t('imaging.select_modality', 'Select modality')}</option>
+                  <option value="">{t('imaging.select_modality')}</option>
                   {MODALITIES.map((m) => (
                     <option key={m} value={m}>{m}</option>
                   ))}
@@ -479,14 +479,14 @@ export default function ImagingPage() {
               {/* Body Part */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  {t('imaging.body_part_label', 'Body Part')} <span className="text-red-500">*</span>
+                  {t('imaging.body_part_label')} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={bodyPart}
                   onChange={(e) => setBodyPart(e.target.value)}
-                  placeholder={t('imaging.body_part_placeholder', 'e.g. Chest, Knee, Abdomen')}
+                  placeholder={t('imaging.body_part_placeholder')}
                   className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                 />
               </div>
@@ -494,13 +494,13 @@ export default function ImagingPage() {
               {/* Notes */}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  {t('imaging.notes_label', 'Notes')}
+                  {t('imaging.notes_label')}
                 </label>
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={3}
-                  placeholder={t('imaging.notes_placeholder', 'Optional clinical notes...')}
+                  placeholder={t('imaging.notes_placeholder')}
                   className="w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none"
                 />
               </div>
@@ -519,7 +519,7 @@ export default function ImagingPage() {
                   className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 text-white text-sm font-semibold disabled:opacity-50 transition-all shadow-md"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {t('imaging.create_order', 'Create Order')}
+                  {t('imaging.create_order')}
                 </button>
               </div>
             </form>
@@ -533,7 +533,7 @@ export default function ImagingPage() {
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-lg shadow-2xl">
             <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
-                {t('imaging.order_detail', 'Imaging Order Detail')}
+                {t('imaging.order_detail')}
               </h2>
               <button onClick={() => setSelectedOrder(null)} className="text-slate-400 hover:text-slate-600 transition-colors">
                 <X className="w-5 h-5" />
@@ -567,23 +567,23 @@ export default function ImagingPage() {
                 {/* Info grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">{t('imaging.modality', 'Modality')}</p>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">{t('imaging.modality')}</p>
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${MODALITY_STYLES[selectedOrder.modality] || ''}`}>
                       {selectedOrder.modality}
                     </span>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">{t('imaging.body_part', 'Body Part')}</p>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">{t('imaging.body_part')}</p>
                     <p className="text-sm text-slate-700 dark:text-slate-300">{selectedOrder.body_part}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">{t('imaging.ordered_by', 'Ordered By')}</p>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">{t('imaging.ordered_by')}</p>
                     <p className="text-sm text-slate-700 dark:text-slate-300">
                       Dr. {selectedOrder.ordered_by?.first_name} {selectedOrder.ordered_by?.last_name}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">{t('imaging.order_date', 'Order Date')}</p>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">{t('imaging.order_date')}</p>
                     <p className="text-sm text-slate-700 dark:text-slate-300">
                       {selectedOrder.created_at
                         ? new Date(selectedOrder.created_at).toLocaleDateString(lang === 'sq' ? 'sq-AL' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' })
@@ -614,7 +614,7 @@ export default function ImagingPage() {
                 {/* Notes */}
                 {selectedOrder.notes && selectedOrder.notes.split('###ANNOTATIONS###')[0].trim() && (
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">{t('imaging.notes_label', 'Notes')}</p>
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">{t('imaging.notes_label')}</p>
                     <p className="text-sm text-slate-600 dark:text-slate-400 whitespace-pre-wrap">
                       {selectedOrder.notes.split('###ANNOTATIONS###')[0].trim()}
                     </p>
@@ -630,7 +630,7 @@ export default function ImagingPage() {
                       className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-sm font-semibold hover:bg-indigo-100 transition-colors"
                     >
                       <ExternalLink className="w-4 h-4" />
-                      {t('imaging.view_dicom', 'View DICOM')}
+                      {t('imaging.view_dicom')}
                     </button>
                   )}
 
@@ -641,7 +641,7 @@ export default function ImagingPage() {
                       className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-sm font-semibold hover:bg-emerald-100 transition-colors"
                     >
                       <CheckCircle className="w-4 h-4" />
-                      {t('imaging.complete', 'Complete')}
+                      {t('imaging.complete')}
                     </button>
                   )}
 
@@ -652,7 +652,7 @@ export default function ImagingPage() {
                       className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-sm font-semibold hover:bg-amber-100 transition-colors"
                     >
                       <Ban className="w-4 h-4" />
-                      {t('imaging.cancel', 'Cancel')}
+                      {t('imaging.cancel')}
                     </button>
                   )}
 
@@ -663,7 +663,7 @@ export default function ImagingPage() {
                       className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 text-sm font-semibold hover:bg-red-100 transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
-                      {t('imaging.delete', 'Delete')}
+                      {t('imaging.delete')}
                     </button>
                   )}
                 </div>
@@ -679,7 +679,7 @@ export default function ImagingPage() {
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 w-full max-w-md shadow-2xl">
             <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white" style={{ fontFamily: 'var(--font-heading)' }}>
-                {t('imaging.complete_order', 'Complete Imaging Order')}
+                {t('imaging.complete_order')}
               </h2>
               <button onClick={() => setIsCompleteOpen(false)} className="text-slate-400 hover:text-slate-600 transition-colors">
                 <X className="w-5 h-5" />
@@ -694,7 +694,7 @@ export default function ImagingPage() {
               )}
 
               <p className="text-sm text-slate-600 dark:text-slate-400">
-                {t('imaging.complete_description', 'Provide the PACS integration details to mark this order as completed.')}
+                {t('imaging.complete_description')}
               </p>
 
               <div className="space-y-1.5">
@@ -739,7 +739,7 @@ export default function ImagingPage() {
                   className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold disabled:opacity-50 transition-all shadow-md"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {t('imaging.mark_completed', 'Mark as Completed')}
+                  {t('imaging.mark_completed')}
                 </button>
               </div>
             </form>
@@ -751,9 +751,9 @@ export default function ImagingPage() {
       {deleteConfirm && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 w-full max-w-sm shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{t('imaging.delete_title', 'Delete Imaging Order')}</h3>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{t('imaging.delete_title')}</h3>
             <p className="text-sm text-slate-600 dark:text-slate-400 mb-6">
-              {t('imaging.delete_confirm', 'Are you sure you want to delete this imaging order? This action cannot be undone.')}
+              {t('imaging.delete_confirm')}
             </p>
             <div className="flex gap-3 justify-end">
               <button
@@ -826,9 +826,9 @@ const DicomViewerModal = ({ onClose, order }: { onClose: () => void; order: any 
         notes: notesWithAnnotations,
       });
       
-      toast.success(t('imaging.save_success', 'Workstation annotations saved successfully'));
+      toast.success(t('imaging.save_success'));
     } catch (e: any) {
-      toast.error(e.response?.data?.message || t('imaging.save_error', 'Failed to save annotations'));
+      toast.error(e.response?.data?.message || t('imaging.save_error'));
     } finally {
       setSaving(false);
     }

@@ -3,9 +3,11 @@ import { BlogService } from './blog.service.js';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto.js';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto.js';
 import { PlatformAdminGuard } from '../admin/guards/platform-admin.guard.js';
+import { PlatformAdminRoute } from '../../common/decorators/platform-admin-route.decorator.js';
 
 @Controller('admin/blog')
 @UseGuards(PlatformAdminGuard)
+@PlatformAdminRoute()
 export class BlogAdminController {
   constructor(private readonly blogService: BlogService) {}
 

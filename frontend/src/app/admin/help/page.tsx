@@ -79,22 +79,22 @@ export default function AdminHelpPage() {
         isOpen={Boolean(articleToDelete)}
         onClose={() => setArticleToDelete(null)}
         onConfirm={handleDelete}
-        title={t('admin.help.delete_article', 'Delete article')}
+        title={t('admin.help.delete_article')}
         message={`${t('admin.help.delete_confirm')} "${articleToDelete?.title ?? ''}"`}
-        confirmLabel={t('admin.help.delete', 'Delete')}
-        cancelLabel={t('common.cancel', 'Cancel')}
+        confirmLabel={t('admin.help.delete')}
+        cancelLabel={t('common.cancel')}
         variant="warning"
         loading={deleting}
       />
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-white">{t('admin.help.title', 'Help Articles')}</h1>
+        <h1 className="text-2xl font-bold text-white">{t('admin.help.title')}</h1>
         <div className="flex items-center gap-3">
           <span className="text-sm text-slate-400">{articles.length} {t('admin.help.total')}</span>
           <Link
             href="/admin/help/new"
             className="flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-600 transition"
           >
-            <Plus className="h-4 w-4" /> {t('admin.help.create', 'New Article')}
+            <Plus className="h-4 w-4" /> {t('admin.help.create')}
           </Link>
         </div>
       </div>
@@ -108,11 +108,11 @@ export default function AdminHelpPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-900 text-slate-400">
               <tr>
-                <th className="px-4 py-3 font-medium">{t('admin.help.article_title', 'Title')}</th>
-                <th className="px-4 py-3 font-medium">{t('admin.help.category', 'Category')}</th>
-                <th className="px-4 py-3 font-medium">{t('admin.help.order', 'Order')}</th>
-                <th className="px-4 py-3 font-medium">{t('admin.blog.status', 'Status')}</th>
-                <th className="px-4 py-3 font-medium">{t('admin.plans.actions', 'Actions')}</th>
+                <th className="px-4 py-3 font-medium">{t('admin.help.article_title')}</th>
+                <th className="px-4 py-3 font-medium">{t('admin.help.category')}</th>
+                <th className="px-4 py-3 font-medium">{t('admin.help.order')}</th>
+                <th className="px-4 py-3 font-medium">{t('admin.blog.status')}</th>
+                <th className="px-4 py-3 font-medium">{t('admin.plans.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800 bg-slate-950">
@@ -166,13 +166,13 @@ export default function AdminHelpPage() {
                         href={`/admin/help/${article.id}/edit`}
                         className="flex items-center gap-1 text-xs font-medium text-slate-300 hover:text-white transition"
                       >
-                        <Pencil className="h-3.5 w-3.5" /> {t('admin.plans.edit', 'Edit')}
+                        <Pencil className="h-3.5 w-3.5" /> {t('admin.plans.edit')}
                       </Link>
                       <button
                         onClick={() => setArticleToDelete(article)}
                         className="flex items-center gap-1 text-xs font-medium text-red-400 hover:text-red-300 transition"
                       >
-                        <Trash2 className="h-3.5 w-3.5" /> {t('admin.help.delete', 'Delete')}
+                        <Trash2 className="h-3.5 w-3.5" /> {t('admin.help.delete')}
                       </button>
                     </div>
                   </td>

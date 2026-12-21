@@ -1,6 +1,10 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { Bell, Mail, MessageSquare, Calendar, FlaskConical, Pill, CreditCard, Megaphone, Loader2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import '@/lib/i18n';
+import apiClient from '@/lib/api-client';
+import { toast } from '@/store/use-toast-store';
 
 interface Prefs {
   enabled: boolean;
@@ -29,17 +33,17 @@ const CATEGORIES = [
 ];
 
 export default function NotificationPreferencesPage() {
+  const { t } = useTranslation();
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
-    fetch('/api/v1/notifications/preferences', {
-      headers: { 'x-tenant-id': localStorage.getItem('tenant_id') || '' },
-    })
-      .then(r => r.json())
-      .then(d => { setPrefs(d); setLoading(false); })
-      .catch(() => setLoading(false));
+    apiClient.get('/notifications/preferences')
+      .then(res => setPrefs(res.data))
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
   }, []);
 
   const toggle = async (key: keyof Prefs) => {
@@ -47,16 +51,18 @@ export default function NotificationPreferencesPage() {
     setSaving(true);
     const updated = { ...prefs, [key]: !prefs[key] };
     setPrefs(updated);
-    await fetch('/api/v1/notifications/preferences', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'x-tenant-id': localStorage.getItem('tenant_id') || '' },
-      body: JSON.stringify(updated),
-    });
-    setSaving(false);
+    try {
+      await apiClient.put('/notifications/preferences', updated);
+    } catch {
+      setPrefs(prefs); // revert optimistic update on failure
+      toast.error(t('common.save_error'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (loading) return <div className="flex justify-center p-10"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>;
-  if (!prefs) return <p className="p-6 text-red-600">Gabim gjatë ngarkimit</p>;
+  if (error || !prefs) return <p className="p-6 text-red-600">{t('common.load_error')}</p>;
 
   return (
     <div className="p-6 max-w-3xl mx-auto">

@@ -109,7 +109,7 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  link.remove();
  URL.revokeObjectURL(url);
  } catch (err: any) {
- toast.error(err.response?.data?.message || t('patient_file.summary_pdf_failed', 'Failed to download patient summary PDF'));
+ toast.error(err.response?.data?.message || t('patient_file.summary_pdf_failed'));
  }
  };
 
@@ -133,7 +133,7 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  link.remove();
  URL.revokeObjectURL(url);
  } catch (err: any) {
- toast.error(err.response?.data?.message || t('patient_file.summary_pdf_failed', 'Failed to download patient summary PDF'));
+ toast.error(err.response?.data?.message || t('patient_file.summary_pdf_failed'));
  }
  };
 
@@ -149,7 +149,7 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  link.remove();
  URL.revokeObjectURL(url);
  } catch (err: any) {
- toast.error(err.response?.data?.message || t('patient_file.soap_pdf_failed', 'Failed to download SOAP PDF'));
+ toast.error(err.response?.data?.message || t('patient_file.soap_pdf_failed'));
  }
  };
 
@@ -197,7 +197,7 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 text-sm font-semibold text-sky-700 hover:bg-sky-100 transition-colors dark:border-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
  >
   <Edit3 className="h-4 w-4" />
-  {t('common.edit', 'Edit')}
+  {t('common.edit')}
  </button>
 </div>
 
@@ -251,7 +251,7 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
   className="flex items-center gap-1 text-[10px] font-semibold text-sky-600 bg-sky-50 px-2 py-1 rounded-full hover:bg-sky-100 transition-colors"
  >
   <Plus className="w-3 h-3" />
-  {t('patients.record_vitals', 'Record Vitals')}
+  {t('patients.record_vitals')}
  </button>
  </div>
  </h2>
@@ -411,7 +411,7 @@ function TagInput({ label, items, onChange, placeholder }: { label: string; item
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
-          placeholder={placeholder || t('common.add_item', 'Add...')}
+          placeholder={placeholder || t('common.add_item')}
           className="flex-1 min-w-[80px] bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
         />
         <button type="button" onClick={add} className="text-sky-600 hover:text-sky-500 transition-colors">
@@ -459,17 +459,17 @@ function EditPatientModal({ patient, isOpen, onClose, onSaved }: { patient: any;
       Object.keys(payload).forEach((k) => { if (!(payload as any)[k]) (payload as any)[k] = undefined; });
       await apiClient.patch(`/patients/${patient.id}`, payload);
       await onSaved();
-      toast.success(t('patient_file.patient_updated', 'Patient updated successfully'));
+      toast.success(t('patient_file.patient_updated'));
       onClose();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('patient_file.update_failed', 'Failed to update patient'));
+      toast.error(err.response?.data?.message || t('patient_file.update_failed'));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={() => !saving && onClose()} title={t('patient_file.edit_patient', 'Edit Patient')} maxWidth="max-w-3xl">
+    <Modal isOpen={isOpen} onClose={() => !saving && onClose()} title={t('patient_file.edit_patient')} maxWidth="max-w-3xl">
       <div className="p-6 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <label className="block">
@@ -552,7 +552,7 @@ function EditPatientModal({ patient, isOpen, onClose, onSaved }: { patient: any;
           <button onClick={onClose} disabled={saving} className="min-h-11 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">{t('common.cancel')}</button>
           <button onClick={handleSave} disabled={saving} className="min-h-11 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-60 inline-flex items-center gap-2">
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            {t('common.save', 'Save')}
+            {t('common.save')}
           </button>
         </div>
       </div>
@@ -580,28 +580,28 @@ function RecordVitalsModal({ patientId, isOpen, onClose, onSaved }: { patientId:
       });
       await apiClient.post(`/patients/${patientId}/vitals`, payload);
       await onSaved();
-      toast.success(t('patient_file.vitals_recorded', 'Vitals recorded successfully'));
+      toast.success(t('patient_file.vitals_recorded'));
       setForm({ systolic_bp: '', diastolic_bp: '', heart_rate: '', body_temp_c: '', oxygen_saturation: '', weight_kg: '', height_cm: '' });
       onClose();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('patient_file.vitals_failed', 'Failed to record vitals'));
+      toast.error(err.response?.data?.message || t('patient_file.vitals_failed'));
     } finally {
       setSaving(false);
     }
   };
 
   const fields = [
-    { key: 'systolic_bp', label: t('patients.systolic', 'Systolic BP'), placeholder: '120', min: 40, max: 260, step: 1 },
-    { key: 'diastolic_bp', label: t('patients.diastolic', 'Diastolic BP'), placeholder: '80', min: 20, max: 180, step: 1 },
+    { key: 'systolic_bp', label: t('patients.systolic'), placeholder: '120', min: 40, max: 260, step: 1 },
+    { key: 'diastolic_bp', label: t('patients.diastolic'), placeholder: '80', min: 20, max: 180, step: 1 },
     { key: 'heart_rate', label: t('patients.heart_rate'), placeholder: '72', min: 20, max: 240, step: 1 },
     { key: 'body_temp_c', label: t('patients.temperature'), placeholder: '36.6', min: 25, max: 45, step: 0.1 },
     { key: 'oxygen_saturation', label: t('patient_file.spo2'), placeholder: '98', min: 0, max: 100, step: 1 },
-    { key: 'weight_kg', label: t('patients.weight', 'Weight (kg)'), placeholder: '70', min: 0, max: 500, step: 0.1 },
-    { key: 'height_cm', label: t('patients.height', 'Height (cm)'), placeholder: '170', min: 0, max: 300, step: 0.1 },
+    { key: 'weight_kg', label: t('patients.weight'), placeholder: '70', min: 0, max: 500, step: 0.1 },
+    { key: 'height_cm', label: t('patients.height'), placeholder: '170', min: 0, max: 300, step: 0.1 },
   ];
 
   return (
-    <Modal isOpen={isOpen} onClose={() => !saving && onClose()} title={t('patient_file.record_vitals', 'Record Vitals')} maxWidth="max-w-2xl">
+    <Modal isOpen={isOpen} onClose={() => !saving && onClose()} title={t('patient_file.record_vitals')} maxWidth="max-w-2xl">
       <div className="p-6 space-y-4">
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
           {fields.map((f) => (
@@ -624,7 +624,7 @@ function RecordVitalsModal({ patientId, isOpen, onClose, onSaved }: { patientId:
           <button onClick={onClose} disabled={saving} className="min-h-11 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">{t('common.cancel')}</button>
           <button onClick={handleSave} disabled={saving} className="min-h-11 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-60 inline-flex items-center gap-2">
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            {t('common.save', 'Save')}
+            {t('common.save')}
           </button>
         </div>
       </div>
@@ -682,11 +682,11 @@ function MedicalSummary({ patientId, medicalInfo, activeMedicationCount, onSaved
   ];
 
   const tagFields: Array<{ key: keyof typeof tags; label: string; placeholder: string }> = [
-    { key: 'allergies', label: t('patient_file.allergies'), placeholder: t('patient_file.allergy_placeholder', 'e.g. Penicillin') },
-    { key: 'chronic_diseases', label: t('patient_file.chronic_conditions'), placeholder: t('patient_file.condition_placeholder', 'e.g. Diabetes') },
-    { key: 'medications', label: t('patient_file.current_medications'), placeholder: t('patient_file.medication_placeholder', 'e.g. Metformin') },
-    { key: 'surgeries', label: t('patient_file.surgeries'), placeholder: t('patient_file.surgery_placeholder', 'e.g. Appendectomy') },
-    { key: 'vaccinations', label: t('patient_file.vaccinations'), placeholder: t('patient_file.vaccination_placeholder', 'e.g. COVID-19') },
+    { key: 'allergies', label: t('patient_file.allergies'), placeholder: t('patient_file.allergy_placeholder') },
+    { key: 'chronic_diseases', label: t('patient_file.chronic_conditions'), placeholder: t('patient_file.condition_placeholder') },
+    { key: 'medications', label: t('patient_file.current_medications'), placeholder: t('patient_file.medication_placeholder') },
+    { key: 'surgeries', label: t('patient_file.surgeries'), placeholder: t('patient_file.surgery_placeholder') },
+    { key: 'vaccinations', label: t('patient_file.vaccinations'), placeholder: t('patient_file.vaccination_placeholder') },
   ];
 
   return (

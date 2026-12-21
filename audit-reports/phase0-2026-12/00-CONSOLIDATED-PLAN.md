@@ -1,0 +1,276 @@
+# Kartela.al — Phase 0 Consolidated Plan
+
+**Date:** 2026-12-21 · **Repo:** francesko004/Kartela @ main (fbaee22) · **Status:** Phase 0 complete; remediation cycle 1 in progress
+
+Source reports (this directory):
+
+| # | Report | Author |
+|---|--------|--------|
+| 01 | 01-architecture-backend.md | arch-agent |
+| 02 | 02-database.md | db-agent |
+| 03 | 03-security.md | lead (delegated agents failed; authored from verified evidence) |
+| 04 | 04-frontend-ux.md | fe-agent |
+| 05 | 05-api-completeness.md | api-agent |
+| 06 | 06-operations.md | ops-agent |
+
+---
+
+## 1. Current-State Summary (12-area audit)
+
+| Area | Verdict | One-liner |
+|------|---------|-----------|
+| 1. Architecture | GOOD foundation, enforcement gaps | NestJS 11 monolith, 37 modules, clean layering, provider abstraction; RLS/bypass inconsistencies |
+| 2. Existing functionality | ~60-70% of spec | 231 endpoints; auth/patients/EMR/appointments/billing/prescriptions/lab/queue/recall/intake/subscriptions (PokPay) real; telemedicine+imaging metadata-only; FHIR absent |
+| 3. Database & migrations | WAS BROKEN, now reproducible | 12 of 47 models had no CREATE TABLE; recall migration could never apply (UUID vs TEXT); 3 competing schema truths. Fixed: 11-migration chain applies clean on fresh PG16; zero residual drift |
+| 4. Auth & authorization | STRONG app layer, one lockout | bcrypt12+lockout+TOTP MFA+refresh rotation; guard-chain lockout of platform-admin API found and fixed with regression tests |
+| 5. Tenant isolation | Design GOOD, enforcement WAS NONE | App-level filters only; RLS migration now prepared+tested (12/12 live assertions); gated production rollout defined |
+| 6. UI/UX | COMPLETE routes, polish debt | ~70 routes all implemented; i18n ~88% key coverage; 5 pages with broken tenant-header fetch; malformed CSP; client-only rendering |
+| 7. API completeness | ~60% weighted | Strong foundations (versioning, envelope, validation, rate limits); clinical lifecycle (SOAP sign/amend) missing; allergy CRUD/med catalog/lab workflow absent |
+| 8. Security | HIGH risk, improving | 4 criticals found; 3 fixed this cycle (reset-passwords.js deleted, cron secret hardened, guard lockout fixed); RLS ready-but-gated; credential rotation pending production access |
+| 9. Performance | Acceptable for v1 | Per-request DB transaction is heavy at scale; no query-level perf testing done; 120/215 FE files client-side, no code splitting |
+| 10. Clinical workflows | Biggest product gap | No SOAP draft→sign→finalize, no amendments, diagnoses history destroyed on edit; prescriptions DO have lifecycle (the pattern to copy) |
+| 11. Deployment/ops | PARTIALLY READY | Container hygiene good; deploy path divergent (CI vs deploy.sh); DR unproven; crons broken/unscheduled; deploy.sh .env generation fixed this cycle |
+| 12. Preserve | — | httpOnly-cookie auth, TOTP MFA, audit interceptor w/ PHI redaction, provider abstraction (fiscalization/SMS/signature), SOAP feature set, en/sq key parity (1,505 keys), Modal a11y, PokPay integration, DPT fiscalization guards |
+
+### Test/build status at end of this cycle
+
+- Backend: **builds clean; 495/495 tests pass** (45 suites incl. new guard-chain spec; was 66 failing at audit start).
+- Frontend: **builds clean** (Next.js 16.2.9 production build).
+- Migrations: **fresh-DB reproducible** (11 migrations, zero schema drift vs prisma/schema.prisma).
+- RLS: **12/12 live isolation assertions pass** on PostgreSQL 16 as non-superuser role.
+
+---
+
+## 2. Risk Register
+
+| ID | Risk | Sev | Likelihood | Status |
+|----|------|-----|------------|--------|
+| R1 | Cross-tenant data exposure via app-level filter bug (no DB enforcement in prod yet) | CRITICAL | Medium | Mitigation prepared: RLS migration+role+tests ready; gated rollout §5 of 03-security.md |
+| R2 | Production credentials compromised (demo Password123! accounts; Redis pw in git history; repo is PUBLIC) | CRITICAL | High | OPEN — rotation requires production access; repo visibility decision needed |
+| R3 | Signed medical records silently altered (no DB immutability; SOAP has no signing at all) | CRITICAL | High (clinical/legal) | Partial: audit_logs now DB-append-only; SOAP lifecycle + prescription freeze = P0 feature work |
+| R4 | Data loss (backups local-only, unencrypted, restore unproven) | HIGH | Medium | OPEN — ops OPS-C2; needs offsite encrypted backups + restore drill |
+| R5 | Fresh deploy broken (was: deploy.sh .env missing required secrets; UID mismatch 1000 vs 1001) | HIGH | High on fresh installs | Partial: .env generation fixed; UID mismatch + Caddy/domain scheme OPEN |
+| R6 | Guard-chain regressions recur silently (unit tests bypass guards) | HIGH | Medium | Mitigated: guard-chain spec added; e2e guard tests still needed |
+| R7 | Background jobs silently no-op under RLS (raw SQL without tenant/bypass context) | HIGH | Certain if RLS activated unprepared | Documented in rollout gate §5; wrap before activation |
+| R8 | Public booking portal abuse (unauthenticated cancel by ID, tenant probing) | MEDIUM | Medium | Partially mitigated by RLS scoping; ownership token = P1 |
+| R9 | i18n erosion (177 missing keys; 42% fallback-masked) undermines Albanian-first promise | MEDIUM | High over time | OPEN — i18n CI gate proposed |
+| R10 | Schema drift re-emerges (database/schema.sql vs prisma still divergent) | MEDIUM | High | database/ tree should be retired after production converges on prisma migrations |
+| R11 | Telemedicine/imaging presented as functional but are metadata-only | MEDIUM | — | Product honesty: label as planned in UI/docs |
+| R12 | Subscription lockout of legally-required records on payment failure | MEDIUM | Low | Policy gap — define continuity rules before billing enforcement |
+
+---
+
+## 3. Prioritized Implementation Roadmap
+
+### Cycle 1 — DONE THIS SESSION (safe, verified)
+
+- [x] Fix migration chain: recall migration UUID→TEXT; SmsLog @db.Uuid removed; baseline migration for 12 missing tables; fresh-DB reproducibility verified.
+- [x] Tenant-scoping refactor: booking (runWithTenant), queue/reports-export (prisma.client), admin (runWithoutRls, annotated).
+- [x] RLS enforcement migration + app role + 12-assertion test suite + CI job.
+- [x] Guard-chain lockout fix + regression tests.
+- [x] reset-passwords.js deleted; cron secret fail-closed + timing-safe; audit-retention endpoint fixed.
+- [x] CI: tests now gating (continue-on-error removed); RLS job added; deploy job gets pre-deploy backup + migrate deploy.
+- [x] deploy.sh .env generation: ADMIN_JWT_SECRET, CRON_SECRET, literal SMTP values.
+- [x] Test suite green: 495/495; backend+frontend build clean.
+
+### Cycle 2 — P0 (next; requires production access or staging)
+
+1. **Credential hygiene:** rotate Redis password; remove/rotate seeded demo accounts in prod; delete credential echo from deploy.sh; decide repo visibility (recommend: make PRIVATE — public repo exposes healthcare code + history).
+2. **RLS production rollout** per 03-security.md §5: wrap background jobs (billing offline invoices, recall sweep, monitoring), create kartela_app role, staged apply, verify.
+3. **SOAP note lifecycle:** DRAFT→SIGNED state, signed_by/signed_at, post-sign immutability (DB trigger), amendment sub-resource, diagnosis history preservation (mirror prescription pattern).
+4. **Freeze FINALIZED prescriptions** at DB level (trigger); archive-before-purge for audit retention.
+5. **E2E guard-chain tests** (admin login → tenant CRUD; intake submit) so guard wiring can't silently regress.
+
+### Cycle 3 — P1 (clinical completeness)
+
+1. Allergy CRUD API (model exists, powers safety checks, no endpoints).
+2. Medication catalog + medication request workflow.
+3. Lab workflow: test catalog, specimens, barcodes, reference ranges, validation/approval before result release.
+4. Audit coverage: @Auditable() metadata for consent/queue/telemedicine/inventory; fail-visible AuditService.log.
+5. Booking portal: cancellation ownership token; tenant validation; DOB collection.
+6. CSP repair (nonce-based) + remove malformed directive.
+7. Fix 5 broken tenant-header fetch pages (intake, monitoring, payment-plans, recurring, notifications) → apiClient.
+
+### Cycle 4 — P1 (ops hardening)
+
+1. Offsite ENCRYPTED backups + scheduled restore drill + RTO/RPO definition.
+2. UID mismatch (1000 vs 1001), Caddy domain scheme unification, proxy security headers/rate limiting.
+3. Cron installation (setup-vps.sh installs all crons; monitor.sh localhost probe fix; recall-sweep trigger).
+4. Image versioning (git-SHA tags) + rollback path.
+
+### Cycle 5 — P2 (product depth)
+
+1. i18n completion: 177 missing keys, strip fallback literals, CI i18n-parity gate, SSR localization (sq default).
+2. Billing: refunds, price lists, balances/aging, insurance-claims architecture.
+3. Patient duplicate detection/merge; ICD-10 search beyond the 8-entry cache.
+4. Code splitting (next/dynamic), react-query adoption, SSR i18n.
+5. FHIR R4 interoperability layer (Patient/Practitioner/Organization/Appointment/Encounter/Condition/AllergyIntolerance/Observation/MedicationRequest/ServiceRequest/DiagnosticReport/DocumentReference).
+6. Specialty templates (dentistry odontogram first), AI scribe with human-approval gating.
+
+---
+
+## 4. Dependency Map
+
+```
+[Credential rotation R2] ──> [RLS prod rollout] (don't activate RLS on compromised creds)
+      │                            │
+      │                            v
+      │                   [Wrap bg jobs R7] ──> [Stage RLS] ──> [Prod RLS]
+      │
+[Repo visibility] ──> [history rewrite optional] (coordinate; breaks clones)
+
+[Migration chain FIXED] ──> [prisma as single schema truth]
+      │                        │
+      │                        v
+      │                  [Retire database/schema.sql tree R10] (after prod converges)
+      │
+      └──> [CI rls-isolation job] (already added)
+
+[SOAP lifecycle C2.3] ──> [DB immutability triggers] ──> [Amendments] ──> [Kartela Quality / FHIR later]
+[Prescription freeze C2.4] independent, small
+
+[Allergy CRUD C3.1] ──> [Medication catalog] ──> [Med request workflow + allergy checks]
+[Lab catalog C3.3] ──> [Specimens/barcodes] ──> [Validation workflow] ──> [Result release to portal]
+
+[Guard e2e tests C2.5] ──> protects [admin API] & [intake submit]
+
+[i18n keys C5.1] independent; [CSP repair C3.6] independent; [5 broken FE pages C3.7] depends on apiClient (exists)
+
+[Backups R4] independent — schedule ASAP regardless of other work
+```
+
+Critical path to a defensible production posture: **credential rotation → background-job wrap → RLS staged rollout → SOAP lifecycle**. Everything else can parallelize.
+
+---
+
+## 5. Testing Strategy
+
+| Layer | Now | Target |
+|-------|-----|--------|
+| Unit (backend) | 495 tests, gating in CI | Keep gating; every new service ships with specs |
+| RLS/integration | NEW: tests/rls suite (12 assertions) + CI job | Extend: per-module tenant-isolation integration tests against real PG (composite FK tests, RLS-on assertions) |
+| Guard-chain | NEW: platform-admin-route.spec.ts | E2E: admin login→CRUD, intake submit, cross-role denial matrix |
+| E2E (Playwright) | smoke.spec.ts only (+live variant, manual) | Automate the 6 core journeys: register→invite→patient→book→check-in→consult→sign→invoice→portal |
+| Migration CI | NONE | Job: fresh PG16 → migrate deploy → migrate status clean (catches the class of bug fixed this cycle) |
+| i18n parity | NONE | CI diff of en/sq key sets; fail on missing keys (fe-audit FE-03) |
+| Security | manual audits | Cross-tenant pen-test checklist per release; dependency scanning (npm audit CI); secret scanning (gitleaks) |
+| Load | NONE | Baseline k6 run on booking+encounter paths before pilot |
+
+Release criteria (unchanged from master spec): no open critical/high; cross-tenant tests pass; signed-record lifecycle tests pass; audit operational; backup restore tested; both languages complete for released scope; monitoring live; rollback documented.
+
+---
+
+## 6. Agent Task Allocation (proposed, next cycles)
+
+| Agent | Scope | First tasks |
+|-------|-------|-------------|
+| Principal Architect (lead) | Boundaries, schema truth, guard-chain, integration reviews | Retire database/ tree; composite tenant FKs; review RLS rollout |
+| Backend Engineer | API + services | SOAP lifecycle; allergy CRUD; med catalog; lab workflow |
+| Frontend Engineer | apps/web | 5 broken pages → apiClient; CSP nonce; i18n gaps; code splitting |
+| Healthcare Workflow Specialist | Clinical content | SOAP template review; specialty form specs (dentistry first); Albanian terminology review |
+| Security Engineer | Sec program | Credential rotation checklist; bypass_rls narrowing; pen-test checklist; secret scanning |
+| UX/UI Specialist | Design system | Role-driven dashboard QA; WCAG 2.2 AA pass; empty/loading states |
+| QA Engineer | Test automation | E2E guard-chain tests; migration CI job; Playwright journeys |
+| DevOps Engineer | Infra | RLS staged rollout; encrypted offsite backups + restore drill; UID/Caddy/cron fixes; image versioning |
+| AI Engineer | AI features | Deferred until core EMR stable (Kartela Scribe design only; human-approval gating) |
+| Product Manager | Requirements | Acceptance criteria per cycle item; subscription-continuity policy (R12); pricing validation |
+
+Rules: one writer per file scope; Principal Architect resolves conflicts; no agent deploys to production; production-affecting migrations require explicit human approval per master spec §21.
+
+---
+
+## 7. Changes Made To The Repository This Cycle
+
+| Area | Change |
+|------|--------|
+| Migrations | Fixed 20260628200000 (UUID→TEXT); added 20261221000000_add_missing_tables_from_schema (12 tables); added 20261221200000_enforce_rls_tenant_isolation (38 tables + append-only audit) |
+| Schema | prisma/schema.prisma: SmsLog @db.Uuid removed |
+| New files | prisma/rls_app_role.sql; tests/rls/01_seed_isolation_data.sql; tests/rls/02_isolation_assertions.sql; scripts/test-rls.sh; backend/src/common/decorators/platform-admin-route.decorator.ts; backend/src/common/guards/platform-admin-route.spec.ts |
+| Backend code | booking/queue/admin/reports-export tenant-scoping; cron.controller fail-closed secret; 3 admin controllers + 3 global guards marker-aware |
+| Frontend | none (deliberately untouched this cycle) |
+| CI/CD | tests gating; rls-isolation job; deploy backup+migrations |
+| Scripts | deploy.sh .env fixes; appointment-reminders.sh + audit-retention.sh fail-closed secrets, endpoint fix |
+| Deleted | reset-passwords.js |
+| Docs | audit-reports/phase0-2026-12/* (7 reports) |
+
+*All changes verified: backend build + 495 tests green; frontend build green; fresh-database migration chain verified; RLS suite 12/12 on live PostgreSQL 16.*
+
+---
+
+## 8. Cycle 2 Status (2026-12-21, second swarm)
+
+Seven parallel agents executed the P0/P1 backlog; all changes integrated and verified by the lead.
+
+| Workstream | Agent | Result |
+|------------|-------|--------|
+| SOAP sign/finalize lifecycle + amendments + DB trigger | soap-agent | Done — schema, migration 20261221300000, 3 endpoints, 32/32 emr tests |
+| FINALIZED prescription freeze + service 409s | rxfreeze-agent | Done — migration 20261221400000, 46/46 prescription tests |
+| Frontend prescription UX (DRAFT-only edit, status field) | lead | Done — edit modal gated, list guard fixed |
+| Background-job RLS wrapping (billing offline invoices) + deploy.sh credential echo removal | jobs-agent | Done — only unwrapped raw-SQL path wrapped; recall/monitoring verified already safe |
+| Allergy CRUD API | allergy-agent | Done — 4 endpoints, tenant+role scoped, audited, feeds drug-safety; 26/26 tests |
+| CSP repair + 5 broken tenant-header pages | fe-agent2 | Done — valid CSP, apiClient migration, en/sq keys; frontend build green |
+| Audit coverage (consent/queue/telemedicine/inventory) + fail-visible log() | audit2-agent | Done — allowlist extended, queue interceptor added; 96/96 tests |
+| E2E guard-chain tests | e2e-agent | Done — 12/12, mutation-verified, DB-free |
+| i18n parity tooling + CI gate | i18n2-agent (+lead fix) | Done — check-i18n.mjs, 179-key worklist report, i18n-parity CI job |
+| Migration-chain reproducibility fix (cycle-1 regression) | lead | Done — regenerated alignment migration from a CLEAN DB; 14-migration chain reaches zero drift |
+| Immutability trigger test suite | lead | Done — tests/rls/03_immutability_triggers.sql, 7/7 on PostgreSQL 16, wired into CI |
+
+**Integration verification (lead):** backend build clean; 572/572 unit tests; e2e guard chain 12/12; RLS isolation 12/12; immutability triggers 7/7; fresh-DB migration chain zero drift; frontend production build clean; all shell scripts bash-syntax-checked; CI YAML validated.
+
+**Carried forward to cycle 3:** translate the 179-key i18n worklist then flip the CI gate to --strict; nonce-based CSP; booking cancellation ownership token; composite tenant FKs; retire the database/schema.sql tree after production converges on Prisma migrations; credential rotation + staged RLS rollout (production access required); SOAP amendment_reason/superseded_by metadata policy decision; admin.service platform_admins lockout-counter raw SQL wrap (non-RLS table, consistency only).
+
+---
+
+## 9. Cycle 3 Status (2026-12-21, third swarm)
+
+| Workstream | Agent | Result |
+|------------|-------|--------|
+| i18n: translate 179 keys + flip CI to --strict | i18n3-agent | Done — 1,687 keys/bundle, parity exact, strict gate green |
+| Booking cancellation ownership token (SEC-09) | booking-token-agent | Done — stateless HMAC, no schema change; 39/39 booking tests |
+| Public booking cancel UI (token display/persist/cancel) | lead | Done — frontend/src/app/booking/page.tsx |
+| Lab result validation workflow | lab2-agent + lead | Done — validate/reopen endpoints; authoritative validated_at/validated_by columns (migration 20261221500000); 29/29 lab tests |
+| max_storage_mb enforcement + admin lockout-counter wrap | hardening-agent | Done — assertPlanLimit additive param; runWithoutRls wrap; 587/587 targeted |
+| README + database/ deprecation marker | lead | Done |
+
+**Integration verification (lead):** backend build clean; **599/599 unit tests** (51 suites); fresh-DB **15-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; i18n **--strict** exit 0; frontend production build clean.
+
+**Albanian terms flagged for human medical-terminology review (from i18n3-agent):** admin.help.order/order_index ("Rradha"/"Indeksi i Rradhjes"), admin.blog.excerpt + admin.help.excerpt ("Përmbledhja"), admin.blog.featured ("I theksuar"), settings.branding ("kurtat" receipts, "vula" stamp, "Ngjyra Parësore/Dytësore"), soap.remove_medication ("Hiq medikamentin"), users.editing ("Duke ndryshuar"), prescriptions.new_value/old_value ("E re"/"Vjetër"), dashboard.no_trend_data, billing_desk.discount_percent, landing.no_credit_card, common.saved/day/type/prev, and the labs/prescriptions/patient_file PDF-download-failure genitive forms. None block the gate; a qualified Albanian medical translator should confirm before production.
+
+**Carried forward to cycle 4:** nonce-based CSP (remove 'unsafe-inline' scripts); composite tenant FKs (defense-in-depth on child tables); retire database/schema.sql tree after production converges; credential rotation + staged RLS rollout (production access); SOAP amendment_reason/superseded_by metadata policy; lab deleteOrder should respect the validation lock; i18n fallback-literal removal (798 call sites) once terminology is reviewed; E2E for booking cancel + lab validate flows; performance baselining.
+
+---
+
+## 10. Cycle 4 Status (2026-12-21, fourth swarm)
+
+| Workstream | Agent | Result |
+|------------|-------|--------|
+| Tenant scoping on child tables + DB cross-tenant rejection | db-hard-agent (+ lead rewrite) | Done — tenant_id + simple FK + `enforce_child_tenant_match` trigger on 4 child tables; migration rewritten Prisma-compatible (composite FKs caused permanent drift); **real cross-tenant vulns fixed in payment-plan.service.ts**; trigger verified live |
+| Nonce-based CSP | csp-agent | Done — per-request nonce, 'unsafe-inline' gone from script-src, prod+dev verified; manual browser check advised for Google Sign-In / Jitsi |
+| Lab delete lock + SOAP audit de-dup | lab-fixes-agent | Done — deleteOrder blocked while validated; interceptor no longer double-audits soap sign/amend |
+| E2E booking-token + lab-validation flows | e2e2-agent | Done — 11 DB-free tests on the real AppModule + guard chain; e2e made deterministic (--runInBand) |
+| RLS rollout runbook + credential rotation + restore drill | runbook-agent | Done — docs/RLS_ROLLOUT.md, docs/CREDENTIAL_ROTATION.md, scripts/rls-rollout.sh, scripts/restore-drill.sh (execution still needs production access) |
+| i18n fallback-literal inventory | fallback-inv-agent | Done — 798 fallbacks classified: 97 DIFFERS (review candidates), 0 missing; feeds terminology review before removal |
+| deploy.sh + CI migrations as owner role | lead | Done — DDL survives the RLS role cutover |
+
+**Integration verification (lead):** backend build clean; **612/612 unit tests** (51 suites); e2e **23/23** (--runInBand); fresh-DB **16-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; tenant-match trigger verified live on PostgreSQL 16; i18n --strict exit 0; fallback checker exit 0; frontend production build clean; CI YAML + shell scripts validated.
+
+**Key integrator correction:** the composite-FK migration draft broke the zero-drift property (Prisma cannot represent composite FKs). Rewritten as simple tenant FK + trigger — same DB-level cross-tenant rejection, no drift. This is why the fresh-DB drift gate is run every cycle.
+
+**Carried forward to cycle 5:** human review of the 97 DIFFERS i18n fallbacks + the ~12 flagged Albanian medical terms, THEN remove inline fallbacks; retire database/schema.sql tree after production converges on Prisma migrations; credential rotation + staged RLS rollout + restore drill (production access); SOAP amendment_reason/superseded_by metadata policy; medication catalog + medication-request workflow; billing refunds / price lists / balances; performance baselining (k6); PrescribeAudit composite-FK candidate (has tenant_id, no composite FK yet).
+
+---
+
+## 11. Cycle 5 Status (2026-12-21, fifth swarm — two agents hit provider quota mid-flight; lead completed their work)
+
+| Workstream | Agent | Result |
+|------------|-------|--------|
+| Medication catalog + prescription integration + prescription_audits FK | med-catalog-agent (died at final typecheck; lead verified) | Done — Medication model + module + migration 20261221700000; prescription medication_id link; safety matching extended |
+| Billing refunds / balances / aging / price list | billing2-agent (first attempt died pre-write; lead finished specs) | Done — refund MVP + balances + aging + price list; no schema change; 24/24 specs |
+| i18n inline-fallback removal | i18n-codemod-agent (died building scanner; lead built it) | Done — codemod stripped 659 fallbacks / 64 files; 2 dynamic lines restored + codemod hardened; build + strict gate green |
+| SOAP amendment metadata (trigger refinement) | soap-meta-agent | Done — metadata-only updates allowed on SIGNED; clinical content still immutable; 4/4 live trigger tests |
+| Retire legacy database/ tree | db-retire-agent | Done — schema.sql/seed.sql/migrations deleted; seed re-pointed to Prisma/TS seeder; docs updated |
+| Public booking tenant validation (SEC-09 completion) | booking-tenant-agent | Done — tenant exists+active check on all public routes; generic 404 (no leak); 45/45 booking tests |
+
+**Integration verification (lead):** backend build clean; **662/662 unit tests** (53 suites); e2e **23/23** (booking e2e mock fixed for the new tenant validation); fresh-DB **18-migration chain zero drift / zero orphans**; RLS isolation **12/12**; immutability triggers **7/7**; SOAP-metadata trigger **4/4 live**; i18n --strict exit 0; frontend production build clean.
+
+**Carried forward to cycle 6:** human review of the ~12 Albanian medical terms + the 21 remaining DIFFERS i18n fallbacks (multi-line/JSX-apostrophe lines needing an AST pass, e.g. ts-morph); credential rotation + staged RLS rollout + restore drill (production access); port demo clinical data to the TS seeder (or confirm the gap is acceptable); medication dispensing/pharmacy workflow + medication history; partial refunds + a dedicated InvoiceStatus.REFUNDED; performance baselining (k6); FHIR R4 interoperability layer; specialty templates (dentistry odontogram first); duplicate-patient detection/merge; telemedicine/imaging metadata-only honesty labeling in UI.

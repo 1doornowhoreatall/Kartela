@@ -6,9 +6,12 @@ Multi-tenant healthcare EMR platform for Albanian clinics. NestJS REST API + Nex
 
 | Layer | Technology |
 |-------|------------|
-| Backend | NestJS 10, Prisma 7.8, PostgreSQL 16 |
-| Frontend | Next.js 15, React 19, Tailwind CSS |
+| Backend | NestJS 11, Prisma 7.8, PostgreSQL 16 (RLS) |
+| Frontend | Next.js 16, React 19, Tailwind CSS, i18next (sq/en) |
 | Infra | Docker Compose, Caddy (prod), K8s manifests (EKS) |
+
+> **Healthcare software.** Treat all data as PHI. Security audit + remediation status:
+> `audit-reports/phase0-2026-12/` (start with `00-CONSOLIDATED-PLAN.md`).
 
 ## Prerequisites
 
@@ -38,12 +41,26 @@ Multi-tenant healthcare EMR platform for Albanian clinics. NestJS REST API + Nex
 
 3. **Initialize the database**
 
+   The Prisma migration chain (`prisma/migrations/`) is the single source of truth and is
+   reproducible from an empty database (verified: fresh `migrate deploy` + zero schema drift).
+
    ```bash
-   psql $DATABASE_URL -f database/schema.sql
-   psql $DATABASE_URL -f database/seed.sql   # optional demo data
+   npx prisma migrate deploy          # applies all migrations (schema + RLS + immutability triggers)
+   npm run prisma:generate            # generate the Prisma client
    ```
 
-   **Upgrading an existing database?** Run `database/migrations/001_auth_rls_and_password_reset.sql`.
+   > The legacy `database/schema.sql` + `database/migrations/` + `database/seed.sql` tree was
+   > **removed in cycle 5** (2026-12-21). `npx prisma migrate deploy` is the single path;
+   > deleted files remain recoverable from git history. See `database/DEPRECATED.md` and
+   > `audit-reports/phase0-2026-12/02-database.md`.
+
+   **Row-Level Security:** migration `20261221200000_enforce_rls_tenant_isolation` enables RLS on
+   all tenant tables. For it to take effect the app must connect as a **non-superuser** role —
+   create it with `psql "$DATABASE_URL" -f prisma/rls_app_role.sql` and follow the staged rollout
+   in `audit-reports/phase0-2026-12/03-security.md` §5.
+
+   **Demo data (development only — never production):** `npm run seed`. Demo accounts use a fixed
+   password and must be rotated/removed before any real use.
 
 4. **Run**
 
@@ -52,18 +69,11 @@ Multi-tenant healthcare EMR platform for Albanian clinics. NestJS REST API + Nex
    npm run dev:frontend   # http://localhost:3000
    ```
 
-   Demo logins (after `npm run seed`, password for all: `Password123!`):
-
-   | Role | Email |
-   |------|-------|
-   | Super Admin | `superadmin@kartela.al` |
-   | Clinic Owner | `clinic_owner@kartela.al` |
-   | Doctor | `doctor@kartela.al` |
-   | Nurse | `nurse@kartela.al` |
-   | Receptionist | `receptionist@kartela.al` |
-   | Lab Staff | `lab@kartela.al` |
-   | Accountant | `accountant@kartela.al` |
-   | Patient | `patient@kartela.al` |
+   > ⚠️ **Development only.** After `npm run seed`, demo logins exist for each role
+   > (`superadmin@`, `clinic_owner@`, `doctor@`, `nurse@`, `receptionist@`, `lab@`,
+   > `accountant@`, `patient@` — all `@kartela.al`) with a shared placeholder password.
+   > **Never use these in production**; rotate or remove seeded accounts before going live
+   > (see `audit-reports/phase0-2026-12/03-security.md` SEC-04).
 
 ## Docker Compose
 
@@ -119,17 +129,21 @@ The `deploy.sh` script will:
 | `npm run db:seed` | Load demo seed data via psql |
 | `npm run seed` | Seed demo accounts via Prisma |
 | `npm run deploy` | Run production deploy script |
+| `npm run test:e2e` | Playwright e2e (smoke) |
+| `bash scripts/test-rls.sh` | RLS tenant-isolation + immutability suite (needs `SUPERUSER_URL`) |
+| `node scripts/check-i18n.mjs` | en/sq locale parity + missing-key gate |
 
 ## Project layout
 
 ```
 backend/     NestJS API modules (auth, patients, EMR, labs, billing, …)
-frontend/    Next.js App Router dashboard
-prisma/      Prisma schema (client output → backend/node_modules)
-database/    SQL schema + seed (canonical DDL with RLS)
+frontend/    Next.js App Router dashboard (sq/en i18n)
+prisma/      Prisma schema + migrations (single source of truth) + rls_app_role.sql
+tests/rls/   RLS tenant-isolation + immutability trigger test SQL
+audit-reports/  Phase 0 audit + remediation reports (start: phase0-2026-12/00-CONSOLIDATED-PLAN.md)
+database/    DEPRECATED.md marker only (legacy SQL tree removed in cycle 5)
 docker/      Dockerfiles and Caddy config
-scripts/     VPS setup, backup, and deployment scripts
-k8s/         EKS deployment manifests
+scripts/     VPS setup, backup, deployment, RLS test runner
 docs/        Architecture, API design, product specs, deployment guides
 ```
 
@@ -150,6 +164,8 @@ Production Albanian integrations (DPT fiscalization, AKSHI PKI) ship as **stubs*
 
 ## Documentation
 
+- [Phase 0 consolidated plan](audit-reports/phase0-2026-12/00-CONSOLIDATED-PLAN.md) — current state, roadmap, risk register
+- [Security audit](audit-reports/phase0-2026-12/03-security.md) — findings + RLS production rollout gates
 - [Production Readiness Audit](PRODUCTION_READINESS.md)
 - [Architecture](docs/architecture.md)
 - [Product specs](docs/product_specs.md)

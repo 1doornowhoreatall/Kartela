@@ -5,6 +5,7 @@ import { LabPdfService } from './lab-pdf.service.js';
 import { CreateLabOrderDto } from './dto/create-lab-order.dto.js';
 import { UpdateLabOrderDto } from './dto/update-lab-order.dto.js';
 import { CreateLabResultDto } from './dto/create-lab-result.dto.js';
+import { ReopenLabResultDto } from './dto/reopen-lab-result.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
@@ -109,5 +110,26 @@ export class LabController {
     @Body() dto: CreateLabResultDto,
   ) {
     return this.labService.updateResult(tenantId, id, resultId, dto);
+  }
+
+  @Post('results/:id/validate')
+  @Roles(UserRole.LABORATORY_STAFF, UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  async validateResult(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.labService.validateResult(tenantId, id, userId);
+  }
+
+  @Post('results/:id/reopen')
+  @Roles(UserRole.LABORATORY_STAFF, UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  async reopenResult(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: ReopenLabResultDto,
+  ) {
+    return this.labService.reopenResult(tenantId, id, userId, dto.reason);
   }
 }

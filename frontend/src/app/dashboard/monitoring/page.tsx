@@ -1,6 +1,9 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { Activity, Database, Server, AlertTriangle, Clock, HardDrive, Cpu, MemoryStick } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import '@/lib/i18n';
+import apiClient from '@/lib/api-client';
 
 interface Metrics {
   database: { connection_count: number; avg_query_time_ms: number; slow_queries: number; db_size_mb: number; table_counts: Record<string, number>; };
@@ -9,17 +12,16 @@ interface Metrics {
 }
 
 export default function MonitoringPage() {
+  const { t } = useTranslation();
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     const load = () => {
-      fetch('/api/v1/monitoring/metrics', {
-        headers: { 'x-tenant-id': localStorage.getItem('tenant_id') || '' },
-      })
-        .then(r => r.json())
-        .then(d => { setMetrics(d); setLoading(false); })
-        .catch(() => setLoading(false));
+      apiClient.get('/monitoring/metrics')
+        .then(res => { setMetrics(res.data); setError(false); setLoading(false); })
+        .catch(() => { setError(true); setLoading(false); });
     };
     load();
     const interval = setInterval(load, 30000); // Refresh every 30s
@@ -27,7 +29,7 @@ export default function MonitoringPage() {
   }, []);
 
   if (loading) return <div className="flex justify-center p-10"><Activity className="w-8 h-8 animate-spin text-blue-600" /></div>;
-  if (!metrics) return <p className="p-6 text-red-600">Gabim gjatë ngarkimit</p>;
+  if (!metrics) return <p className="p-6 text-red-600">{t('common.load_error')}</p>;
 
   const uptime = formatUptime(metrics.application.uptime_seconds);
 

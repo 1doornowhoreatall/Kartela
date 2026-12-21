@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, Logger, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { DocumentCategory } from '@prisma/client';
+import { assertPlanLimit } from '../../common/utils/plan-limits.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
@@ -69,6 +70,23 @@ export class DocumentService {
       where: { id: patientId, tenant_id: tenantId },
     });
     if (!patient) throw new NotFoundException('Patient not found');
+
+    // Enforce the tenant's plan storage limit (max_storage_mb), mirroring the
+    // max_users/max_patients enforcement via assertPlanLimit. size_bytes is
+    // stored per document, so sum them and reject an upload whose projected
+    // total would exceed the plan limit (checked before any disk write).
+    const storageAgg = await this.prisma.client.document.aggregate({
+      where: { tenant_id: tenantId },
+      _sum: { size_bytes: true },
+    });
+    const currentStorageMb = Number(storageAgg._sum.size_bytes ?? 0) / (1024 * 1024);
+    await assertPlanLimit(
+      this.prisma,
+      tenantId,
+      'max_storage_mb',
+      currentStorageMb,
+      file.size / (1024 * 1024),
+    );
 
     const ext = path.extname(file.originalname);
     const storedName = `${crypto.randomUUID()}${ext}`;

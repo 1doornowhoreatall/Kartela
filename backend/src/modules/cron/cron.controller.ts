@@ -1,5 +1,6 @@
-import { Controller, Post, HttpCode, HttpStatus, Headers, UnauthorizedException, Logger } from '@nestjs/common';
+import { Controller, Post, HttpCode, HttpStatus, Headers, Query, UnauthorizedException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { timingSafeEqual } from 'node:crypto';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { AppointmentReminderService } from '../appointment/appointment-reminder.service.js';
 import { AuditRetentionService } from '../audit/audit-retention.service.js';
@@ -14,7 +15,7 @@ import { RecallService } from '../recall/recall.service.js';
 @Controller('cron')
 export class CronController {
   private readonly logger = new Logger(CronController.name);
-  private readonly cronSecret: string;
+  private readonly cronSecret: string | null;
 
   constructor(
     private readonly configService: ConfigService,
@@ -22,11 +23,23 @@ export class CronController {
     private readonly retentionService: AuditRetentionService,
     private readonly recallService: RecallService,
   ) {
-    this.cronSecret = this.configService.get<string>('CRON_SECRET', 'internal-cron-secret');
+    // FIXED 2026-12-21 (Phase 0 security): no weak built-in fallback secret.
+    // If CRON_SECRET is unset (or left at the historical default), cron
+    // endpoints fail closed with 401 instead of accepting a guessable secret.
+    const configured = this.configService.get<string>('CRON_SECRET', '');
+    this.cronSecret = configured && configured !== 'internal-cron-secret' ? configured : null;
+    if (!this.cronSecret) {
+      this.logger.warn('CRON_SECRET is not configured — cron endpoints are disabled (fail closed)');
+    }
   }
 
   private verifySecret(signature?: string) {
-    if (!signature || signature !== this.cronSecret) {
+    if (!this.cronSecret || !signature) {
+      throw new UnauthorizedException('Invalid cron secret');
+    }
+    const a = Buffer.from(signature);
+    const b = Buffer.from(this.cronSecret);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
       throw new UnauthorizedException('Invalid cron secret');
     }
   }
@@ -46,11 +59,13 @@ export class CronController {
   @HttpCode(HttpStatus.OK)
   async triggerAuditPurge(
     @Headers('x-cron-secret') secret?: string,
-    // Body parsed manually for flexibility
+    @Query('retention_days') retentionDays?: string,
   ) {
     this.verifySecret(secret);
     this.logger.log('Cron: audit log purge triggered');
-    const result = await this.retentionService.purgeOldLogs();
+    // Optional override mirrors the previous /audit/retention/purge?retention_days= param.
+    const days = retentionDays && /^\d+$/.test(retentionDays) ? parseInt(retentionDays, 10) : undefined;
+    const result = await this.retentionService.purgeOldLogs(days);
     return { status: 'ok', result };
   }
 

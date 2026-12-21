@@ -34,6 +34,15 @@ export class CreateBookingDto {
 }
 
 export class CancelBookingDto {
+  /**
+   * HMAC-signed ownership token issued by POST /booking on successful creation.
+   * Required: without it, cancellation is rejected (SEC-09).
+   */
+  @IsString()
+  @MinLength(10)
+  @MaxLength(4096)
+  cancel_token!: string;
+
   @IsOptional()
   @IsString()
   reason?: string;

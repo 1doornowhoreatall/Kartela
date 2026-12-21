@@ -260,7 +260,10 @@ describe('SubscriptionService', () => {
       });
     });
 
-    it('defaults tenant plan to FREE when a paid plan name is not supported by the tenant enum', async () => {
+    // Behavior change: resolveSubscriptionPlan now defaults tenants with an
+    // unsupported plan name to PRO (paid), not FREE, so paying tenants are not
+    // silently downgraded when a plan name is missing from the tenant enum.
+    it('defaults tenant plan to PRO when a paid plan name is not supported by the tenant enum', async () => {
       mockPrismaClient.subscription.findFirst.mockResolvedValueOnce(mockSubscription);
       mockPrismaClient.subscriptionPayment.findFirst.mockResolvedValue(mockPayment);
       mockPokpay.getOrder.mockResolvedValue({ id: 'order-123', status: 'PAID', amount: 2500, currency: 'ALL' });
@@ -270,7 +273,7 @@ describe('SubscriptionService', () => {
 
       expect(mockPrismaClient.tenant.update).toHaveBeenCalledWith({
         where: { id: tenantId },
-        data: { subscription_plan: SubscriptionPlan.FREE },
+        data: { subscription_plan: SubscriptionPlan.PRO },
       });
     });
 

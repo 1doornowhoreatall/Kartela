@@ -130,7 +130,7 @@ export default function SettingsPage() {
  <PageHeader
  title={t('settings.title')}
  description={t('settings.subtitle')}
- eyebrow={t('settings.workspace_controls', 'Workspace controls')}
+ eyebrow={t('settings.workspace_controls')}
  />
 
  {error && (
@@ -159,16 +159,16 @@ export default function SettingsPage() {
    }>
     <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white mb-1">
      <Printer className="h-4 w-4 text-sky-600" />
-     {t('settings.printer_title', 'Printer Settings')}
+     {t('settings.printer_title')}
     </h2>
     <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-     {t('settings.printer_subtitle', 'Select the default paper format for receipts and invoices')}
+     {t('settings.printer_subtitle')}
     </p>
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
      {[
-      { key: 'A4', label: 'A4', description: t('settings.paper_a4_desc', 'Full-size invoice (default)') },
-      { key: 'A5', label: 'A5', description: t('settings.paper_a5_desc', 'Compact format for smaller printers') },
-      { key: 'THERMAL_80MM', label: 'Thermal 80mm', description: t('settings.paper_thermal_desc', 'Receipt-style for thermal printers') },
+      { key: 'A4', label: 'A4', description: t('settings.paper_a4_desc') },
+      { key: 'A5', label: 'A5', description: t('settings.paper_a5_desc') },
+      { key: 'THERMAL_80MM', label: 'Thermal 80mm', description: t('settings.paper_thermal_desc') },
      ].map((option) => {
       const isSelected = tenant.preferred_paper === option.key;
       return (
@@ -181,7 +181,7 @@ export default function SettingsPage() {
           setTenant((prev: any) => ({ ...prev, preferred_paper: option.key }));
           setSectionState('printer', { saving: false, saved: true });
          } catch (err: any) {
-          setSectionState('printer', { saving: false, error: err.response?.data?.message || t('settings.save_failed', 'Ruajtja dështoi') });
+          setSectionState('printer', { saving: false, error: err.response?.data?.message || t('settings.save_failed') });
          }
         }}
         className={`
@@ -230,7 +230,7 @@ export default function SettingsPage() {
  {sectionSaved.password && !sectionSaving.password && (
    <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
      <CheckCircle className="h-3.5 w-3.5" />
-     {t('common.saved', 'U ruajt')}
+     {t('common.saved')}
    </span>
  )}
  </div>
@@ -251,7 +251,7 @@ export default function SettingsPage() {
  {sectionSaved.mfa && !sectionSaving.mfa && (
    <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 self-center">
      <CheckCircle className="h-3.5 w-3.5" />
-     {t('common.saved', 'U ruajt')}
+     {t('common.saved')}
    </span>
  )}
  </div>
@@ -328,13 +328,13 @@ function SectionSaveIndicator({ section, saving, saved, errorMsg }: { section: s
    {saved && !saving && (
     <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
      <CheckCircle className="h-3.5 w-3.5" />
-     {t('common.saved', 'U ruajt')}
+     {t('common.saved')}
     </span>
    )}
    {saving && (
     <span className="inline-flex items-center gap-1 text-xs text-sky-500">
      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-     {t('common.saving', 'Duke ruajtur...')}
+     {t('common.saving')}
     </span>
    )}
    {errorMsg && !saving && (

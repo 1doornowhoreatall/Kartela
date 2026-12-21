@@ -4,6 +4,7 @@ import { EmrService } from './emr.service.js';
 import { EmrPdfService } from './emr-pdf.service.js';
 import { CreateSoapDto } from './dto/create-soap.dto.js';
 import { UpdateSoapDto } from './dto/update-soap.dto.js';
+import { AmendSoapDto } from './dto/amend-soap.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
@@ -76,6 +77,44 @@ export class EmrController {
     @Body() dto: UpdateSoapDto,
   ) {
     return this.emrService.updateSoap(tenantId, id, dto);
+  }
+
+  /**
+   * Sign (finalize) a DRAFT SOAP note. Mirrors the prescription finalize flow:
+   * the note becomes immutable (status='SIGNED'); corrections require an amendment.
+   */
+  @Post('soap/:id/sign')
+  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  async signSoap(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.emrService.signSoap(tenantId, id, userId);
+  }
+
+  /**
+   * File an append-only amendment against a SOAP note. Changed diagnoses are
+   * inserted as NEW diagnosis rows; prior rows and the signed note are untouched.
+   */
+  @Post('soap/:id/amendments')
+  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  async amendSoap(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: AmendSoapDto,
+  ) {
+    return this.emrService.amendSoap(tenantId, id, userId, dto);
+  }
+
+  @Get('soap/:id/amendments')
+  @Roles(UserRole.DOCTOR, UserRole.NURSE, UserRole.CLINIC_OWNER, UserRole.PATIENT)
+  async findSoapAmendments(
+    @CurrentUser() user: any,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.emrService.findSoapAmendments(user.tenant_id, id, user);
   }
 
   @Delete('soap/:id')

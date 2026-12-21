@@ -1,9 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { LabService } from './lab.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { CreateLabOrderDto } from './dto/create-lab-order.dto.js';
 import { CreateLabResultDto } from './dto/create-lab-result.dto.js';
+import { NotificationService } from '../notification/notification.service.js';
+import { EmailService } from '../email/email.service.js';
+import { AuditService } from '../audit/audit.service.js';
 
 describe('LabService', () => {
   let service: LabService;
@@ -52,21 +55,38 @@ describe('LabService', () => {
           findMany: jest.fn(),
           count: jest.fn(),
           update: jest.fn(),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           delete: jest.fn(),
+          deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         labResult: {
           create: jest.fn(),
           findFirst: jest.fn(),
+          findFirstOrThrow: jest.fn(),
           count: jest.fn(),
           update: jest.fn(),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           deleteMany: jest.fn(),
+        },
+        auditLog: {
+          // No validation audit entries by default => results are editable.
+          findMany: jest.fn().mockResolvedValue([]),
         },
         patient: {
           findFirst: jest.fn(),
+          findUnique: jest.fn().mockResolvedValue({ full_name: 'John Doe' }),
         },
         appointment: {
           findFirst: jest.fn(),
         },
+        user: {
+          findUnique: jest.fn().mockResolvedValue({ email: 'dr.jane@clinic.al', first_name: 'Dr. Jane', last_name: 'Smith' }),
+        },
+        tenant: {
+          findUnique: jest.fn().mockResolvedValue({ name: 'Klinika Test' }),
+        },
+        // Transactions receive an array of already-built query promises; run them.
+        $transaction: jest.fn(async (ops: any) => (Array.isArray(ops) ? Promise.all(ops) : ops(mockPrisma.client))),
       },
     };
 
@@ -74,6 +94,9 @@ describe('LabService', () => {
       providers: [
         LabService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationService, useValue: { create: jest.fn().mockResolvedValue(undefined) } },
+        { provide: EmailService, useValue: { sendLabResultEmail: jest.fn().mockResolvedValue(undefined) } },
+        { provide: AuditService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
       ],
     }).compile();
 
@@ -183,8 +206,9 @@ describe('LabService', () => {
 
       await service.createResult(tenantId, orderId, dto);
 
-      expect(mockPrisma.client.labOrder.update).toHaveBeenCalledWith({
-        where: { id: orderId },
+      // Auto-transition writes via updateMany with the tenant predicate.
+      expect(mockPrisma.client.labOrder.updateMany).toHaveBeenCalledWith({
+        where: { id: orderId, tenant_id: tenantId },
         data: { status: 'PROCESSING' },
       });
     });
@@ -200,7 +224,7 @@ describe('LabService', () => {
 
       await service.createResult(tenantId, orderId, dto);
 
-      expect(mockPrisma.client.labOrder.update).not.toHaveBeenCalled();
+      expect(mockPrisma.client.labOrder.updateMany).not.toHaveBeenCalled();
     });
   });
 
@@ -208,9 +232,10 @@ describe('LabService', () => {
     it('should update result', async () => {
       mockPrisma.client.labOrder.findFirst.mockResolvedValue(mockOrder);
       mockPrisma.client.labResult.findFirst.mockResolvedValue(mockResult);
-      mockPrisma.client.labResult.update.mockResolvedValue(mockResult);
+      mockPrisma.client.labResult.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.client.labResult.findFirstOrThrow.mockResolvedValue(mockResult);
       mockPrisma.client.labResult.count.mockResolvedValue(0);
-      mockPrisma.client.labOrder.update.mockResolvedValue({ ...mockOrder, status: 'COMPLETED' });
+      mockPrisma.client.labOrder.updateMany.mockResolvedValue({ count: 1 });
 
       const dto: CreateLabResultDto = {
         test_name: 'CBC',
@@ -221,14 +246,18 @@ describe('LabService', () => {
       const result = await service.updateResult(tenantId, orderId, resultId, dto);
 
       expect(result).toEqual(mockResult);
+      expect(mockPrisma.client.labResult.updateMany).toHaveBeenCalledWith({
+        where: { id: resultId, lab_order_id: orderId, tenant_id: tenantId },
+        data: expect.objectContaining({ value: '13.0', unit: 'g/dL' }),
+      });
     });
 
     it('should mark order COMPLETED when all results entered', async () => {
       mockPrisma.client.labOrder.findFirst.mockResolvedValue(mockOrder);
       mockPrisma.client.labResult.findFirst.mockResolvedValue(mockResult);
-      mockPrisma.client.labResult.update.mockResolvedValue(mockResult);
+      mockPrisma.client.labResult.findFirstOrThrow.mockResolvedValue(mockResult);
       mockPrisma.client.labResult.count.mockResolvedValue(0);
-      mockPrisma.client.labOrder.update.mockResolvedValue({ ...mockOrder, status: 'COMPLETED' });
+      mockPrisma.client.labOrder.updateMany.mockResolvedValue({ count: 1 });
 
       const dto: CreateLabResultDto = {
         test_name: 'CBC',
@@ -237,7 +266,8 @@ describe('LabService', () => {
 
       await service.updateResult(tenantId, orderId, resultId, dto);
 
-      const lastUpdateCall = mockPrisma.client.labOrder.update.mock.calls[mockPrisma.client.labOrder.update.mock.calls.length - 1];
+      const lastUpdateCall = mockPrisma.client.labOrder.updateMany.mock.calls[mockPrisma.client.labOrder.updateMany.mock.calls.length - 1];
+      expect(lastUpdateCall[0].where).toEqual({ id: orderId, tenant_id: tenantId });
       expect(lastUpdateCall[0].data.status).toBe('COMPLETED');
     });
 
@@ -250,9 +280,9 @@ describe('LabService', () => {
         ],
       });
       mockPrisma.client.labResult.findFirst.mockResolvedValue(mockResult);
-      mockPrisma.client.labResult.update.mockResolvedValue(mockResult);
+      mockPrisma.client.labResult.findFirstOrThrow.mockResolvedValue(mockResult);
       mockPrisma.client.labResult.count.mockResolvedValue(1);
-      mockPrisma.client.labOrder.update.mockResolvedValue({ ...mockOrder, status: 'PROCESSING' });
+      mockPrisma.client.labOrder.updateMany.mockResolvedValue({ count: 1 });
 
       const dto: CreateLabResultDto = {
         test_name: 'CBC',
@@ -261,7 +291,7 @@ describe('LabService', () => {
 
       await service.updateResult(tenantId, orderId, resultId, dto);
 
-      const lastUpdateCall = mockPrisma.client.labOrder.update.mock.calls[mockPrisma.client.labOrder.update.mock.calls.length - 1];
+      const lastUpdateCall = mockPrisma.client.labOrder.updateMany.mock.calls[mockPrisma.client.labOrder.updateMany.mock.calls.length - 1];
       expect(lastUpdateCall[0].data.status).toBe('PROCESSING');
     });
 
@@ -282,19 +312,73 @@ describe('LabService', () => {
     it('should delete order and results', async () => {
       mockPrisma.client.labOrder.findFirst.mockResolvedValue(mockOrder);
       mockPrisma.client.labResult.deleteMany.mockResolvedValue({ count: 1 });
-      mockPrisma.client.labOrder.delete.mockResolvedValue(mockOrder);
+      mockPrisma.client.labOrder.deleteMany.mockResolvedValue({ count: 1 });
 
       const result = await service.deleteOrder(tenantId, orderId);
 
-      expect(result).toEqual(mockOrder);
-      expect(mockPrisma.client.labResult.deleteMany).toHaveBeenCalledWith({ where: { lab_order_id: orderId } });
-      expect(mockPrisma.client.labOrder.delete).toHaveBeenCalledWith({ where: { id: orderId } });
+      // Order + results are removed inside one tenant-scoped transaction.
+      expect(mockPrisma.client.$transaction).toHaveBeenCalled();
+      expect(mockPrisma.client.labResult.deleteMany).toHaveBeenCalledWith({
+        where: { lab_order_id: orderId, tenant_id: tenantId },
+      });
+      expect(mockPrisma.client.labOrder.deleteMany).toHaveBeenCalledWith({
+        where: { id: orderId, tenant_id: tenantId },
+      });
+      expect(result).toEqual({ success: true });
     });
 
     it('should throw NotFoundException for invalid id', async () => {
       mockPrisma.client.labOrder.findFirst.mockResolvedValue(null);
 
       await expect(service.deleteOrder(tenantId, 'nonexistent-id')).rejects.toThrow(NotFoundException);
+    });
+
+    it('rejects order deletion when any result is validated (validation lock)', async () => {
+      mockPrisma.client.labOrder.findFirst.mockResolvedValue({
+        ...mockOrder,
+        results: [
+          { id: resultId, test_name: 'CBC', value: '12.5', validated_at: new Date(), validated_by: 'user-uuid-validator' },
+          { id: 'result-uuid-2', test_name: 'Lipid Panel', value: 'PENDING', validated_at: null },
+        ],
+      });
+
+      await expect(service.deleteOrder(tenantId, orderId)).rejects.toThrow(ConflictException);
+      // Nothing is destroyed: no transaction is started.
+      expect(mockPrisma.client.$transaction).not.toHaveBeenCalled();
+      expect(mockPrisma.client.labResult.deleteMany).not.toHaveBeenCalled();
+      expect(mockPrisma.client.labOrder.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('lists the validated results and guides to the reopen endpoint in the error', async () => {
+      mockPrisma.client.labOrder.findFirst.mockResolvedValue({
+        ...mockOrder,
+        results: [
+          { id: resultId, test_name: 'CBC', value: '12.5', validated_at: new Date() },
+        ],
+      });
+
+      await expect(service.deleteOrder(tenantId, orderId)).rejects.toThrow(
+        new RegExp(`${resultId} \\(CBC\\)`),
+      );
+      await expect(service.deleteOrder(tenantId, orderId)).rejects.toThrow(/\/labs\/results\/:id\/reopen/);
+    });
+
+    it('keeps orders without validated results deletable', async () => {
+      mockPrisma.client.labOrder.findFirst.mockResolvedValue({
+        ...mockOrder,
+        results: [
+          { id: resultId, test_name: 'CBC', value: '12.5', validated_at: null },
+          { id: 'result-uuid-2', test_name: 'Lipid Panel', value: 'PENDING', validated_at: null },
+        ],
+      });
+
+      const result = await service.deleteOrder(tenantId, orderId);
+
+      expect(result).toEqual({ success: true });
+      expect(mockPrisma.client.$transaction).toHaveBeenCalled();
+      expect(mockPrisma.client.labResult.deleteMany).toHaveBeenCalledWith({
+        where: { lab_order_id: orderId, tenant_id: tenantId },
+      });
     });
   });
 });

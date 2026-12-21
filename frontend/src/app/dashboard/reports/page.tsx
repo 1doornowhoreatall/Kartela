@@ -73,7 +73,7 @@ export default function ReportsPage() {
  <PageHeader
  title={t('reports.title')}
  description={t('reports.subtitle')}
- eyebrow={t('reports.executive_overview', 'Executive overview')}
+ eyebrow={t('reports.executive_overview')}
  />
 
  {error && (

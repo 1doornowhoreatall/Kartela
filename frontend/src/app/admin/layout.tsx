@@ -20,8 +20,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { label: t('admin.users.users'), href: '/admin/users', icon: Users },
     { label: t('admin.subscriptions.subscriptions'), href: '/admin/subscriptions', icon: CreditCard },
     { label: t('admin.plans.subscription_plans'), href: '/admin/plans', icon: Layers },
-    { label: t('admin.blog.title', 'Blog'), href: '/admin/blog', icon: FileText },
-    { label: t('admin.help.title', 'Help'), href: '/admin/help', icon: HelpCircle },
+    { label: t('admin.blog.title'), href: '/admin/blog', icon: FileText },
+    { label: t('admin.help.title'), href: '/admin/help', icon: HelpCircle },
     { label: t('admin.audit.audit_logs'), href: '/admin/audit', icon: ScrollText },
   ];
 

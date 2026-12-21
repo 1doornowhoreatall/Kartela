@@ -554,7 +554,7 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
  <Activity className="w-4 h-4 text-sky-500" />
  {t('soap.vitals_entry')}
  </h2>
- <SectionSaveButton section="vitals" label={t('common.save', 'Save')} />
+ <SectionSaveButton section="vitals" label={t('common.save')} />
  </div>
  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
  <div>
@@ -656,7 +656,7 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
  <FileText className="w-4 h-4 text-sky-500" />
  {t('patient_file.soap_editor')}
  </h2>
- <SectionSaveButton section="soap" label={t('common.save', 'Save')} />
+ <SectionSaveButton section="soap" label={t('common.save')} />
  </div>
 
  {/* Subjective */}
@@ -793,7 +793,7 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
  <Pill className="w-4 h-4 text-sky-500" />
  {t('soap.prescription_composer')}
  </h2>
- <SectionSaveButton section="prescriptions" label={t('common.save', 'Save')} />
+ <SectionSaveButton section="prescriptions" label={t('common.save')} />
  </div>
 
  {/* Medication drafting form */}
@@ -809,14 +809,14 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
  <div key={draft.id} className="grid grid-cols-1 gap-3 bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl border border-slate-100 sm:grid-cols-3">
  <div className="sm:col-span-3 flex items-center justify-between gap-3">
  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
- {t('common.add', 'Add')} {idx + 1}
+ {t('common.add')} {idx + 1}
  </p>
  <button
  type="button"
  onClick={() => handleRemovePrescriptionInsert(draft.id)}
  className="text-slate-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors"
- aria-label={t('soap.remove_medication', 'Remove medication')}
- title={t('soap.remove_medication', 'Remove medication')}
+ aria-label={t('soap.remove_medication')}
+ title={t('soap.remove_medication')}
  >
  <Trash2 className="w-4 h-4" />
  </button>
@@ -907,7 +907,7 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
  className="flex items-center gap-1.5 text-xs font-semibold px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-xl transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
  >
  <Plus className="w-3.5 h-3.5" />
- {t('common.add', 'Add')}
+ {t('common.add')}
  </button>
  <button
  type="button"
@@ -916,7 +916,7 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
  className="flex items-center gap-1.5 text-xs font-semibold px-4 py-2 bg-sky-500 hover:bg-sky-500 disabled:opacity-50 text-white rounded-xl transition-all shadow-sm"
  >
  <CheckCircle className="w-3.5 h-3.5" />
- {t('common.save', 'Save')}
+ {t('common.save')}
  </button>
  </div>
  </div>
@@ -955,8 +955,8 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
  type="button"
  onClick={() => handleRemoveMedication(idx)}
  className="text-red-500 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors"
- aria-label={t('soap.remove_medication', 'Remove medication')}
- title={t('soap.remove_medication', 'Remove medication')}
+ aria-label={t('soap.remove_medication')}
+ title={t('soap.remove_medication')}
  >
  <Trash2 className="w-4 h-4" />
  </button>

@@ -3,20 +3,60 @@ import type { NextRequest } from 'next/server';
 
 const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/gdpr', '/forgot-password', '/reset-password', '/verify-email'];
 
+// ── CSP with per-request nonce (audit finding FE-01, cycle 3 hardening) ──────────
+// 'unsafe-inline' has been removed from script-src. Next.js 16 reads the nonce from
+// the request's Content-Security-Policy header (see next/dist/server/app-render/
+// app-render.js → getScriptNonceFromHeader) and automatically applies it to every
+// script it injects (flight stream, required scripts, preloads, icon re-insertion).
+// style-src intentionally keeps 'unsafe-inline': inline styles are lower risk and
+// Next.js/Tailwind rely on them. Third-party script hosts keep their allowlists;
+// they are loaded as external <script src> elements, which 'self' + allowlist covers.
+function buildCsp(nonce: string): string {
+  return (
+    "default-src 'self'; " +
+    `script-src 'self' 'nonce-${nonce}' https://accounts.google.com https://static.cloudflareinsights.com https://meet.jit.si; ` +
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; " +
+    "img-src 'self' data: https://*.kartela.al https://*.googleusercontent.com https://accounts.google.com; " +
+    "connect-src 'self' http://localhost:4000 https://api.kartela.al https://accounts.google.com wss://*.jit.si; " +
+    "font-src 'self' https://fonts.gstatic.com; " +
+    "frame-src 'self' https://accounts.google.com https://meet.jit.si; " +
+    "object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+  );
+}
+
+// Attach the CSP response header so the browser receives it.
+function withCspHeader(response: NextResponse, nonce: string): NextResponse {
+  response.headers.set('Content-Security-Policy', buildCsp(nonce));
+  return response;
+}
+
 export function middleware(request: NextRequest) {
+  const nonce = crypto.randomUUID();
   const { pathname } = request.nextUrl;
+
+  // Next's server renderer extracts the nonce from the *request* Content-Security-
+  // Policy header, so forward the CSP on the request as well as the response.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('content-security-policy', buildCsp(nonce));
+
+  const next = () => withCspHeader(NextResponse.next({ request: { headers: requestHeaders } }), nonce);
+  const redirect = (url: URL) => {
+    const res = NextResponse.redirect(url);
+    res.headers.set('Content-Security-Policy', buildCsp(nonce));
+    return res;
+  };
 
   // Skip API routes, static files, and public paths
   if (pathname.startsWith('/api') || pathname.startsWith('/_next')) {
-    return NextResponse.next();
+    return next();
   }
 
   if (['.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.woff', '.woff2', '.ttf', '.eot', '.ico'].some((ext) => pathname.endsWith(ext))) {
-    return NextResponse.next();
+    return next();
   }
 
   if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'))) {
-    return NextResponse.next();
+    return next();
   }
 
   // Admin route protection (cookie-based session check only)
@@ -24,23 +64,23 @@ export function middleware(request: NextRequest) {
     const adminSession = request.cookies.get('adminSession')?.value;
 
     if (pathname === '/admin/login') {
-      return NextResponse.next();
+      return next();
     }
 
     if (!adminSession) {
-      return NextResponse.redirect(new URL('/admin/login', request.url));
+      return redirect(new URL('/admin/login', request.url));
     }
 
     try {
       const sessionData = JSON.parse(adminSession);
       if (!sessionData.isAuthenticated || !sessionData.platformAdmin) {
-        return NextResponse.redirect(new URL('/admin/login', request.url));
+        return redirect(new URL('/admin/login', request.url));
       }
     } catch {
-      return NextResponse.redirect(new URL('/admin/login', request.url));
+      return redirect(new URL('/admin/login', request.url));
     }
 
-    return NextResponse.next();
+    return next();
   }
 
   // Dashboard route protection: only check token existence (NO role decoding)
@@ -54,11 +94,11 @@ export function middleware(request: NextRequest) {
     if (!accessToken && !refreshToken) {
       const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('returnTo', pathname);
-      return NextResponse.redirect(loginUrl);
+      return redirect(loginUrl);
     }
   }
 
-  return NextResponse.next();
+  return next();
 }
 
 export const config = {

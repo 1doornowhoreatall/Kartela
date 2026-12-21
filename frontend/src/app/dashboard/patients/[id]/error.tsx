@@ -26,14 +26,14 @@ export default function PatientDetailError({
           <AlertTriangle className="w-8 h-8 text-red-500" />
         </div>
         <h1 className="text-xl font-bold text-slate-900 dark:text-white mb-2">
-          {t('errors.page_error', 'Page Error')}
+          {t('errors.page_error')}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-          {t('errors.something_wrong_loading', 'Something went wrong while loading this page.')}
+          {t('errors.something_wrong_loading')}
         </p>
         {error.digest && (
           <p className="text-xs font-mono text-slate-400 mb-6 bg-slate-50 dark:bg-slate-800 p-2 rounded-lg">
-            {t('errors.error_id', 'Error ID')}: {error.digest}
+            {t('errors.error_id')}: {error.digest}
           </p>
         )}
         <div className="flex items-center justify-center gap-3">
@@ -42,14 +42,14 @@ export default function PatientDetailError({
             className="inline-flex items-center gap-2 px-5 py-2.5 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
           >
             <RotateCcw className="w-4 h-4" />
-            {t('common.try_again', 'Try again')}
+            {t('common.try_again')}
           </button>
           <Link
             href="/dashboard/patients"
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-sm font-semibold transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            {t('nav.patients', 'Patients')}
+            {t('nav.patients')}
           </Link>
         </div>
       </div>

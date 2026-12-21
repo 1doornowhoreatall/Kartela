@@ -50,8 +50,12 @@ During CI/CD rollouts, migrations must run safely without causing downtime.
    ```bash
    npx prisma migrate deploy
    ```
-2. **PostgreSQL RLS Activator Trigger**:
-   Prisma doesn't natively configure Postgres RLS policies. Ensure the CI migration runner executes the RLS policy creation scripts located in [database/schema.sql](file:///c:/Users/fshah/OneDrive/Desktop/Kartela.al/database/schema.sql) after applying schemas.
+2. **PostgreSQL RLS activation**:
+   RLS is now part of the Prisma migration chain itself: migration
+   `20261221200000_enforce_rls_tenant_isolation` enables RLS on all tenant tables.
+   `npx prisma migrate deploy` is the single path — the legacy `database/schema.sql` RLS
+   scripts were removed in cycle 5 and must not be run. For RLS to take effect the app must
+   connect as a non-superuser role created via `prisma/rls_app_role.sql` (see README, Initialize the database).
 
 ### 2.2 Domain & DNS Configuration (Cloudflare)
 To protect patient data from DDoS and web threats:

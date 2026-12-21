@@ -93,10 +93,10 @@ export default function LabOrderDetailPage({
     try {
       setUpdatingStatus(true);
       await apiClient.patch(`/labs/orders/${order.id}`, { status: next.status });
-      toast.success(t('labs.status_update_success', 'Order status updated to {{status}}', { status: next.status.replace('_', ' ').toLowerCase() }));
+      toast.success(t('labs.status_update_success', { status: next.status.replace('_', ' ').toLowerCase() }));
       fetchOrder();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('labs.status_update_failed', 'Failed to update status'));
+      toast.error(err.response?.data?.message || t('labs.status_update_failed'));
     } finally {
       setUpdatingStatus(false);
     }
@@ -105,7 +105,7 @@ export default function LabOrderDetailPage({
   const handleAddResult = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newResult.test_name.trim() || !newResult.value.trim()) {
-      toast.error(t('labs.result_name_value_required', 'Test name and value are required'));
+      toast.error(t('labs.result_name_value_required'));
       return;
     }
 
@@ -118,12 +118,12 @@ export default function LabOrderDetailPage({
         reference_range: newResult.reference_range.trim() || undefined,
         is_abnormal: newResult.is_abnormal,
       });
-      toast.success(t('labs.result_add_success', 'Lab result added successfully'));
+      toast.success(t('labs.result_add_success'));
       setNewResult({ test_name: '', value: '', unit: '', reference_range: '', is_abnormal: false });
       setShowAddResult(false);
       fetchOrder();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('labs.result_add_failed', 'Failed to add result'));
+      toast.error(err.response?.data?.message || t('labs.result_add_failed'));
     } finally {
       setSubmittingResult(false);
     }
@@ -141,7 +141,7 @@ export default function LabOrderDetailPage({
 
   const handleSaveResult = async (resultId: string) => {
     if (!editValues.value.trim()) {
-      toast.error(t('labs.value_required', 'Value is required'));
+      toast.error(t('labs.value_required'));
       return;
     }
 
@@ -154,11 +154,11 @@ export default function LabOrderDetailPage({
         reference_range: editValues.reference_range.trim() || undefined,
         is_abnormal: editValues.is_abnormal,
       });
-      toast.success(t('labs.result_update_success', 'Result updated'));
+      toast.success(t('labs.result_update_success'));
       setEditingResultId(null);
       fetchOrder();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('labs.result_update_failed', 'Failed to update result'));
+      toast.error(err.response?.data?.message || t('labs.result_update_failed'));
     } finally {
       setSavingResult(false);
     }
@@ -178,7 +178,7 @@ export default function LabOrderDetailPage({
       link.remove();
       URL.revokeObjectURL(url);
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('labs.pdf_failed', 'Failed to download lab PDF'));
+      toast.error(err.response?.data?.message || t('labs.pdf_failed'));
     }
   };
 

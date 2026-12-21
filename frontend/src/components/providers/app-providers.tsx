@@ -8,7 +8,7 @@ import i18n from '@/lib/i18n';
 import { ToastContainer } from '@/components/ui/toast-container';
 import { LanguageDetector } from './language-detector';
 
-export function AppProviders({ children, detectedLang }: { children: React.ReactNode; detectedLang?: string }) {
+export function AppProviders({ children, detectedLang, nonce }: { children: React.ReactNode; detectedLang?: string; nonce?: string }) {
   if (detectedLang && i18n.language !== detectedLang) {
     i18n.changeLanguage(detectedLang);
   }
@@ -28,7 +28,7 @@ export function AppProviders({ children, detectedLang }: { children: React.React
 
   return (
     <I18nextProvider i18n={i18n}>
-      <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
+      <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange nonce={nonce}>
         <QueryClientProvider client={queryClient}>
           <LanguageDetector />
           {children}

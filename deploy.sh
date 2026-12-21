@@ -58,6 +58,8 @@ if [ "$GENERATE_SECRETS" = true ]; then
     echo -e "${BLUE}Generating strong secrets...${NC}"
     JWT_SECRET=$(openssl rand -base64 32)
     REFRESH_SECRET=$(openssl rand -base64 32)
+    ADMIN_SECRET=$(openssl rand -base64 32)
+    CRON_SEC=$(openssl rand -hex 24)
     PRESCRIPTION_KEY=$(openssl rand -base64 32)
     MFA_KEY=$(openssl rand -base64 32)
     DB_PASSWORD=$(openssl rand -hex 16)
@@ -79,6 +81,10 @@ REDIS_URL=redis://:${REDIS_PASS}@redis:6379
 FRONTEND_ORIGIN=https://app.kartela.al
 JWT_SECRET=${JWT_SECRET}
 REFRESH_JWT_SECRET=${REFRESH_SECRET}
+# FIXED 2026-12-21 (Phase 0 OPS-H1): docker-compose.prod.yml hard-requires these;
+# their absence aborted fresh deployments with "must be set" errors.
+ADMIN_JWT_SECRET=${ADMIN_SECRET}
+CRON_SECRET=${CRON_SEC}
 PRESCRIPTION_SIGNING_KEY=${PRESCRIPTION_KEY}
 MFA_ENCRYPTION_KEY=${MFA_KEY}
 FISCALIZATION_PROVIDER=stub
@@ -86,11 +92,13 @@ SIGNATURE_PROVIDER=local
 SMS_PROVIDER=stub
 STORAGE_PROVIDER=local
 
-# SMTP — configure with your provider credentials
-SMTP_HOST=\${SMTP_HOST:-smtp.example.com}
-SMTP_PORT=\${SMTP_PORT:-587}
-SMTP_USER=\${SMTP_USER:-}
-SMTP_PASS=\${SMTP_PASS:-}
+# SMTP — configure with your provider credentials.
+# FIXED 2026-12-21 (Phase 0 OPS-H1): written as literal values, because Compose
+# does not expand ${VAR:-default} templates inside the .env file itself.
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=CHANGE_ME_SMTP_USER
+SMTP_PASS=CHANGE_ME_SMTP_PASS
 SMTP_FROM=noreply@kartela.al
 
 # Rate Limiting
@@ -152,10 +160,17 @@ sleep 5
 
 # 8. Run migrations
 echo -e "${BLUE}Running database migrations...${NC}"
-docker compose -f docker-compose.prod.yml exec -T backend npx prisma migrate deploy --schema=./prisma/schema.prisma || {
+# Migrations are DDL and MUST run as the database OWNER, not as the non-superuser
+# application role that DATABASE_URL points at after the RLS cutover
+# (see docs/RLS_ROLLOUT.md section 10). Build the owner URL from the .env values.
+MIG_POSTGRES_USER=$(grep -E '^POSTGRES_USER=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'")
+MIG_POSTGRES_PASSWORD=$(grep -E '^POSTGRES_PASSWORD=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'")
+MIG_POSTGRES_DB=$(grep -E '^POSTGRES_DB=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'")
+MIGRATION_DATABASE_URL="postgresql://${MIG_POSTGRES_USER:-kartela}:${MIG_POSTGRES_PASSWORD}@postgres:5432/${MIG_POSTGRES_DB:-kartela_emr}"
+docker compose -f docker-compose.prod.yml exec -T -e DATABASE_URL="$MIGRATION_DATABASE_URL" backend npx prisma migrate deploy --schema=./prisma/schema.prisma || {
     echo -e "${YELLOW}Migration command failed. Retrying in 10s...${NC}"
     sleep 10
-    docker compose -f docker-compose.prod.yml exec -T backend npx prisma migrate deploy --schema=./prisma/schema.prisma
+    docker compose -f docker-compose.prod.yml exec -T -e DATABASE_URL="$MIGRATION_DATABASE_URL" backend npx prisma migrate deploy --schema=./prisma/schema.prisma
 }
 
 # 9. Seed demo accounts (optional - disabled by default for production)
@@ -191,15 +206,15 @@ echo ""
 echo -e "${GREEN}=== DEPLOYMENT COMPLETE ===${NC}"
 echo ""
 if [ "${SEED_DEMO_ACCOUNTS:-false}" = "true" ]; then
-    echo "Demo Accounts (password: Password123!):"
-    echo "  superadmin@kartela.al     (SUPER_ADMIN)"
-    echo "  clinic_owner@kartela.al   (CLINIC_OWNER)"
-    echo "  doctor@kartela.al         (DOCTOR)"
-    echo "  nurse@kartela.al          (NURSE)"
-    echo "  receptionist@kartela.al   (RECEPTIONIST)"
-    echo "  lab@kartela.al            (LABORATORY_STAFF)"
-    echo "  accountant@kartela.al     (ACCOUNTANT)"
-    echo "  patient@kartela.al        (PATIENT)"
+    # SECURITY (Phase 0): demo seed credentials are NEVER echoed to deploy output.
+    # Seeding demo accounts into production is unsafe; warn loudly instead of
+    # printing the well-known Password123! logins.
+    echo -e "${RED}================================================================${NC}"
+    echo -e "${RED}WARNING: Demo accounts were seeded into a PRODUCTION database.${NC}"
+    echo -e "${RED}Demo seed credentials must NEVER be used in production and must${NC}"
+    echo -e "${RED}never be printed or distributed. Delete or rotate the demo${NC}"
+    echo -e "${RED}accounts as soon as possible and review access logs.${NC}"
+    echo -e "${RED}================================================================${NC}"
     echo ""
 fi
 echo "Next steps:"

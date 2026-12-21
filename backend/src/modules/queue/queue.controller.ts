@@ -2,6 +2,7 @@ import { Controller, Get, Post, Patch, Body, Param, Query, UseInterceptors } fro
 import { QueueService, QueueItem, QueueStats } from './queue.service.js';
 import { UpdateQueueStatusDto } from './dto/update-queue.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
+import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { UserRole } from '@prisma/client';
@@ -10,7 +11,7 @@ import { UserRole } from '@prisma/client';
  * Waiting Room Queue Controller.
  * Manages patient flow: check-in → in-consultation → completed.
  */
-@UseInterceptors(TenantInterceptor)
+@UseInterceptors(TenantInterceptor, AuditInterceptor)
 @Controller('queue')
 export class QueueController {
   constructor(private readonly queueService: QueueService) {}

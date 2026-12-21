@@ -37,7 +37,7 @@ export default function NewAppointmentPage() {
         setPatients(patientsRes.data?.data || patientsRes.data || []);
         setDoctors((usersRes.data?.data || usersRes.data || []).filter((u: any) => u.role === 'DOCTOR' || u.role === 'CLINIC_OWNER'));
       } catch {
-        toast.error(t('appointments.failed_load_people', 'Failed to load patients or doctors'));
+        toast.error(t('appointments.failed_load_people'));
       } finally {
         setLoading(false);
       }
@@ -63,10 +63,10 @@ export default function NewAppointmentPage() {
         reason: bookForm.reason || undefined,
         notes: bookForm.notes || undefined,
       });
-      toast.success(t('appointments.book_success', 'Appointment booked successfully'));
+      toast.success(t('appointments.book_success'));
       router.push('/dashboard/calendar');
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('appointments.book_failed', 'Failed to book appointment'));
+      toast.error(err.response?.data?.message || t('appointments.book_failed'));
     } finally {
       setSubmitting(false);
     }

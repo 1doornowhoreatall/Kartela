@@ -43,6 +43,7 @@ describe('UserService', () => {
         findMany: jest.fn().mockResolvedValue([mockUser]),
         count: jest.fn().mockResolvedValue(1),
         update: jest.fn().mockResolvedValue(mockUser),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
 
@@ -166,9 +167,10 @@ describe('UserService', () => {
 
       const result = await service.update(tenantId, UserRole.CLINIC_OWNER, userId, userId, dto);
 
-      expect(mockPrismaClient.user.update).toHaveBeenCalledWith(
+      // Service writes via updateMany with the tenant predicate (not update).
+      expect(mockPrismaClient.user.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: userId },
+          where: { id: userId, tenant_id: tenantId },
           data: expect.objectContaining({
             first_name: 'Updated',
             last_name: 'Name',
@@ -184,8 +186,9 @@ describe('UserService', () => {
       await service.update(tenantId, UserRole.CLINIC_OWNER, userId, userId, dto);
 
       expect(bcrypt.hash).toHaveBeenCalledWith('NewSecurePass123!', 12);
-      expect(mockPrismaClient.user.update).toHaveBeenCalledWith(
+      expect(mockPrismaClient.user.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
+          where: { id: userId, tenant_id: tenantId },
           data: expect.objectContaining({
             password_hash: '$2b$12$hashedpassword',
           }),
@@ -212,13 +215,21 @@ describe('UserService', () => {
 
   describe('remove', () => {
     it('should soft-delete a user by setting is_active to false', async () => {
-      mockPrismaClient.user.update.mockResolvedValueOnce({ id: userId, is_active: false });
+      // First findFirst = pre-check (findOne), second = post-update reload.
+      mockPrismaClient.user.findFirst
+        .mockResolvedValueOnce(mockUser)
+        .mockResolvedValueOnce({ id: userId, is_active: false });
 
       const result = await service.remove(tenantId, userId);
 
-      expect(mockPrismaClient.user.update).toHaveBeenCalledWith({
-        where: { id: userId },
+      // Service deactivates via updateMany with the tenant predicate, then
+      // reloads the user with a narrow select.
+      expect(mockPrismaClient.user.updateMany).toHaveBeenCalledWith({
+        where: { id: userId, tenant_id: tenantId },
         data: { is_active: false },
+      });
+      expect(mockPrismaClient.user.findFirst).toHaveBeenLastCalledWith({
+        where: { id: userId, tenant_id: tenantId },
         select: { id: true, is_active: true },
       });
       expect(result?.is_active).toBe(false);

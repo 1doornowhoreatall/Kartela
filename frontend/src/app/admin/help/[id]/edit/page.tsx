@@ -99,9 +99,9 @@ export default function AdminEditHelpPage() {
           href="/admin/help"
           className="flex items-center gap-1 text-sm text-slate-400 hover:text-white transition"
         >
-          <ArrowLeft className="h-4 w-4" /> {t('admin.plans.back', 'Back')}
+          <ArrowLeft className="h-4 w-4" /> {t('admin.plans.back')}
         </Link>
-        <h1 className="text-2xl font-bold text-white">{t('admin.help.edit_article', 'Edit Help Article')}</h1>
+        <h1 className="text-2xl font-bold text-white">{t('admin.help.edit_article')}</h1>
       </div>
 
       <form onSubmit={handleSubmit} className="max-w-3xl space-y-6">
@@ -111,14 +111,14 @@ export default function AdminEditHelpPage() {
               <HelpCircle className="h-5 w-5 text-sky-400" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">{t('admin.help.article_details', 'Article Details')}</h2>
-              <p className="text-sm text-slate-400">{t('admin.help.update_details', 'Update the article details below')}</p>
+              <h2 className="text-lg font-semibold text-white">{t('admin.help.article_details')}</h2>
+              <p className="text-sm text-slate-400">{t('admin.help.update_details')}</p>
             </div>
           </div>
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-slate-300">
-              {t('admin.help.article_title', 'Title')} <span className="text-red-400">*</span>
+              {t('admin.help.article_title')} <span className="text-red-400">*</span>
             </label>
             <input
               type="text"
@@ -133,7 +133,7 @@ export default function AdminEditHelpPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-slate-300">
-                {t('admin.help.slug', 'Slug')} <span className="text-red-400">*</span>
+                {t('admin.help.slug')} <span className="text-red-400">*</span>
               </label>
               <input
                 type="text"
@@ -146,7 +146,7 @@ export default function AdminEditHelpPage() {
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-slate-300">
-                {t('admin.help.category', 'Category')} <span className="text-red-400">*</span>
+                {t('admin.help.category')} <span className="text-red-400">*</span>
               </label>
               <input
                 type="text"
@@ -161,7 +161,7 @@ export default function AdminEditHelpPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-slate-300">{t('admin.help.icon', 'Icon (Lucide name)')}</label>
+              <label className="text-sm font-medium text-slate-300">{t('admin.help.icon')}</label>
               <input
                 type="text"
                 name="icon"
@@ -171,7 +171,7 @@ export default function AdminEditHelpPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-slate-300">{t('admin.help.order_index', 'Order Index')}</label>
+              <label className="text-sm font-medium text-slate-300">{t('admin.help.order_index')}</label>
               <input
                 type="number"
                 name="order_index"
@@ -184,7 +184,7 @@ export default function AdminEditHelpPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-slate-300">{t('admin.help.excerpt', 'Excerpt')}</label>
+            <label className="text-sm font-medium text-slate-300">{t('admin.help.excerpt')}</label>
             <input
               type="text"
               name="excerpt"
@@ -196,7 +196,7 @@ export default function AdminEditHelpPage() {
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-slate-300">
-              {t('admin.help.content', 'Content')} <span className="text-red-400">*</span>
+              {t('admin.help.content')} <span className="text-red-400">*</span>
             </label>
             <textarea
               name="content"
@@ -218,7 +218,7 @@ export default function AdminEditHelpPage() {
               className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-emerald-500 focus:ring-emerald-500"
             />
             <label htmlFor="published" className="text-sm font-medium text-slate-300">
-              {t('admin.blog.published', 'Published')}
+              {t('admin.blog.published')}
             </label>
           </div>
         </div>
@@ -228,7 +228,7 @@ export default function AdminEditHelpPage() {
             href="/admin/help"
             className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-700 transition"
           >
-            {t('admin.plans.cancel', 'Cancel')}
+            {t('admin.plans.cancel')}
           </Link>
           <button
             type="submit"
@@ -236,7 +236,7 @@ export default function AdminEditHelpPage() {
             className="flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-white hover:bg-sky-600 transition disabled:opacity-50"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            {t('admin.tenants.save_changes', 'Save Changes')}
+            {t('admin.tenants.save_changes')}
           </button>
         </div>
       </form>

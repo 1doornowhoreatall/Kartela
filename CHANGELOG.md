@@ -1,0 +1,130 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 5)
+
+### Clinical / product
+- **Medication catalog (tenant-scoped formulary):** new `Medication` model + `medication` module (GET/POST/PATCH/DELETE `/medications`, tenant-scoped, role-guarded, audited). Prescriptions can now reference a catalog entry via optional `PrescriptionItem.medication_id` (SetNull on delete); drug-safety matching now also checks the catalog name/generic_name against patient allergies. Migration `20261221700000` (also adds the missing `prescription_audits` tenant FK). Catalog starts empty — no invented national drug data; clinics add their own formulary.
+- **SOAP amendment metadata is now real:** `amendSoap` stamps the original note's `amendment_reason` + `superseded_by`. Migration `20261221800000` refines the signed-note trigger so a SIGNED note accepts **metadata-only** updates (amendment_reason/superseded_by/updated_at) while clinical content, status, and signature columns remain immutable (verified live: clinical edit blocked, metadata stamp allowed, status change blocked, DRAFT editable).
+- **Billing refunds + balances + aging + price list:** `POST /billing/invoices/:id/refund` (full-refund MVP: negative payment + CANCELLED terminal state + authoritative REFUND_INVOICE audit; re-refund rejected), `GET /billing/balances` (per-patient outstanding), `GET /billing/aging` (current/1-30/31-60/61-90/90+ buckets), `GET /billing/services` (active BillingItems as the price list). No schema change; partial refunds + a dedicated REFUNDED invoice status are documented follow-ups.
+
+### Security
+- **Public booking portal tenant validation (SEC-09 completion):** every public booking route now verifies the `tenant_id` exists and is active before any DB work, rejecting with a generic 404 "Invalid or inactive clinic" (no existence/suspension leak). Cancellation-token flow untouched; token errors still 401 first.
+
+### Internationalization
+- **Inline fallback literals stripped:** `scripts/codemod-strip-fallbacks.mjs` removed **659 redundant static fallbacks** across 64 files so the locale bundles are the single source of truth (static fallback calls 798 → 139). Dynamic fallbacks and multi-line/JSX-apostrophe lines are deliberately preserved (139 remain, 21 DIFFERS — the cleanup worklist for a future AST pass). Two dynamic `defaultValue` concatenations briefly mangled by a first codemod draft were restored; the codemod was hardened to skip non-literal `defaultValue` values and re-runs are idempotent. Report: `audit-reports/phase0-2026-12/i18n-fallback-removal.md`.
+
+### Database / repo hygiene
+- **Legacy `database/` tree retired:** `schema.sql`, `seed.sql`, and `migrations/00x_*.sql` deleted (recoverable from git history); `database/DEPRECATED.md` rewritten. The Prisma migration chain is now the single source of truth. Root `db:seed`/`seed` scripts re-pointed to the Prisma/TS seeder; README + docs updated. Demo-data gap (clinical seed rows not ported to the TS seeder) is documented, not invented.
+
+### Testing & integration fixes
+- Backend e2e booking mock updated for the new tenant validation (`is_active:true`); full e2e green at 23/23.
+- Billing service spec DI fixed (missing AuditService provider) + new specs for refund/balances/aging/price list (24/24).
+
+### Verification (cycle 5)
+- Backend build clean; **662/662 unit tests** (53 suites); e2e **23/23**; fresh-DB **18-migration chain zero drift, zero orphans**; RLS isolation **12/12**; immutability triggers **7/7**; SOAP-metadata trigger **4/4 live**; i18n `--strict` exit 0; fallback checker exit 0; frontend production build clean.
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 4)
+
+### Database hardening (defense in depth)
+- **Tenant scoping on child tables + DB-level cross-tenant rejection:** `prescription_items`, `invoice_items`, `payment_plan_installments`, and `user_sessions` gained a `tenant_id` column (backfilled from the parent, NOT NULL when no orphans), a plain tenant index, a simple `tenant_id → tenants(id)` FK, and RLS. A `BEFORE INSERT/UPDATE` trigger (`enforce_child_tenant_match`) rejects any child row whose parent belongs to a different tenant (SQLSTATE 42501). Migration `20261221600000`.
+  - **Integrator note:** the first draft used composite FKs `(tenant_id, parent_id)`, which Prisma's data model cannot represent — they caused permanent `migrate diff` drift. Rewritten to the Prisma-compatible simple-FK + trigger form; **zero drift restored** and the trigger verified live (cross-tenant `invoice_item` rejected).
+- **Real cross-tenant vulnerabilities fixed** in `payment-plan.service.ts` (found during the sweep): `recordPayment` (any tenant could mark another tenant's installment PAID), `cancel` (unscoped plan update), and `findByInvoice` (unscoped cross-tenant read) are now tenant-scoped.
+
+### Frontend security
+- **Nonce-based CSP:** per-request nonce via middleware; `'unsafe-inline'` removed from `script-src` (kept in `style-src`). Next.js auto-nonces its own scripts; the one first-party inline script (next-themes theme) is plumbed with the nonce. Verified on prod + dev builds (0 unnonce scripts on `/`, `/login`, `/terms`, `/privacy`, `/register`); nonce rotates per request. Google Sign-In / Jitsi load external allowlisted scripts (third-party CSPs govern them) — a manual browser smoke-test of those two flows is advised.
+
+### Clinical workflow
+- **Lab order deletion respects the validation lock:** `deleteOrder` now rejects (409) while any result is validated, guiding to reopen first.
+- **SOAP audit de-duplicated:** the audit interceptor no longer emits a generic `CREATE_SOAP_NOTE` for `POST /emr/soap/:id/sign` and `/amendments` — the service's authoritative `SIGN_SOAP_NOTE` / `AMEND_SOAP_NOTE` entries stand alone.
+
+### Testing & tooling
+- **E2E for the cycle-3 security workflows:** `backend/test/booking-lab-flows.e2e-spec.ts` (11 tests, DB-free, real AppModule + real guard chain) — booking cancellation token (issue / valid / tampered / foreign-tenant / missing) and lab validation lock (validate / re-validate 409 / edit-locked 409 / reopen / edit-after-reopen).
+- **Backend e2e made deterministic:** `test:e2e` now runs `--runInBand` (parallel workers contended on the shared in-memory rate limiter, causing an intermittent failure; sequential is stable at 23/23).
+
+### Ops readiness (artifacts; execution still requires production access)
+- **`docs/RLS_ROLLOUT.md`** — staged RLS activation runbook with pre-flight, per-step verification, and rollback.
+- **`docs/CREDENTIAL_ROTATION.md`** — rotation checklist (Redis history leak, demo accounts, JWT/admin/signing/MFA secrets, repo-visibility decision).
+- **`scripts/rls-rollout.sh`** — guarded, idempotent RLS activation helper (explicit flag, mandatory backup, read-only probes, rollback on failure).
+- **`scripts/restore-drill.sh`** — backup restore drill into a throwaway DB (addresses "DR unproven").
+- **`deploy.sh` + CI deploy now run migrations as the database OWNER** (not the post-cutover non-superuser app role), so DDL keeps working after the RLS switch.
+
+### i18n
+- **Fallback-literal inventory:** `scripts/check-i18n-fallbacks.mjs` + `audit-reports/phase0-2026-12/i18n-fallback-inventory.md` classify all 798 inline-fallback `t()` calls: **97 DIFFERS** from the bundle values (latent bugs / terminology-review candidates), 0 key-missing. Feeds the terminology review before fallback removal.
+
+### Verification (cycle 4)
+- Backend build clean; **612/612 unit tests** (51 suites); e2e **23/23** (`--runInBand`); fresh-DB **16-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; tenant-match trigger verified live; i18n `--strict` exit 0; fallback checker exit 0; frontend production build clean; CI YAML + all shell scripts validated.
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 3)
+
+### Security & clinical workflow
+- **Booking cancellation ownership token (SEC-09):** the public booking portal now issues a stateless HMAC-SHA256 cancellation token (bound to appointment + tenant, timing-safe verification, optional TTL via `CANCELLATION_TOKEN_TTL_MINUTES`) at booking time; `POST /booking/:id/cancel` requires it. Public frontend booking page displays/copies the token, persists it client-side, and offers a cancel action. No schema change. Set `CANCELLATION_TOKEN_SECRET` in production (falls back to `PRESCRIPTION_SIGNING_KEY` with a startup warning).
+- **Lab result validation workflow:** results can no longer be edited after sign-off. New `POST /labs/results/:id/validate` and `POST /labs/results/:id/reopen` (reason required) with `VALIDATE_LAB_RESULT`/`REOPEN_LAB_RESULT` audit entries. The lock is authoritative on new `LabResult.validated_at`/`validated_by` columns (migration `20261221500000_add_lab_result_validation`) — chosen over audit-trail derivation so the lock cannot be lost if an audit write fails. Editing a validated result returns 409 until reopened.
+- **Storage plan limit enforced:** `max_storage_mb` (long-standing open finding) is now enforced on document upload via the shared `assertPlanLimit` helper (additive optional `additionalAmount` parameter; existing max_users/max_patients callers unaffected).
+- **Admin lockout counters:** `platform_admins` failed-login increment/reset raw writes wrapped in `runWithoutRls` for consistency with the RLS rollout.
+
+### Internationalization
+- **All 179 missing translation keys added** to en+sq bundles (1,508 → 1,687 keys each, exact parity); CI `i18n-parity` job flipped to `--strict` (fails on any used-but-missing key). ~12 Albanian medical/UI terms flagged for human review (see plan §9).
+
+### Docs & housekeeping
+- README corrected: Prisma migrations are the single source of truth (legacy `database/` tree marked DEPRECATED with a marker file), accurate stack versions, demo-credential warning, new test commands, audit-report links.
+
+### Verification (cycle 3)
+- Backend build clean; **599/599 unit tests** (51 suites); fresh-DB **15-migration chain** applies with **zero schema drift**; RLS isolation **12/12**; immutability triggers **7/7**; i18n **--strict** exit 0; frontend production build clean.
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 2)
+
+### Clinical record integrity (P0)
+- **SOAP note sign/finalize lifecycle + amendments:** SOAPNote gains `status` (DRAFT/SIGNED), `signed_by`, `signed_at`, `amendment_reason`, `superseded_by`; new `soap_note_amendments` table (migration `20261221300000_soap_note_lifecycle`, idempotent). New endpoints: `POST /emr/soap/:id/sign`, `POST /emr/soap/:id/amendments`, `GET /emr/soap/:id/amendments`; editing a signed note now returns 409; amendments append NEW diagnosis rows (history never destroyed). DB trigger blocks UPDATE/DELETE on SIGNED notes (bypass via `app.bypass_rls` for maintenance).
+- **FINALIZED prescriptions frozen:** DB trigger (`20261221400000_freeze_finalized_prescriptions`) blocks UPDATE/DELETE of FINALIZED rows; service returns 409 instead of the old silent edit-and-re-sign. Frontend edit modal gated to DRAFT with a signed/read-only notice; prescriptions list edit-guard fixed (`prescription_status` field).
+- **Immutability verified live:** `tests/rls/03_immutability_triggers.sql` — 7/7 assertions on PostgreSQL 16 (signed soap + finalized Rx block UPDATE/DELETE, bypass works, DRAFT stays editable). Wired into `scripts/test-rls.sh` + CI.
+
+### RLS readiness
+- **Migration chain made genuinely reproducible:** the `20261221000000` alignment migration was regenerated from a CLEAN database (the cycle-1 version had been generated against a dirty DB and used ALTERs that could never run on a fresh database). It now creates the 12 missing tables + `SmsStatus` enum and applies the full column/FK/index drift — fresh `prisma migrate deploy` (14 migrations) reaches a database structurally identical to `prisma/schema.prisma` (`migrate diff` exit 0).
+- **Background jobs wrapped for RLS:** `billing.processOfflineInvoices` (the only unwrapped cross-tenant raw-SQL path) now runs its scan under `runWithoutRls` and per-invoice work under `runWithTenant`, with the external DPT call kept outside any DB transaction. Recall + monitoring raw SQL verified already wrapped.
+- **`deploy.sh` no longer echoes demo credentials** — replaced with a production warning.
+
+### API & security coverage
+- **Allergy CRUD API:** `GET/POST /patients/:patientId/allergies`, `PATCH/DELETE /patients/allergies/:id` — tenant-scoped, role-guarded, DTO-validated, audited (CREATE/UPDATE/DELETE_ALLERGY); structured allergies feed the existing prescription drug-safety checks automatically.
+- **Audit coverage closed (SEC-11):** consent signing, queue check-in/status changes, telemedicine start/end, and inventory stock movements now emit audit entries (allowlist extended; queue controller was missing the interceptor entirely); `AuditService.log()` failures are now loud (Nest Logger.error) instead of silent.
+- **E2E guard-chain tests:** `backend/test/guard-chain.e2e-spec.ts` — 12 tests booting the real AppModule + real guard pipeline (DB-free): admin routes reachable past global guards with a valid admin cookie (SEC-02 regression catcher), 401/400/403 matrix for tenant routes, default-deny preserved. Mutation-verified.
+
+### Frontend
+- **CSP repaired (FE-01):** removed the malformed embedded TODO comment from `script-src`; directives now valid; `connect-src` extended for dev backend; nonce-based CSP documented as follow-up.
+- **5 broken pages migrated to the shared API client (FE-03):** intake, payment-plans, notifications, recurring, monitoring — removed the dead `localStorage` `x-tenant-id` fetch island; added error states + 401 handling; new `common.load_error/save_error/action_error` keys (en+sq parity).
+- **i18n parity gate:** `scripts/check-i18n.mjs` (dependency-free) + `i18n-parity` CI job + missing-key worklist report.
+
+### Verification (cycle 2)
+- Backend build clean; **572/572 unit tests** (50 suites); e2e guard chain **12/12**; RLS isolation **12/12**; immutability triggers **7/7**; fresh-DB migration chain **zero drift**; frontend production build clean; all shell scripts bash-syntax-checked.
+
+## [Unreleased] — 2026-12-21 (Phase 0 audit + remediation cycle 1)
+
+### Security
+- **RLS enforcement (prepared, tested, gated rollout):** new migration `20261221200000_enforce_rls_tenant_isolation` enables + forces Row-Level Security with tenant isolation policies on all 38 tenant tables and makes `audit_logs` append-only (no UPDATE policy; DELETE only via the maintenance bypass). Non-superuser application role script: `prisma/rls_app_role.sql`. Live verification suite: `tests/rls/` (12 assertions, all passing on PostgreSQL 16) + `scripts/test-rls.sh` + CI job `rls-isolation`. Production activation requires the staged rollout in `audit-reports/phase0-2026-12/03-security.md` §5.
+- **Platform-admin API lockout fixed:** global guards (Jwt/Roles/TenantHeader) previously denied every `/admin/*` route before `PlatformAdminGuard` could authenticate (no `@Roles` on admin routes + separate admin token secret). Added `@PlatformAdminRoute()` marker; guards now defer to the platform-admin guard chain. Regression tests: `backend/src/common/guards/platform-admin-route.spec.ts`.
+- **Removed `reset-passwords.js`** — a committed script that reset every user and platform admin password to a fixed value.
+- **Cron endpoints fail closed:** `CRON_SECRET` no longer defaults to `internal-cron-secret`; unset/weak secret disables the endpoints (401) and comparison is timing-safe. Cron shell scripts abort on missing/weak secret.
+- **Tenant-scoping refactor:** `booking` (public portal) now runs inside `runWithTenant` transactions; `queue` + `reports-export` use the tenant-scoped `prisma.client`; `admin` platform operations are explicitly wrapped in `runWithoutRls` with annotations.
+
+### Database
+- **Migration chain is reproducible again:** fixed `20260628200000_add_recall_feature` (UUID columns referencing TEXT primary keys — could never apply); added `20261221000000_add_missing_tables_from_schema` creating the 12 models that existed in `prisma/schema.prisma` but in no migration (platform_admins, sms_logs, notifications, appointment_status_history, recurring_appointments, patient_intake_forms, invoice_payment_plans, payment_plan_installments, prescription_audits, consent_signatures, billing_items, invoice_share_logs). Fresh `prisma migrate deploy` now yields a complete schema with zero drift.
+- Removed stray `@db.Uuid` from `SmsLog` (inconsistent with all other models; made its tenant FK uncreatable).
+
+### CI/CD & Ops
+- Backend unit tests are now **gating** in CI (`continue-on-error` removed after the suite was brought to green).
+- New `rls-isolation` CI job runs the RLS test suite against a throwaway PostgreSQL 16 database on every change.
+- Deploy job now takes a pre-deploy database backup and runs `prisma migrate deploy` explicitly, with failure messaging.
+- `deploy.sh` .env generation now includes `ADMIN_JWT_SECRET` and `CRON_SECRET` (compose hard-requires them) and writes literal SMTP values (Compose does not expand `${VAR:-default}` inside .env files).
+- `scripts/audit-retention.sh` now targets the correct endpoint (`/cron/audit-purge?retention_days=`); the cron endpoint re-accepts the retention-days override.
+
+### Tests
+- Backend suite green: 45 suites / 495 tests (was 11 failed suites / 66 failed tests at audit start). Stale mocks refreshed across 12 spec files; no production behavior was weakened.
+
+### Documentation
+- Phase 0 audit reports: `audit-reports/phase0-2026-12/` (architecture, database, security, frontend/UX, API completeness, operations, consolidated plan with roadmap, dependency map, risk register, testing strategy, agent allocation).
+
+## [Previous] — up to 2026-06-29
+
+See `git log` and `audit-reports/` (June 2026 audit series). Feature branches: scheduling calendar, availability, prescriptions + lab emails, waiting room/SOAP, billing PDF/invoices, tenant branding, role dashboards, notifications/i18n, and associated fixes.

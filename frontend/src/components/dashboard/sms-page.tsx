@@ -118,12 +118,12 @@ export default function SmsPage() {
     setError('');
 
     if (!validatePhone(phone)) {
-      setError(t('sms.invalid_phone', 'Phone must be in E.164 format (e.g. +355691234567)'));
+      setError(t('sms.invalid_phone'));
       return;
     }
 
     if (message.trim().length === 0) {
-      setError(t('sms.empty_message', 'Message cannot be empty'));
+      setError(t('sms.empty_message'));
       return;
     }
 
@@ -135,13 +135,13 @@ export default function SmsPage() {
     try {
       setSending(true);
       await apiClient.post('/sms/send', { phone, message: message.trim() });
-      toast.success(t('sms.send_success', 'SMS sent successfully'));
+      toast.success(t('sms.send_success'));
       setPhone('');
       setMessage('');
       fetchLogs();
       fetchStats();
     } catch (err: any) {
-      const msg = err.response?.data?.message || t('sms.send_failed', 'Failed to send SMS');
+      const msg = err.response?.data?.message || t('sms.send_failed');
       toast.error(msg);
       setError(msg);
     } finally {
@@ -150,18 +150,18 @@ export default function SmsPage() {
   }
 
   const statCards = [
-    { key: 'total', label: t('sms.total_sent', 'Total Sent'), value: stats.total, icon: MessageSquare, color: 'bg-blue-500', bg: 'bg-blue-50' },
-    { key: 'delivered', label: t('sms.delivered', 'Delivered'), value: stats.delivered, icon: CheckCircle, color: 'bg-emerald-500', bg: 'bg-emerald-50' },
-    { key: 'failed', label: t('sms.failed', 'Failed'), value: stats.failed, icon: XCircle, color: 'bg-red-500', bg: 'bg-red-50' },
-    { key: 'pending', label: t('sms.pending', 'Pending'), value: stats.pending, icon: Clock, color: 'bg-yellow-500', bg: 'bg-yellow-50' },
+    { key: 'total', label: t('sms.total_sent'), value: stats.total, icon: MessageSquare, color: 'bg-blue-500', bg: 'bg-blue-50' },
+    { key: 'delivered', label: t('sms.delivered'), value: stats.delivered, icon: CheckCircle, color: 'bg-emerald-500', bg: 'bg-emerald-50' },
+    { key: 'failed', label: t('sms.failed'), value: stats.failed, icon: XCircle, color: 'bg-red-500', bg: 'bg-red-50' },
+    { key: 'pending', label: t('sms.pending'), value: stats.pending, icon: Clock, color: 'bg-yellow-500', bg: 'bg-yellow-50' },
   ];
 
   return (
     <PageShell>
       <PageHeader
-        title={t('sms.title', 'SMS Management')}
-        description={t('sms.subtitle', 'Send SMS messages and view history')}
-        eyebrow={t('sms.messaging_center', 'Messaging center')}
+        title={t('sms.title')}
+        description={t('sms.subtitle')}
+        eyebrow={t('sms.messaging_center')}
       />
 
       {error && (
@@ -187,11 +187,11 @@ export default function SmsPage() {
       </div>
 
       {/* Send SMS Form */}
-      <SectionCard title={t('sms.send_sms', 'Send SMS')} icon={Send}>
+      <SectionCard title={t('sms.send_sms')} icon={Send}>
         <form onSubmit={handleSend} className="space-y-4 max-w-lg">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              {t('sms.phone', 'Phone Number')}
+              {t('sms.phone')}
             </label>
             <input
               type="tel"
@@ -200,16 +200,16 @@ export default function SmsPage() {
               onChange={(e) => setPhone(e.target.value)}
               className="pro-input w-full"
             />
-            <p className="mt-1 text-xs text-slate-400">{t('sms.phone_hint', 'E.164 format, e.g. +355691234567')}</p>
+            <p className="mt-1 text-xs text-slate-400">{t('sms.phone_hint')}</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
-              {t('sms.message', 'Message')}
+              {t('sms.message')}
             </label>
             <textarea
               rows={4}
               maxLength={MAX_MESSAGE_LENGTH}
-              placeholder={t('sms.message_placeholder', 'Type your message...')}
+              placeholder={t('sms.message_placeholder')}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               className="pro-input w-full resize-none"
@@ -226,12 +226,12 @@ export default function SmsPage() {
             {sending ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                {t('sms.sending', 'Sending...')}
+                {t('sms.sending')}
               </>
             ) : (
               <>
                 <Send className="h-4 w-4" />
-                {t('sms.send_btn', 'Send')}
+                {t('sms.send_btn')}
               </>
             )}
           </button>
@@ -243,7 +243,7 @@ export default function SmsPage() {
         <div className="border-b border-slate-100 px-5 py-4">
           <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900">
             <MessageSquare className="h-4 w-4 text-sky-600" />
-            {t('sms.history', 'SMS History')}
+            {t('sms.history')}
           </h2>
         </div>
 
@@ -253,18 +253,18 @@ export default function SmsPage() {
           </div>
         ) : logs.length === 0 ? (
           <div className="flex h-40 items-center justify-center text-sm text-slate-400">
-            {t('sms.no_logs', 'No SMS logs found')}
+            {t('sms.no_logs')}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-xs font-medium uppercase tracking-wider text-slate-500">
-                  <th className="px-5 py-3">{t('sms.col_phone', 'Phone')}</th>
-                  <th className="px-5 py-3">{t('sms.col_message', 'Message')}</th>
-                  <th className="px-5 py-3">{t('sms.col_status', 'Status')}</th>
-                  <th className="px-5 py-3">{t('sms.col_provider', 'Provider')}</th>
-                  <th className="px-5 py-3">{t('sms.col_date', 'Date')}</th>
+                  <th className="px-5 py-3">{t('sms.col_phone')}</th>
+                  <th className="px-5 py-3">{t('sms.col_message')}</th>
+                  <th className="px-5 py-3">{t('sms.col_status')}</th>
+                  <th className="px-5 py-3">{t('sms.col_provider')}</th>
+                  <th className="px-5 py-3">{t('sms.col_date')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -298,7 +298,7 @@ export default function SmsPage() {
                     {expandedRow === log.id && (
                       <tr>
                         <td colSpan={6} className="px-5 py-4 bg-slate-50">
-                          <p className="text-sm font-medium text-slate-700 mb-1">{t('sms.full_message', 'Full Message:')}</p>
+                          <p className="text-sm font-medium text-slate-700 mb-1">{t('sms.full_message')}</p>
                           <p className="text-sm text-slate-600 whitespace-pre-wrap">{log.message}</p>
                         </td>
                       </tr>
@@ -314,7 +314,7 @@ export default function SmsPage() {
         {totalPages > 1 && (
           <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3">
             <p className="text-xs text-slate-500">
-              {t('sms.page_info', 'Page {{page}} of {{total}}', { page, total: totalPages })}
+              {t('sms.page_info', { page, total: totalPages })}
             </p>
             <div className="flex items-center gap-1">
               <button

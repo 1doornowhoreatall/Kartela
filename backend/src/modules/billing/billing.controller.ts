@@ -8,6 +8,7 @@ import { UpdateInvoiceDto } from './dto/update-invoice.dto.js';
 import { MixedPaymentDto } from './dto/mixed-payment.dto.js';
 import { CreateBillingItemDto, UpdateBillingItemDto } from './dto/create-billing-item.dto.js';
 import { ShareInvoiceDto } from './dto/share-invoice.dto.js';
+import { RefundInvoiceDto } from './dto/refund-invoice.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
@@ -119,6 +120,17 @@ export class BillingController {
     return this.billingService.voidInvoice(tenantId, id, userId);
   }
 
+  @Post('invoices/:id/refund')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  async refundInvoice(
+    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: RefundInvoiceDto,
+  ) {
+    return this.billingService.refundInvoice(tenantId, id, dto, userId);
+  }
+
   @Get('invoices/:id')
   @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.PATIENT)
   async findInvoice(
@@ -173,6 +185,33 @@ export class BillingController {
       });
       res.end(pdfBuffer);
     }
+  }
+
+  // ── Balances, aging & price list ─────────────────────────────────────
+
+  @Get('balances')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  async getPatientBalances(
+    @CurrentUser('tenant_id') tenantId: string,
+    @Query() pagination?: PaginationDto,
+  ): Promise<PaginatedResponse<any>> {
+    return this.billingService.getPatientBalances(tenantId, pagination);
+  }
+
+  @Get('aging')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  async getAgingReport(
+    @CurrentUser('tenant_id') tenantId: string,
+  ) {
+    return this.billingService.getAgingReport(tenantId);
+  }
+
+  @Get('services')
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.DOCTOR, UserRole.RECEPTIONIST)
+  async getServicePriceList(
+    @CurrentUser('tenant_id') tenantId: string,
+  ) {
+    return this.billingService.getServicePriceList(tenantId);
   }
 
   // ── Billing Items endpoints ──────────────────────────────────────────

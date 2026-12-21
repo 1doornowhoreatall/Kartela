@@ -30,7 +30,13 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const isFinalized = prescription?.status === 'FINALIZED' || prescription?.is_finalized === true;
+  // FIXED 2026-12-21 (Phase 0 cycle 2): the API returns prescription_status; checking only
+  // status/is_finalized meant finalized prescriptions looked editable even though the
+  // backend now rejects edits with 409 (signed records are immutable).
+  const isFinalized =
+    prescription?.status === 'FINALIZED' ||
+    prescription?.prescription_status === 'FINALIZED' ||
+    prescription?.is_finalized === true;
 
   useEffect(() => {
     if (!open || !prescription) return;
@@ -57,7 +63,7 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
         setItems(loadedItems.length > 0 ? loadedItems : [{ medication_name: '', dosage: '', frequency: '', duration_days: '', instructions: '' }]);
       } catch (err: any) {
         if (!cancelled) {
-          setError(err.response?.data?.message || t('prescriptions.load_failed', 'Dështoi ngarkimi i recetës'));
+          setError(err.response?.data?.message || t('prescriptions.load_failed'));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -83,14 +89,19 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
 
   const handleSave = async () => {
     if (!prescription?.id) return;
+    // Signed records are immutable server-side; fail fast with guidance instead of a 409 round-trip.
+    if (isFinalized) {
+      setError(t('prescriptions.finalized_readonly'));
+      return;
+    }
 
     // Validation
     if (items.some((item) => !item.medication_name.trim() || !item.dosage.trim() || !item.frequency.trim())) {
-      toast.error(t('prescriptions.fill_medication_names_error', 'Plotësoni emrin, dozën dhe frekuencën e çdo medikamenti'));
+      toast.error(t('prescriptions.fill_medication_names_error'));
       return;
     }
     if (items.some((item) => !item.duration_days || Number(item.duration_days) < 1)) {
-      toast.error(t('prescriptions.duration_required_error', 'Jepni një kohëzgjatje të vlefshme në ditë'));
+      toast.error(t('prescriptions.duration_required_error'));
       return;
     }
 
@@ -110,11 +121,11 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
       };
 
       await apiClient.patch(`/prescriptions/${prescription.id}`, payload);
-      toast.success(t('prescriptions.edit_success', 'Recetë u përditësua me sukses'));
+      toast.success(t('prescriptions.edit_success'));
       onSaved();
       onClose();
     } catch (err: any) {
-      setError(err.response?.data?.message || t('prescriptions.edit_failed', 'Dështoi përditësimi i recetës'));
+      setError(err.response?.data?.message || t('prescriptions.edit_failed'));
     } finally {
       setSaving(false);
     }
@@ -128,7 +139,7 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-            {t('prescriptions.edit_prescription', 'Edito Recetën')}
+            {t('prescriptions.edit_prescription')}
           </h2>
           <button
             onClick={onClose}
@@ -144,7 +155,7 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
             <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-900 p-4 text-sm text-amber-700 dark:text-amber-300">
               <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
               <span>
-                Kujdes: Po editoni një recetë të finalizuar. Ndryshimet do të ruhen në audit trail.
+                {t('prescriptions.finalized_readonly_notice')}
               </span>
             </div>
           )}
@@ -166,7 +177,7 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    {t('prescriptions.medications', 'Medikamentet')}
+                    {t('prescriptions.medications')}
                   </h3>
                   <button
                     type="button"
@@ -174,7 +185,7 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
                     className="flex items-center gap-1 text-xs font-semibold text-sky-600 hover:text-sky-500"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    {t('prescriptions.add_medication', 'Shto Medikament')}
+                    {t('prescriptions.add_medication')}
                   </button>
                 </div>
 
@@ -197,28 +208,28 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <input
                         type="text"
-                        placeholder={t('prescriptions.medication_name_placeholder', 'Emri i medikamentit')}
+                        placeholder={t('prescriptions.medication_name_placeholder')}
                         value={item.medication_name}
                         onChange={(e) => handleItemChange(idx, 'medication_name', e.target.value)}
                         className="w-full rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-900 dark:text-white"
                       />
                       <input
                         type="text"
-                        placeholder={t('prescriptions.dosage_placeholder', 'Doza (p.sh. 500mg)')}
+                        placeholder={t('prescriptions.dosage_placeholder')}
                         value={item.dosage}
                         onChange={(e) => handleItemChange(idx, 'dosage', e.target.value)}
                         className="w-full rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-900 dark:text-white"
                       />
                       <input
                         type="text"
-                        placeholder={t('prescriptions.frequency_placeholder', 'Frekuenca (p.sh. 2x/ditë)')}
+                        placeholder={t('prescriptions.frequency_placeholder')}
                         value={item.frequency}
                         onChange={(e) => handleItemChange(idx, 'frequency', e.target.value)}
                         className="w-full rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-900 dark:text-white"
                       />
                       <input
                         type="number"
-                        placeholder={t('prescriptions.duration_placeholder', 'Kohëzgjatja (ditë)')}
+                        placeholder={t('prescriptions.duration_placeholder')}
                         min={1}
                         value={item.duration_days}
                         onChange={(e) => handleItemChange(idx, 'duration_days', e.target.value)}
@@ -227,7 +238,7 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
                     </div>
                     <input
                       type="text"
-                      placeholder={t('prescriptions.instructions_placeholder', 'Udhëzime (opsionale)')}
+                      placeholder={t('prescriptions.instructions_placeholder')}
                       value={item.instructions || ''}
                       onChange={(e) => handleItemChange(idx, 'instructions', e.target.value)}
                       className="w-full rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-900 dark:text-white"
@@ -243,16 +254,16 @@ export default function EditPrescriptionModal({ prescription, open, onClose, onS
                   onClick={onClose}
                   className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 >
-                  {t('prescriptions.cancel', 'Anulo')}
+                  {t('prescriptions.cancel')}
                 </button>
                 <button
                   type="button"
                   onClick={handleSave}
-                  disabled={saving}
+                  disabled={saving || isFinalized}
                   className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 text-white text-sm font-semibold disabled:opacity-50 transition-all shadow-md"
                 >
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {t('prescriptions.save_changes', 'Ruaj Ndryshimet')}
+                  {t('prescriptions.save_changes')}
                 </button>
               </div>
             </>

@@ -105,7 +105,7 @@ export default function PrescriptionsPage() {
       link.remove();
       URL.revokeObjectURL(url);
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('prescriptions.pdf_failed', 'Failed to download prescription PDF'));
+      toast.error(err.response?.data?.message || t('prescriptions.pdf_failed'));
     }
   };
 
@@ -131,7 +131,7 @@ export default function PrescriptionsPage() {
  return;
  }
  if (items.some((item) => !item.duration_days || Number(item.duration_days) < 1)) {
- toast.error(t('prescriptions.duration_required_error', 'Enter a valid duration in days for each medication'));
+ toast.error(t('prescriptions.duration_required_error'));
  return;
  }
 
@@ -246,14 +246,14 @@ export default function PrescriptionsPage() {
  <Link
  href={`/dashboard/prescriptions/new?prescription_id=${rx.id}`}
  onClick={(e) => {
- if (rx.status === 'FINALIZED' || rx.is_finalized) {
+ if (rx.status === 'FINALIZED' || rx.prescription_status === 'FINALIZED' || rx.is_finalized) {
    e.preventDefault();
    setSelectedPrescriptionId(rx.id);
    setEditModalOpen(true);
  }
  }}
  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
- title={t('prescriptions.edit', 'Edito')}
+ title={t('prescriptions.edit')}
  >
  <Pencil className="h-3 w-3" />
  </Link>
@@ -264,7 +264,7 @@ export default function PrescriptionsPage() {
  setHistoryModalOpen(true);
  }}
  className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-100 transition-colors"
- title={t('prescriptions.history', 'Historiku')}
+ title={t('prescriptions.history')}
  >
  <History className="h-3 w-3" />
  </button>

@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreatePrescriptionDto } from './dto/create-prescription.dto.js';
 import { UpdatePrescriptionDto } from './dto/update-prescription.dto.js';
@@ -26,6 +26,10 @@ export class PrescriptionService {
     if (dto.soap_note_id) {
       await this.ensureSoapBelongsToPatient(tenantId, dto.soap_note_id, dto.patient_id);
     }
+
+    // Catalog integration: items may reference a tenant medication-catalog entry.
+    // Verify every referenced medication belongs to this tenant (404 otherwise).
+    await this.ensureMedicationsBelongToTenant(tenantId, dto.items);
 
     // PATIENT SAFETY: Check drug interactions and allergies before prescribing
     const safetyCheck = await this.safetyService.checkPrescriptionSafety(
@@ -68,7 +72,12 @@ export class PrescriptionService {
         is_cancelled: false,
         items: {
           create: dto.items.map(item => ({
+            // Composite tenant FK: the item's tenant_id must equal its parent
+            // prescription's tenant_id (DB-enforced since migration
+            // 20261221600000_composite_tenant_fks).
+            tenant_id: tenantId,
             medication_name: item.medication_name,
+            medication_id: item.medication_id || null,
             active_ingredient: item.active_ingredient || null,
             dosage: item.dosage,
             frequency: item.frequency,
@@ -164,7 +173,17 @@ export class PrescriptionService {
       throw new BadRequestException('Cannot update a cancelled prescription');
     }
 
-    const isEditingFinal = prescription.prescription_status === 'FINALIZED';
+    // SEC-07: FINALIZED prescriptions are signed medical records and are immutable.
+    // Corrections must create a NEW prescription version instead of mutating the
+    // signed one. This check returns a clean 409; the database trigger installed by
+    // migration 20261221400000_freeze_finalized_prescriptions enforces the same rule
+    // for every other write path (including raw SQL).
+    if (prescription.prescription_status === 'FINALIZED') {
+      throw new ConflictException(
+        'A finalized prescription is a signed medical record and cannot be edited. ' +
+          'Create a new prescription version to correct it.',
+      );
+    }
 
     // Build audit changes: capture diff of items
     const changes: Record<string, { old?: any; new?: any }> = {};
@@ -174,9 +193,13 @@ export class PrescriptionService {
     let newItemsForSignature: any[] | null = null;
 
     if (dto.items) {
+      // Catalog integration: verify referenced catalog medications belong to the tenant.
+      await this.ensureMedicationsBelongToTenant(tenantId, dto.items);
+
       // Capture old items for audit
       const oldItems = prescription.items.map(item => ({
         medication_name: item.medication_name,
+        medication_id: (item as any).medication_id ?? null,
         active_ingredient: item.active_ingredient,
         dosage: item.dosage,
         frequency: item.frequency,
@@ -185,6 +208,7 @@ export class PrescriptionService {
       }));
       const newItems = dto.items.map(item => ({
         medication_name: item.medication_name,
+        medication_id: item.medication_id || null,
         active_ingredient: item.active_ingredient || null,
         dosage: item.dosage,
         frequency: item.frequency,
@@ -225,7 +249,10 @@ export class PrescriptionService {
       await this.prisma.client.prescriptionItem.createMany({
         data: newItemsForSignature.map((item) => ({
           prescription_id: prescription.id,
+          // Composite tenant FK: must equal the parent prescription's tenant_id.
+          tenant_id: tenantId,
           medication_name: item.medication_name,
+          medication_id: item.medication_id || null,
           active_ingredient: item.active_ingredient || null,
           dosage: item.dosage,
           frequency: item.frequency,
@@ -241,15 +268,11 @@ export class PrescriptionService {
         data: {
           tenant_id: tenantId,
           prescription_id: prescription.id,
-          action: isEditingFinal ? 'EDITED_AFTER_FINAL' : 'UPDATED',
+          action: 'UPDATED',
           performed_by: userId || prescription.doctor_id,
           changes,
         },
       });
-    }
-
-    if (isEditingFinal) {
-      this.logger.warn(`Prescription ${prescription.id} was edited after finalization by user ${userId || prescription.doctor_id}`);
     }
 
     return this.findOnePrescription(tenantId, prescription.id);
@@ -295,7 +318,17 @@ export class PrescriptionService {
   }
 
   async deletePrescription(tenantId: string, id: string) {
-    await this.findOnePrescription(tenantId, id);
+    const prescription = await this.findOnePrescription(tenantId, id);
+
+    // SEC-07: FINALIZED prescriptions are signed medical records and are immutable;
+    // they can never be deleted (also enforced by the DB freeze trigger).
+    if (prescription.prescription_status === 'FINALIZED') {
+      throw new ConflictException(
+        'A finalized prescription is a signed medical record and cannot be deleted. ' +
+          'Create a new prescription version to correct it.',
+      );
+    }
+
     await this.prisma.client.$transaction([
       this.prisma.client.prescriptionItem.deleteMany({
         where: { prescription_id: id, prescription: { tenant_id: tenantId } },
@@ -308,6 +341,16 @@ export class PrescriptionService {
 
   async cancelPrescription(tenantId: string, id: string) {
     const prescription = await this.findOnePrescription(tenantId, id);
+
+    // SEC-07: cancelling flips a row in the prescriptions table; the DB freeze
+    // trigger rejects UPDATEs of FINALIZED rows, so surface it as a clean 409 here.
+    if (prescription.prescription_status === 'FINALIZED') {
+      throw new ConflictException(
+        'A finalized prescription is a signed medical record and cannot be cancelled. ' +
+          'Create a new prescription version to correct it.',
+      );
+    }
+
     await this.prisma.client.prescription.updateMany({
       where: { id: prescription.id, tenant_id: tenantId },
       data: { is_cancelled: true },
@@ -333,6 +376,30 @@ export class PrescriptionService {
     });
     if (!note) {
       throw new BadRequestException('SOAP note does not belong to the selected patient');
+    }
+  }
+
+  /**
+   * Catalog integration (Phase 0): prescription items may optionally reference an entry
+   * in the tenant medication catalog. Every referenced medication must exist within the
+   * tenant — otherwise 404. (RLS would also hide other tenants' rows, but the explicit
+   * check keeps error semantics consistent and avoids leaking id existence.)
+   */
+  private async ensureMedicationsBelongToTenant(
+    tenantId: string,
+    items: Array<{ medication_id?: string }>,
+  ) {
+    const ids = [
+      ...new Set(items.map((i) => i.medication_id).filter((x): x is string => Boolean(x))),
+    ];
+    if (ids.length === 0) return;
+
+    const found = await this.prisma.client.medication.findMany({
+      where: { tenant_id: tenantId, id: { in: ids } },
+      select: { id: true },
+    });
+    if (found.length !== ids.length) {
+      throw new NotFoundException('One or more medications were not found in this clinic');
     }
   }
 

@@ -3,6 +3,7 @@ import { QueueController } from './queue.controller.js';
 import { QueueService } from './queue.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
+import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 
 const mockPrisma = { client: {} };
 
@@ -26,6 +27,8 @@ describe('QueueController', () => {
       ],
     })
       .overrideInterceptor(TenantInterceptor)
+      .useValue({ intercept: (_ctx: any, next: any) => next.handle() })
+      .overrideInterceptor(AuditInterceptor)
       .useValue({ intercept: (_ctx: any, next: any) => next.handle() })
       .compile();
 

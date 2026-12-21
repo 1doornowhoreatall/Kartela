@@ -39,12 +39,16 @@ describe('PaymentPlanService', () => {
         invoicePaymentPlan: {
           create: jest.fn().mockResolvedValue(mockPlan),
           findUnique: jest.fn(),
+          findFirst: jest.fn(),
           update: jest.fn(),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         paymentPlanInstallment: {
           createMany: jest.fn().mockResolvedValue({ count: 3 }),
           findUnique: jest.fn(),
+          findFirst: jest.fn(),
           update: jest.fn(),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findMany: jest.fn(),
         },
       },
@@ -92,6 +96,13 @@ describe('PaymentPlanService', () => {
         }),
       );
       expect(mockPrisma.client.paymentPlanInstallment.createMany).toHaveBeenCalled();
+      // Composite tenant FK (migration 20261221600000): every installment row
+      // carries the parent plan's tenant_id.
+      const createManyCall = mockPrisma.client.paymentPlanInstallment.createMany.mock.calls[0][0];
+      expect(createManyCall.data.length).toBe(3);
+      expect(
+        createManyCall.data.every((i: any) => i.tenant_id === tenantId && i.payment_plan_id === 'pp-1'),
+      ).toBe(true);
     });
 
     it('should throw NotFoundException if invoice not found', async () => {
@@ -186,33 +197,35 @@ describe('PaymentPlanService', () => {
         ],
       };
 
-      mockPrisma.client.paymentPlanInstallment.findUnique.mockResolvedValue(mockInstallment);
-      mockPrisma.client.paymentPlanInstallment.update.mockResolvedValue({
-        ...mockInstallment,
-        status: 'PAID',
+      mockPrisma.client.paymentPlanInstallment.findFirst.mockResolvedValue(mockInstallment);
+      mockPrisma.client.invoicePaymentPlan.findFirst.mockResolvedValue(mockPlanWithPayments);
+      mockPrisma.client.invoicePaymentPlan.findUnique.mockResolvedValue({
+        ...mockPlanWithPayments,
+        invoice: { patient: {} },
+        payments: [{ installment_number: 1, status: 'PAID' }],
       });
-      mockPrisma.client.invoicePaymentPlan.findUnique.mockResolvedValue(mockPlanWithPayments);
-      mockPrisma.client.invoicePaymentPlan.update.mockResolvedValue({
-        ...mockPlan,
-        paid_installments: 1,
-        status: 'ACTIVE',
-      });
-      mockPrisma.client.invoicePaymentPlan.findUnique
-        .mockResolvedValueOnce(mockPlanWithPayments)
-        .mockResolvedValueOnce({
-          ...mockPlan,
-          paid_installments: 1,
-          status: 'ACTIVE',
-          invoice: { patient: {} },
-          payments: [{ installment_number: 1, status: 'PAID' }],
-        });
 
       const result = await service.recordPayment(tenantId, 'pp-1', 'inst-1');
 
-      expect(mockPrisma.client.paymentPlanInstallment.update).toHaveBeenCalledWith({
-        where: { id: 'inst-1' },
+      // Tenant-scoped lookup: the installment must belong to this plan AND tenant.
+      expect(mockPrisma.client.paymentPlanInstallment.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'inst-1',
+            payment_plan_id: 'pp-1',
+            payment_plan: { tenant_id: tenantId },
+          },
+        }),
+      );
+      expect(mockPrisma.client.paymentPlanInstallment.updateMany).toHaveBeenCalledWith({
+        where: { id: 'inst-1', tenant_id: tenantId },
         data: { status: 'PAID', paid_at: expect.any(Date) },
       });
+      expect(mockPrisma.client.invoicePaymentPlan.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'pp-1', tenant_id: tenantId },
+        }),
+      );
     });
 
     it('should set plan to COMPLETED when all installments paid', async () => {
@@ -227,22 +240,15 @@ describe('PaymentPlanService', () => {
         ],
       };
 
-      mockPrisma.client.paymentPlanInstallment.findUnique.mockResolvedValue(mockInstallment);
-      mockPrisma.client.paymentPlanInstallment.update.mockResolvedValue({
-        ...mockInstallment,
-        status: 'PAID',
-      });
+      mockPrisma.client.paymentPlanInstallment.findFirst.mockResolvedValue(mockInstallment);
+      mockPrisma.client.invoicePaymentPlan.findFirst.mockResolvedValue(mockPlanWithPayments);
       mockPrisma.client.invoicePaymentPlan.findUnique.mockResolvedValue(mockPlanWithPayments);
-      mockPrisma.client.invoicePaymentPlan.update.mockResolvedValue({
-        ...mockPlan,
-        paid_installments: 3,
-        status: 'COMPLETED',
-      });
 
       await service.recordPayment(tenantId, 'pp-1', 'inst-3');
 
-      expect(mockPrisma.client.invoicePaymentPlan.update).toHaveBeenCalledWith(
+      expect(mockPrisma.client.invoicePaymentPlan.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
+          where: { id: 'pp-1', tenant_id: tenantId },
           data: expect.objectContaining({
             status: 'COMPLETED',
           }),
@@ -251,11 +257,22 @@ describe('PaymentPlanService', () => {
     });
 
     it('should throw NotFoundException if installment not found', async () => {
-      mockPrisma.client.paymentPlanInstallment.findUnique.mockResolvedValue(null);
+      mockPrisma.client.paymentPlanInstallment.findFirst.mockResolvedValue(null);
 
       await expect(
         service.recordPayment(tenantId, 'pp-1', 'nonexistent'),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('rejects an installment belonging to another tenant or plan', async () => {
+      // The tenant-scoped lookup finds nothing for a foreign installment id,
+      // so no write is attempted at all.
+      mockPrisma.client.paymentPlanInstallment.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.recordPayment(tenantId, 'pp-1', 'inst-of-other-tenant'),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.client.paymentPlanInstallment.updateMany).not.toHaveBeenCalled();
     });
   });
 
@@ -298,12 +315,12 @@ describe('PaymentPlanService', () => {
 
   describe('findByInvoice', () => {
     it('should return payment plan for a specific invoice', async () => {
-      mockPrisma.client.invoicePaymentPlan.findUnique.mockResolvedValue(mockPlan);
+      mockPrisma.client.invoicePaymentPlan.findFirst.mockResolvedValue(mockPlan);
 
       const result = await service.findByInvoice(tenantId, 'inv-1');
 
-      expect(mockPrisma.client.invoicePaymentPlan.findUnique).toHaveBeenCalledWith({
-        where: { invoice_id: 'inv-1' },
+      expect(mockPrisma.client.invoicePaymentPlan.findFirst).toHaveBeenCalledWith({
+        where: { invoice_id: 'inv-1', tenant_id: tenantId },
         include: { payments: { orderBy: { installment_number: 'asc' } } },
       });
       expect(result?.invoice_id).toBe('inv-1');
@@ -350,18 +367,25 @@ describe('PaymentPlanService', () => {
 
   describe('cancel', () => {
     it('should set plan status to CANCELLED', async () => {
-      mockPrisma.client.invoicePaymentPlan.update.mockResolvedValue({
+      mockPrisma.client.invoicePaymentPlan.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.client.invoicePaymentPlan.findUnique.mockResolvedValue({
         ...mockPlan,
         status: 'CANCELLED',
       });
 
       const result = await service.cancel(tenantId, 'pp-1');
 
-      expect(mockPrisma.client.invoicePaymentPlan.update).toHaveBeenCalledWith({
-        where: { id: 'pp-1' },
+      expect(mockPrisma.client.invoicePaymentPlan.updateMany).toHaveBeenCalledWith({
+        where: { id: 'pp-1', tenant_id: tenantId },
         data: { status: 'CANCELLED' },
       });
       expect(result.status).toBe('CANCELLED');
+    });
+
+    it('throws NotFoundException when the plan is not in the tenant', async () => {
+      mockPrisma.client.invoicePaymentPlan.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.cancel(tenantId, 'pp-of-other-tenant')).rejects.toThrow(NotFoundException);
     });
   });
 });

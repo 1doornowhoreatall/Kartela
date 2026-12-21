@@ -76,13 +76,16 @@ export class AdminService {
         ? new Date(Date.now() + 15 * 60 * 1000)
         : null;
 
-      await this.prisma.$executeRaw`
+      // platform_admins is not in the RLS ENABLE list, but route the
+      // lockout-counter writes through runWithoutRls for consistency with
+      // the adjacent platform-admin reads and future-proofing.
+      await this.prisma.runWithoutRls((tx) => tx.$executeRaw`
         UPDATE platform_admins
         SET failed_login_attempts = ${newAttempts},
             lockout_until = ${lockoutUntil},
             updated_at = NOW()
         WHERE id = ${admin.id}
-      `;
+      `);
 
       if (lockoutUntil) {
         throw new UnauthorizedException('Account locked due to too many failed attempts. Try again in 15 minutes.');
@@ -91,13 +94,13 @@ export class AdminService {
     }
 
     // Successful login - reset failed attempts
-    await this.prisma.$executeRaw`
+    await this.prisma.runWithoutRls((tx) => tx.$executeRaw`
       UPDATE platform_admins
       SET failed_login_attempts = 0,
           lockout_until = NULL,
           updated_at = NOW()
       WHERE id = ${admin.id}
-    `;
+    `);
 
     const payload = {
       sub: admin.id,
@@ -118,7 +121,7 @@ export class AdminService {
 
   async getDashboardStats() {
     const [tenantCount, userCount, patientCount, activeSubscriptionCount, planDistribution, recentActivity, systemHealth] = await Promise.all([
-      this.prisma.tenant.count(),
+      this.prisma.runWithoutRls((tx) => tx.tenant.count()),
       this.prisma.runWithoutRls((tx) => tx.user.count()),
       this.prisma.runWithoutRls((tx) => tx.patient.count()),
       this.prisma.runWithoutRls((tx) => tx.subscription.count({ where: { status: 'ACTIVE' } })),
@@ -182,33 +185,41 @@ export class AdminService {
   }
 
   async findAllTenants() {
-    return this.prisma.tenant.findMany({
-      orderBy: { created_at: 'desc' },
-      include: {
-        _count: {
-          select: { users: true, patients: true },
+    // Platform-admin operation: cross-tenant by design (bypasses tenant RLS).
+    return this.prisma.runWithoutRls((tx) =>
+      tx.tenant.findMany({
+        orderBy: { created_at: 'desc' },
+        include: {
+          _count: {
+            select: { users: true, patients: true },
+          },
         },
-      },
-    });
+      }),
+    );
   }
 
   async createTenant(dto: CreateTenantDto, adminId: string | null, ip?: string | null, userAgent?: string | null) {
-    const existing = await this.prisma.tenant.findFirst({
-      where: { OR: [{ email: dto.email }, { name: dto.name }] },
-    });
+    // Platform-admin operation: cross-tenant by design (bypasses tenant RLS).
+    const existing = await this.prisma.runWithoutRls((tx) =>
+      tx.tenant.findFirst({
+        where: { OR: [{ email: dto.email }, { name: dto.name }] },
+      }),
+    );
     if (existing) {
       throw new ConflictException('Tenant with this email or name already exists');
     }
 
-    const tenant = await this.prisma.tenant.create({
-      data: {
-        name: dto.name,
-        email: dto.email,
-        fiscal_code: dto.fiscal_code ?? null,
-        phone: dto.phone ?? null,
-        address: dto.address ?? null,
-      },
-    });
+    const tenant = await this.prisma.runWithoutRls((tx) =>
+      tx.tenant.create({
+        data: {
+          name: dto.name,
+          email: dto.email,
+          fiscal_code: dto.fiscal_code ?? null,
+          phone: dto.phone ?? null,
+          address: dto.address ?? null,
+        },
+      }),
+    );
 
     await this.writeAuditLog(
       tenant.id, adminId, 'ADMIN_CREATE_TENANT',
@@ -220,7 +231,8 @@ export class AdminService {
   }
 
   async updateTenant(id: string, dto: UpdateTenantDto, adminId: string | null, ip?: string | null, userAgent?: string | null) {
-    const tenant = await this.prisma.tenant.findUnique({ where: { id } });
+    // Platform-admin operation: cross-tenant by design (bypasses tenant RLS).
+    const tenant = await this.prisma.runWithoutRls((tx) => tx.tenant.findUnique({ where: { id } }));
     if (!tenant) {
       throw new NotFoundException('Tenant not found');
     }
@@ -241,10 +253,12 @@ export class AdminService {
     if (dto.subscription_plan !== undefined) data.subscription_plan = dto.subscription_plan;
     if (dto.is_active !== undefined) data.is_active = dto.is_active;
 
-    const updated = await this.prisma.tenant.update({
-      where: { id },
-      data,
-    });
+    const updated = await this.prisma.runWithoutRls((tx) =>
+      tx.tenant.update({
+        where: { id },
+        data,
+      }),
+    );
 
     await this.writeAuditLog(
       id, adminId, 'ADMIN_UPDATE_TENANT',
@@ -286,7 +300,8 @@ export class AdminService {
   }
 
   async createUser(dto: CreateUserAdminDto, adminId: string | null, ip?: string | null, userAgent?: string | null) {
-    const tenant = await this.prisma.tenant.findUnique({ where: { id: dto.tenant_id } });
+    // Platform-admin operation: cross-tenant by design (bypasses tenant RLS).
+    const tenant = await this.prisma.runWithoutRls((tx) => tx.tenant.findUnique({ where: { id: dto.tenant_id } }));
     if (!tenant) {
       throw new NotFoundException('Tenant not found');
     }

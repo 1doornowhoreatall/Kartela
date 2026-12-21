@@ -1,11 +1,13 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, UseGuards, ParseUUIDPipe } from '@nestjs/common';
 import { PlatformAdminGuard } from '../../common/guards/platform-admin.guard.js';
+import { PlatformAdminRoute } from '../../common/decorators/platform-admin-route.decorator.js';
 import { HelpService } from './help.service.js';
 import { CreateHelpArticleDto } from './dto/create-help-article.dto.js';
 import { UpdateHelpArticleDto } from './dto/update-help-article.dto.js';
 
 @Controller('admin/help')
 @UseGuards(PlatformAdminGuard)
+@PlatformAdminRoute()
 export class HelpAdminController {
   constructor(private readonly helpService: HelpService) {}
 

@@ -44,7 +44,7 @@ export default function TrendChart({
         <h3 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h3>
         {subtitle && <p className="text-xs text-slate-500 mt-1">{subtitle}</p>}
         <div className="flex items-center justify-center py-12 text-slate-400 text-sm">
-          {t('dashboard.no_trend_data', 'No trend data available')}
+          {t('dashboard.no_trend_data')}
         </div>
       </div>
     );

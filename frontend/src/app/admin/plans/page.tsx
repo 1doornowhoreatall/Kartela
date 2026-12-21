@@ -66,10 +66,10 @@ export default function AdminPlansPage() {
         isOpen={Boolean(planToDeactivate)}
         onClose={() => setPlanToDeactivate(null)}
         onConfirm={handleDelete}
-        title={t('admin.plans.deactivate', 'Deactivate plan')}
+        title={t('admin.plans.deactivate')}
         message={`${t('admin.plans.deactivate_plan')} ${planToDeactivate?.name ?? ''}`}
-        confirmLabel={t('admin.plans.deactivate', 'Deactivate')}
-        cancelLabel={t('common.cancel', 'Cancel')}
+        confirmLabel={t('admin.plans.deactivate')}
+        cancelLabel={t('common.cancel')}
         variant="warning"
         loading={deactivating}
       />

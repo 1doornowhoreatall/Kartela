@@ -7,7 +7,7 @@ import '@/lib/i18n';
 export default function AppointmentsNewLoading() {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center justify-center min-h-[60vh]" role="status" aria-live="polite" aria-label={t('common.loading', 'Loading...')}>
+    <div className="flex items-center justify-center min-h-[60vh]" role="status" aria-live="polite" aria-label={t('common.loading')}>
       <Loader2 className="h-8 w-8 animate-spin text-sky-500" />
     </div>
   );

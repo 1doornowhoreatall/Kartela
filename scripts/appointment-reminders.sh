@@ -13,7 +13,12 @@
 set -euo pipefail
 
 API_URL="${API_URL:-http://localhost:4000/api/v1}"
-CRON_SECRET="${CRON_SECRET:-internal-cron-secret}"
+# FIXED 2026-12-21 (Phase 0 security): fail closed instead of using a weak
+# built-in default. CRON_SECRET must be provided by the environment/crontab.
+if [ -z "${CRON_SECRET:-}" ] || [ "${CRON_SECRET}" = "internal-cron-secret" ]; then
+  echo "[$(date -Is)] ERROR: CRON_SECRET is not set (or is the insecure default). Aborting."
+  exit 1
+fi
 ENDPOINT="${API_URL}/cron/appointment-reminders"
 
 echo "[$(date -Is)] Triggering appointment reminders..."

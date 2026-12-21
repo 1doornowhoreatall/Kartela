@@ -14,7 +14,7 @@
     "test:cov": "npm run test:cov --prefix backend",
     "prisma:generate": "npm run prisma:generate --prefix backend",
     "prisma:migrate": "npm run prisma:migrate --prefix backend",
-    "db:seed": "node -e \"const {execSync}=require('child_process');const url=process.env.DATABASE_URL;if(!url){console.error('DATABASE_URL environment variable is required');process.exit(1);}execSync('psql \\\"'+url+'\\\" -f database/seed.sql',{stdio:'inherit',shell:true})\"",
+    "db:seed": "npm run seed --prefix backend",
     "seed": "npm run seed --prefix backend",
     "deploy": "bash deploy.sh",
     "ci:backend": "npm ci --prefix backend && ln -sfn backend/node_modules node_modules && npm run prisma:generate --prefix backend && npm run build --prefix backend",
