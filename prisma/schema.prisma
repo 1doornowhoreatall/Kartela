@@ -541,6 +541,22 @@ model SOAPNote {
   amendment_reason String? // reserved: reason of the most recent amendment; amendments live in soap_note_amendments (signed rows cannot be updated by the immutability trigger)
   superseded_by    String? // id of the SOAP note that supersedes this one, when replaced
 
+  // Clinical template linkage (cycle 16; template engine shipped in cycle 15):
+  // records WHICH versioned ClinicalTemplate this note was created/edited from and
+  // the clinician's filled-in answers, keyed by the template's section key:
+  //   template_data = { [sectionKey]: string | number | boolean }
+  // template_version is the ClinicalTemplate.version at create/edit time, so the
+  // note stays resolvable after the template is version-bumped or soft-deactivated.
+  // PLAIN nullable columns on purpose — NO FK to clinical_templates: templates are
+  // only ever soft-deactivated (is_active = false, never hard-deleted) and the API
+  // validates that template_id exists in the tenant on every write (404 otherwise),
+  // so a DB-level FK would add nothing; keeping the pointer plain also guarantees a
+  // future hard delete of a template row can never erase or break the historical
+  // linkage on a clinical note.
+  template_id      String?
+  template_version Int?
+  template_data    Json?
+
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
   created_by String?

@@ -1,4 +1,4 @@
-import { IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, IsArray, ValidateNested } from 'class-validator';
+import { IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, IsArray, IsInt, IsObject, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class DiagnosisDto {
@@ -49,4 +49,25 @@ export class CreateSoapDto {
   @ValidateNested({ each: true })
   @Type(() => DiagnosisDto)
   diagnoses?: DiagnosisDto[];
+
+  // --- Clinical template linkage (cycle 16) -------------------------------------
+  // Optional reference to the versioned ClinicalTemplate this note was created
+  // from. The service validates that template_id exists in the tenant (404
+  // otherwise) and snapshots template_version when it is not supplied.
+  @IsOptional()
+  @IsString()
+  template_id?: string;
+
+  // ClinicalTemplate.version at create/edit time. Stored AS GIVEN when provided;
+  // otherwise the service reads the template's current version. Must be an integer.
+  @IsOptional()
+  @IsInt()
+  template_version?: number;
+
+  // The clinician's filled-in answers: { [sectionKey]: string | number | boolean }.
+  // Must be a JSON object (non-objects are rejected with 400 by both the DTO pipe
+  // and the service).
+  @IsOptional()
+  @IsObject({ message: 'template_data must be a JSON object' })
+  template_data?: Record<string, string | number | boolean>;
 }
