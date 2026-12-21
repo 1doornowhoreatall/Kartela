@@ -3,7 +3,7 @@ import { NotificationPreferenceService } from './notification-preference.service
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
 
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
@@ -12,7 +12,7 @@ export class NotificationPreferenceController {
   constructor(private readonly prefService: NotificationPreferenceService) {}
 
   @Get()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.ACCOUNTANT, UserRole.PATIENT)
+  @Permissions('account.self')
   async getPreferences(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -21,7 +21,7 @@ export class NotificationPreferenceController {
   }
 
   @Put()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.ACCOUNTANT, UserRole.PATIENT)
+  @Permissions('account.self')
   async updatePreferences(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,

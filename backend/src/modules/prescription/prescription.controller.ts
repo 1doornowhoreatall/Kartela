@@ -8,11 +8,13 @@ import { UpdatePrescriptionDto } from './dto/update-prescription.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { paginationFromQuery } from '../../common/utils/query-params.js';
 import { UserRole } from '@prisma/client';
+import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 
+@RequireFeature('prescriptions')
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
 @Controller('prescriptions')
 export class PrescriptionController {
@@ -23,7 +25,7 @@ export class PrescriptionController {
   ) {}
 
   @Post()
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('prescriptions.write')
   async createPrescription(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') doctorId: string,
@@ -33,7 +35,7 @@ export class PrescriptionController {
   }
 
   @Post('check-safety')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('prescriptions.write')
   @HttpCode(HttpStatus.OK)
   async checkPrescriptionSafety(
     @CurrentUser('tenant_id') tenantId: string,
@@ -47,7 +49,7 @@ export class PrescriptionController {
   }
 
   @Get()
-  @Roles(UserRole.DOCTOR, UserRole.NURSE, UserRole.CLINIC_OWNER, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('prescriptions.read')
   async findTenantPrescriptions(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -64,7 +66,7 @@ export class PrescriptionController {
   }
 
   @Get(':id')
-  @Roles(UserRole.DOCTOR, UserRole.NURSE, UserRole.CLINIC_OWNER, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('prescriptions.read')
   async findOnePrescription(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -74,7 +76,7 @@ export class PrescriptionController {
   }
 
   @Get(':id/pdf')
-  @Roles(UserRole.DOCTOR, UserRole.NURSE, UserRole.CLINIC_OWNER, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('prescriptions.read')
   async downloadPrescriptionPdf(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -91,7 +93,7 @@ export class PrescriptionController {
   }
 
   @Post(':id/finalize')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('prescriptions.write')
   @HttpCode(HttpStatus.OK)
   async finalizePrescription(
     @CurrentUser('tenant_id') tenantId: string,
@@ -102,7 +104,7 @@ export class PrescriptionController {
   }
 
   @Get(':id/audits')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('prescriptions.audit.read')
   async getPrescriptionAudits(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -111,7 +113,7 @@ export class PrescriptionController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('prescriptions.write')
   async updatePrescription(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -123,7 +125,7 @@ export class PrescriptionController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('prescriptions.write')
   async deletePrescription(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -133,7 +135,7 @@ export class PrescriptionController {
 
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('prescriptions.write')
   async cancelPrescription(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,

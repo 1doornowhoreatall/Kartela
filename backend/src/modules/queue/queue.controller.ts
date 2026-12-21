@@ -4,13 +4,15 @@ import { UpdateQueueStatusDto } from './dto/update-queue.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
+import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 
 /**
  * Waiting Room Queue Controller.
  * Manages patient flow: check-in → in-consultation → completed.
  */
+@RequireFeature('appointments')
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
 @Controller('queue')
 export class QueueController {
@@ -18,7 +20,7 @@ export class QueueController {
 
   /** Get current waiting room queue for today */
   @Get()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('queue.read')
   async getQueue(
     @CurrentUser('tenant_id') tenantId: string,
     @Query('date') date?: string,
@@ -29,7 +31,7 @@ export class QueueController {
 
   /** Get queue stats (waiting count, avg wait, etc.) */
   @Get('stats')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('queue.read')
   async getQueueStats(
     @CurrentUser('tenant_id') tenantId: string,
     @Query('date') date?: string,
@@ -39,7 +41,7 @@ export class QueueController {
 
   /** Check in a patient (BOOKED → CHECKED_IN) */
   @Post(':id/checkin')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.RECEPTIONIST, UserRole.NURSE)
+  @Permissions('queue.frontdesk')
   async checkIn(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id') id: string,
@@ -49,7 +51,7 @@ export class QueueController {
 
   /** Start consultation (CHECKED_IN → IN_CONSULTATION) */
   @Post(':id/start')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('queue.consult')
   async startConsultation(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id') id: string,
@@ -59,7 +61,7 @@ export class QueueController {
 
   /** Complete appointment (IN_CONSULTATION → COMPLETED) */
   @Post(':id/complete')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('queue.consult')
   async completeAppointment(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id') id: string,
@@ -69,7 +71,7 @@ export class QueueController {
 
   /** Get waiting room analytics: avg wait time by hour, queue length heatmap */
   @Get('analytics')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('queue.read')
   async getQueueAnalytics(
     @CurrentUser('tenant_id') tenantId: string,
     @Query('date') date?: string,
@@ -79,7 +81,7 @@ export class QueueController {
 
   /** Mark as no-show (BOOKED → NO_SHOW) */
   @Post(':id/noshow')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.RECEPTIONIST, UserRole.NURSE)
+  @Permissions('queue.frontdesk')
   async markNoShow(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id') id: string,
@@ -89,7 +91,7 @@ export class QueueController {
 
   /** Update appointment status (generic) */
   @Patch(':id/status')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('queue.frontdesk')
   async updateStatus(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id') id: string,

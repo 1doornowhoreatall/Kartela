@@ -3,7 +3,7 @@ import { ReportsAnalyticsService } from './reports-analytics.service.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
 
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
@@ -12,7 +12,7 @@ export class ReportsAnalyticsController {
   constructor(private readonly analyticsService: ReportsAnalyticsService) {}
 
   @Get('revenue-forecast')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.SUPER_ADMIN)
+  @Permissions('analytics.read')
   async getRevenueForecast(
     @CurrentUser('tenant_id') tenantId: string,
     @Query('months') months?: string,
@@ -21,7 +21,7 @@ export class ReportsAnalyticsController {
   }
 
   @Get('retention')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.SUPER_ADMIN)
+  @Permissions('analytics.read')
   async getRetentionMetrics(
     @CurrentUser('tenant_id') tenantId: string,
   ) {

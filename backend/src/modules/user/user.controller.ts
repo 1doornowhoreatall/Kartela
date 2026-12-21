@@ -1,21 +1,26 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseInterceptors, ParseUUIDPipe } from '@nestjs/common';
 import { UserService } from './user.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
+import { CreatePatientAccountDto } from './dto/create-patient-account.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
-import { UserRole } from '@prisma/client';
 
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
 @Controller('users')
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
+  private canManageStaff(user: any): boolean {
+    const perms: string[] = Array.isArray(user?.permissions) ? user.permissions : [];
+    return perms.includes('staff.manage');
+  }
+
   @Post()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
+  @Permissions('staff.manage')
   async create(
     @CurrentUser() currentUser: any,
     @Body() dto: CreateUserDto,
@@ -23,26 +28,47 @@ export class UserController {
     return this.userService.create(currentUser.tenant_id, currentUser.role, dto);
   }
 
+  /**
+   * The only path allowed to create a PATIENT login. Owner/super-admin only;
+   * the account is linked to an existing patient in the same clinic.
+   */
+  @Post('patient-account')
+  @Permissions('patients.portal.manage')
+  async createPatientAccount(
+    @CurrentUser() currentUser: any,
+    @Body() dto: CreatePatientAccountDto,
+  ) {
+    return this.userService.createPatientAccount(currentUser.tenant_id, currentUser.id, dto);
+  }
+
   @Get()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Permissions('staff.read')
   async findAll(
-    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser() currentUser: any,
     @Query() pagination?: PaginationDto,
   ): Promise<PaginatedResponse<any>> {
-    return this.userService.findAll(tenantId, pagination);
+    return this.userService.findAll(
+      currentUser.tenant_id,
+      pagination,
+      this.canManageStaff(currentUser),
+    );
   }
 
   @Get(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('staff.read')
   async findOne(
-    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser() currentUser: any,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.userService.findOne(tenantId, id);
+    return this.userService.findOne(
+      currentUser.tenant_id,
+      id,
+      this.canManageStaff(currentUser),
+    );
   }
 
   @Patch(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
+  @Permissions('staff.manage')
   async update(
     @CurrentUser() currentUser: any,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -58,11 +84,16 @@ export class UserController {
   }
 
   @Delete(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
+  @Permissions('staff.manage')
   async remove(
-    @CurrentUser('tenant_id') tenantId: string,
+    @CurrentUser() currentUser: any,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    return this.userService.remove(tenantId, id);
+    return this.userService.remove(
+      currentUser.tenant_id,
+      id,
+      currentUser.role,
+      currentUser.id,
+    );
   }
 }

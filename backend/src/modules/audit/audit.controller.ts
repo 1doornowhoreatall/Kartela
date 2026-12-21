@@ -2,7 +2,7 @@ import { Controller, Get, Post, Query, UseInterceptors, UseGuards } from '@nestj
 import { AuditService } from './audit.service.js';
 import { AuditRetentionService } from './audit-retention.service.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { UserRole } from '@prisma/client';
@@ -44,10 +44,7 @@ export class AuditController {
   ) {}
 
   @Get()
-  @Roles(
-    UserRole.SUPER_ADMIN,
-    UserRole.CLINIC_OWNER,
-  )
+  @Permissions('audit.read')
   async getAuditLogs(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -57,13 +54,13 @@ export class AuditController {
   }
 
   @Get('retention/stats')
-  @Roles(UserRole.SUPER_ADMIN, UserRole.CLINIC_OWNER)
+  @Permissions('audit.read')
   async getRetentionStats() {
     return this.retentionService.getStats();
   }
 
   @Post('retention/purge')
-  @Roles(UserRole.SUPER_ADMIN)
+  @Permissions('audit.purge')
   async purgeOldLogs(@Query() query?: PurgeDto) {
     return this.retentionService.purgeOldLogs(query?.retention_days);
   }

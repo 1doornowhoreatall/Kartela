@@ -5,6 +5,7 @@ import '@/lib/i18n';
 import apiClient from '@/lib/api-client';
 import { unwrapList } from '@/lib/api-helpers';
 import { toast } from '@/store/use-toast-store';
+import { useSessionStore } from '@/store/use-session-store';
 
 const FORM_FIELDS = [
   { key: 'chief_complaint', label: 'Ankesa kryesore', type: 'textarea' },
@@ -87,6 +88,9 @@ export default function IntakePage() {
 function IntakeFormFields({ formData, formId, status, onClose }: { formData: any; formId: string; status: string; onClose: () => void }) {
   const [values, setValues] = useState<Record<string, string>>(formData || {});
   const { t } = useTranslation();
+  const { user } = useSessionStore();
+  const canCreate = Boolean(user?.permissions?.includes('intake.create'));
+  const canReview = Boolean(user?.permissions?.includes('intake.review'));
 
   return (
     <div className="space-y-4">
@@ -102,7 +106,7 @@ function IntakeFormFields({ formData, formId, status, onClose }: { formData: any
           />
         </div>
       ))}
-      {status === 'PENDING' && (
+      {canCreate && status === 'PENDING' && (
         <button onClick={async () => {
           try {
             await apiClient.post(`/intake/${formId}/submit`, { form_data: values });
@@ -112,7 +116,7 @@ function IntakeFormFields({ formData, formId, status, onClose }: { formData: any
           }
         }} className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700">Paraqit</button>
       )}
-      {status === 'COMPLETED' && (
+      {canReview && status === 'COMPLETED' && (
         <button onClick={async () => {
           try {
             await apiClient.post(`/intake/${formId}/review`);

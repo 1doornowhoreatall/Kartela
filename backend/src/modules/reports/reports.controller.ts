@@ -2,7 +2,7 @@ import { Controller, Get, Post, Query, Res, UseInterceptors, Header } from '@nes
 import { Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { ReportsService } from './reports.service.js';
 import { ReportsExportService } from './reports-export.service.js';
@@ -13,15 +13,7 @@ export class ReportsController {
   constructor(private readonly reportsService: ReportsService, private readonly reportsExportService: ReportsExportService) {}
 
   @Get('dashboard')
-  @Roles(
-    UserRole.CLINIC_OWNER,
-    UserRole.DOCTOR,
-    UserRole.ACCOUNTANT,
-    UserRole.NURSE,
-    UserRole.RECEPTIONIST,
-    UserRole.LABORATORY_STAFF,
-    UserRole.PATIENT,
-  )
+  @Permissions('dashboard.read')
   dashboard(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -30,7 +22,7 @@ export class ReportsController {
   }
 
   @Get('analytics/trends')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.DOCTOR)
+  @Permissions('analytics.read')
   async analyticsTrends(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -41,7 +33,7 @@ export class ReportsController {
   }
 
   @Get('clinic')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('reports.read')
   clinic(
     @CurrentUser('tenant_id') tenantId: string,
     @Query('range') range?: string,
@@ -54,7 +46,7 @@ export class ReportsController {
 
   /** Export invoices as CSV */
   @Get('export/invoices')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('reports.read')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   async exportInvoices(
     @CurrentUser('tenant_id') tenantId: string,
@@ -69,7 +61,7 @@ export class ReportsController {
 
   /** Export patients as CSV */
   @Get('export/patients')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('reports.read')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   async exportPatients(
     @CurrentUser('tenant_id') tenantId: string,

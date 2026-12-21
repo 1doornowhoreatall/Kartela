@@ -56,6 +56,7 @@ const MAX_MESSAGE_LENGTH = 1600;
 export default function SmsPage() {
   const { t } = useTranslation();
   const { user } = useSessionStore();
+  const canSend = Boolean(user?.permissions?.includes('sms.send'));
   const [stats, setStats] = useState<SmsStats>({ total: 0, delivered: 0, failed: 0, pending: 0 });
   const [statsLoading, setStatsLoading] = useState(true);
   const [logs, setLogs] = useState<SmsLog[]>([]);
@@ -187,6 +188,7 @@ export default function SmsPage() {
       </div>
 
       {/* Send SMS Form */}
+      {canSend && (
       <SectionCard title={t('sms.send_sms')} icon={Send}>
         <form onSubmit={handleSend} className="space-y-4 max-w-lg">
           <div>
@@ -237,6 +239,7 @@ export default function SmsPage() {
           </button>
         </form>
       </SectionCard>
+      )}
 
       {/* SMS Logs Table */}
       <SectionCard className="p-0">

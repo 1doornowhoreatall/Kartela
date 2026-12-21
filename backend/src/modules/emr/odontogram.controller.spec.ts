@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { Test, TestingModule } from '@nestjs/testing';
 import { OdontogramController } from './odontogram.controller.js';
 import { OdontogramService } from './odontogram.service.js';
-import { ROLES_KEY } from '../../common/decorators/roles.decorator.js';
+import { PERMISSIONS_KEY } from '../../common/decorators/permissions.decorator.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { UserRole } from '@prisma/client';
@@ -47,16 +47,14 @@ describe('OdontogramController', () => {
     expect(odontogramService.upsertTooth).toHaveBeenCalledWith('tenant-1', 'doctor-1', 'patient-1', '16', dto);
   });
 
-  it('restricts chart reads to clinical roles + the patient themselves', () => {
-    const roles = Reflect.getMetadata(ROLES_KEY, OdontogramController.prototype.getChart);
-    expect(roles).toEqual(
-      expect.arrayContaining([UserRole.DOCTOR, UserRole.NURSE, UserRole.CLINIC_OWNER, UserRole.PATIENT]),
-    );
+  it('requires clinical.read for chart reads', () => {
+    const perms = Reflect.getMetadata(PERMISSIONS_KEY, OdontogramController.prototype.getChart);
+    expect(perms).toEqual(['clinical.read']);
   });
 
-  it('restricts tooth writes to CLINIC_OWNER and DOCTOR', () => {
-    const roles = Reflect.getMetadata(ROLES_KEY, OdontogramController.prototype.upsertTooth);
-    expect(roles).toEqual([UserRole.DOCTOR, UserRole.CLINIC_OWNER]);
+  it('requires odontogram.write for tooth writes', () => {
+    const perms = Reflect.getMetadata(PERMISSIONS_KEY, OdontogramController.prototype.upsertTooth);
+    expect(perms).toEqual(['odontogram.write']);
   });
 
   it('delegates history fetch to the service', async () => {
@@ -65,10 +63,8 @@ describe('OdontogramController', () => {
     expect(odontogramService.getHistory).toHaveBeenCalledWith('tenant-1', 'patient-1', user, '16');
   });
 
-  it('restricts history reads to clinical roles + the patient themselves', () => {
-    const roles = Reflect.getMetadata(ROLES_KEY, OdontogramController.prototype.getHistory);
-    expect(roles).toEqual(
-      expect.arrayContaining([UserRole.DOCTOR, UserRole.NURSE, UserRole.CLINIC_OWNER, UserRole.PATIENT]),
-    );
+  it('requires clinical.read for history reads', () => {
+    const perms = Reflect.getMetadata(PERMISSIONS_KEY, OdontogramController.prototype.getHistory);
+    expect(perms).toEqual(['clinical.read']);
   });
 });

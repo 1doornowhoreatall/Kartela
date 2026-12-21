@@ -5,7 +5,7 @@ import { SendMessageDto } from './dto/send-message.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 import { UserRole } from '@prisma/client';
 import { PaginationDto } from '../../common/dto/pagination.dto.js';
@@ -17,7 +17,7 @@ export class TelemedicineController {
   constructor(private readonly telemedicineService: TelemedicineService) {}
 
   @Post()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('telemedicine.use')
   async createSession(
     @CurrentUser('tenant_id') tenantId: string,
     @Body() dto: CreateTelemedicineSessionDto,
@@ -26,7 +26,7 @@ export class TelemedicineController {
   }
 
   @Get()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('telemedicine.use')
   async getActiveSessions(
     @CurrentUser('tenant_id') tenantId: string,
     @Query() pagination?: PaginationDto,
@@ -35,7 +35,7 @@ export class TelemedicineController {
   }
 
   @Get('appointment/:appointmentId')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('telemedicine.use')
   async getSessionByAppointment(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('appointmentId', new ParseUUIDPipe()) appointmentId: string,
@@ -44,7 +44,7 @@ export class TelemedicineController {
   }
 
   @Get('patient/:patientId')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('telemedicine.use')
   async getPatientSessions(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('patientId', new ParseUUIDPipe()) patientId: string,
@@ -54,7 +54,7 @@ export class TelemedicineController {
   }
 
   @Get(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('telemedicine.use')
   async getSession(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -63,7 +63,7 @@ export class TelemedicineController {
   }
 
   @Post(':id/end')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('telemedicine.use')
   async endSession(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -72,7 +72,7 @@ export class TelemedicineController {
   }
 
   @Post(':id/messages')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.PATIENT)
+  @Permissions('telemedicine.use')
   async sendMessage(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -84,7 +84,7 @@ export class TelemedicineController {
   }
 
   @Get(':id/messages')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.PATIENT)
+  @Permissions('telemedicine.use')
   async getMessages(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() actor: any,

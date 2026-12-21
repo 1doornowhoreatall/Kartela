@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Req, Res, HttpCode, HttpStatus, UnauthorizedException, UseGuards } from '@nestjs/common';
+﻿import { Controller, Get, Post, Body, Req, Res, HttpCode, HttpStatus, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
@@ -12,7 +12,7 @@ import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { LoginRateLimitGuard } from '../../common/guards/login-rate-limit.guard.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
 
 @Controller('auth')
@@ -108,13 +108,13 @@ export class AuthController {
     return result;
   }
 
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF, UserRole.ACCOUNTANT, UserRole.PATIENT)
+  @Permissions('account.self')
   @Post('mfa/setup')
   async setupMfa(@CurrentUser('id') userId: string) {
     return this.authService.generateMfaSetup(userId);
   }
 
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF, UserRole.ACCOUNTANT, UserRole.PATIENT)
+  @Permissions('account.self')
   @Post('mfa/enable')
   @HttpCode(HttpStatus.OK)
   async enableMfa(
@@ -124,7 +124,7 @@ export class AuthController {
     return this.authService.enableMfa(userId, code);
   }
 
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF, UserRole.ACCOUNTANT, UserRole.PATIENT)
+  @Permissions('account.self')
   @Post('mfa/disable')
   @HttpCode(HttpStatus.OK)
   async disableMfa(
@@ -167,7 +167,7 @@ export class AuthController {
     return this.authService.resetPassword(dto);
   }
 
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF, UserRole.ACCOUNTANT, UserRole.PATIENT)
+  @Permissions('account.self')
   @Post('change-password')
   @HttpCode(HttpStatus.OK)
   async changePassword(
@@ -191,7 +191,7 @@ export class AuthController {
     return this.authService.resendVerificationEmail(email);
   }
 
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF, UserRole.ACCOUNTANT, UserRole.PATIENT)
+  @Permissions('account.self')
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(
@@ -217,7 +217,7 @@ export class AuthController {
     return { success: true };
   }
 
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF, UserRole.ACCOUNTANT, UserRole.PATIENT)
+  @Permissions('account.self')
   @Get('me')
   @HttpCode(HttpStatus.OK)
   async me(@CurrentUser() user: any) {

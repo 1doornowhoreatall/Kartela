@@ -9,6 +9,10 @@ interface User {
   role: string;
   tenant_id: string;
   patient_id?: string | null;
+  permissions?: string[];
+  features?: string[];
+  plan?: string | null;
+  subscription_status?: string | null;
 }
 
 interface SessionState {
@@ -51,6 +55,10 @@ export const useSessionStore = create<SessionState>((set, get) => ({
           role: userData.role,
           tenant_id: userData.tenant_id,
           patient_id: userData.patient_id ?? null,
+          permissions: Array.isArray(userData.permissions) ? userData.permissions : [],
+          features: Array.isArray(userData.features) ? userData.features : [],
+          plan: userData.plan ?? null,
+          subscription_status: userData.subscription_status ?? null,
         };
         set({ user, isAuthenticated: true });
         setTenantId(user.tenant_id);

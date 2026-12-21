@@ -5,6 +5,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { UserRole } from '@prisma/client';
 import * as crypto from 'node:crypto';
 import * as bcrypt from 'bcrypt';
+import { loadAccessContext } from '../../common/permissions/entitlements.js';
 
 @Injectable()
 export class GoogleAuthService {
@@ -139,6 +140,7 @@ export class GoogleAuthService {
     }
 
     const tokens = await this.generateTokens(user.id, user.email, user.role, user.tenant_id);
+    const access = await loadAccessContext(this.prisma, user.tenant_id, user.role);
 
     return {
       accessToken: tokens.accessToken,
@@ -152,6 +154,7 @@ export class GoogleAuthService {
         role: user.role,
         tenant_id: user.tenant_id,
         patient_id: user.patient_id ?? null,
+        ...access,
       },
     };
   }

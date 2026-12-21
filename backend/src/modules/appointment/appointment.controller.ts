@@ -7,18 +7,20 @@ import { RescheduleAppointmentDto } from './dto/reschedule-appointment.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { paginationFromQuery } from '../../common/utils/query-params.js';
 import { UserRole } from '@prisma/client';
+import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 
+@RequireFeature('appointments')
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
 @Controller('appointments')
 export class AppointmentController {
   constructor(private readonly appointmentService: AppointmentService) {}
 
   @Post()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('appointments.write')
   async create(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -28,7 +30,7 @@ export class AppointmentController {
   }
 
   @Get()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('appointments.read')
   async findAll(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -50,7 +52,7 @@ export class AppointmentController {
   }
 
   @Get(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('appointments.read')
   async findOne(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -60,7 +62,7 @@ export class AppointmentController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('appointments.write')
   async update(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -73,7 +75,7 @@ export class AppointmentController {
   
   /** Change appointment status (state machine with validation) */
   @Post(':id/status')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('appointments.write')
   @HttpCode(HttpStatus.OK)
   async changeStatus(
     @CurrentUser('tenant_id') tenantId: string,
@@ -87,7 +89,7 @@ export class AppointmentController {
 
   /** Get full status history for an appointment */
   @Get(':id/history')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('appointments.read')
   async getStatusHistory(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -98,7 +100,7 @@ export class AppointmentController {
 
   /** Get appointment status statistics (for dashboard) */
   @Get('stats/overview')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('appointments.read')
   async getStatusStats(
     @CurrentUser('tenant_id') tenantId: string,
     @Query('from') from?: string,
@@ -108,7 +110,7 @@ export class AppointmentController {
   }
 
 @Post(':id/reschedule')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('appointments.write')
   async reschedule(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -119,7 +121,7 @@ export class AppointmentController {
   }
 
   @Delete(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.RECEPTIONIST)
+  @Permissions('appointments.write')
   async remove(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,

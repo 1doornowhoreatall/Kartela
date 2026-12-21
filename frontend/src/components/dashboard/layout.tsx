@@ -60,7 +60,10 @@ type NavItem = {
   key: string;
   href: string;
   icon: typeof LayoutDashboard;
-  roles: string[];
+  /** Any one of these permissions is enough (guard uses ANY, same as API). */
+  permissions: string[];
+  /** Plan feature required in addition to the permission. */
+  feature?: 'emr' | 'appointments' | 'prescriptions' | 'billing' | 'lab' | 'imaging';
   badge?: string;
 };
 
@@ -68,51 +71,73 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'nav_group.clinical',
     items: [
-      { key: 'dashboard', href: '/dashboard', icon: LayoutDashboard, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'ACCOUNTANT', 'LABORATORY_STAFF', 'SUPER_ADMIN', 'PATIENT'] },
-      { key: 'patients', href: '/dashboard/patients', icon: Users, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'LABORATORY_STAFF', 'ACCOUNTANT', 'SUPER_ADMIN'] },
-      { key: 'calendar', href: '/dashboard/calendar', icon: Calendar, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'SUPER_ADMIN', 'PATIENT'] },
-      { key: 'availability', href: '/dashboard/availability', icon: CalendarClock, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'SUPER_ADMIN'] },
-      { key: 'waiting_room', href: '/dashboard/waiting-room', icon: CalendarClock, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'SUPER_ADMIN'] },
-      { key: 'prescriptions', href: '/dashboard/prescriptions', icon: ClipboardList, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'SUPER_ADMIN', 'PATIENT'] },
+      { key: 'dashboard', href: '/dashboard', icon: LayoutDashboard, permissions: ['dashboard.read'] },
+      { key: 'patients', href: '/dashboard/patients', icon: Users, permissions: ['patients.demographics.read'], feature: 'emr' },
+      { key: 'calendar', href: '/dashboard/calendar', icon: Calendar, permissions: ['appointments.read'], feature: 'appointments' },
+      { key: 'availability', href: '/dashboard/availability', icon: CalendarClock, permissions: ['availability.read'], feature: 'appointments' },
+      { key: 'waiting_room', href: '/dashboard/waiting-room', icon: CalendarClock, permissions: ['queue.read'], feature: 'appointments' },
+      { key: 'prescriptions', href: '/dashboard/prescriptions', icon: ClipboardList, permissions: ['prescriptions.read'], feature: 'prescriptions' },
       // Telemedicine is intentionally not exposed until a provider is wired up
       // and enabled in a plan. Direct URL visits show the honest 403 message.
-      { key: 'patient_portal', href: '/dashboard/patient-portal', icon: Users, roles: ['PATIENT', 'SUPER_ADMIN'] },
+      { key: 'patient_portal', href: '/dashboard/patient-portal', icon: Users, permissions: ['portal.self'] },
     ],
   },
   {
     label: 'nav_group.diagnostics',
     items: [
-      { key: 'laboratories', href: '/dashboard/labs', icon: FlaskConical, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'LABORATORY_STAFF', 'SUPER_ADMIN', 'PATIENT'] },
-      { key: 'imaging', href: '/dashboard/imaging', icon: ScanLine, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'LABORATORY_STAFF', 'SUPER_ADMIN'] },
+      { key: 'laboratories', href: '/dashboard/labs', icon: FlaskConical, permissions: ['labs.read'], feature: 'lab' },
+      { key: 'imaging', href: '/dashboard/imaging', icon: ScanLine, permissions: ['imaging.read'], feature: 'imaging' },
     ],
   },
   {
     label: 'nav_group.management',
     items: [
-      { key: 'recall', href: '/dashboard/recall', icon: BellRing, roles: ['CLINIC_OWNER', 'DOCTOR', 'RECEPTIONIST', 'SUPER_ADMIN'] },
-      { key: 'recurring', href: '/dashboard/recurring', icon: RefreshCw, roles: ['CLINIC_OWNER', 'DOCTOR', 'RECEPTIONIST', 'SUPER_ADMIN'] },
-      { key: 'intake', href: '/dashboard/intake', icon: ClipboardList, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'SUPER_ADMIN'] },
-      { key: 'payment_plans', href: '/dashboard/payment-plans', icon: Wallet, roles: ['CLINIC_OWNER', 'ACCOUNTANT', 'SUPER_ADMIN'] },
-      { key: 'billing', href: '/dashboard/billing', icon: CreditCard, roles: ['CLINIC_OWNER', 'RECEPTIONIST', 'ACCOUNTANT', 'SUPER_ADMIN', 'PATIENT'] },
-      { key: 'inventory', href: '/dashboard/inventory', icon: Package, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'ACCOUNTANT', 'SUPER_ADMIN'] },
-      { key: 'reports', href: '/dashboard/reports', icon: BarChart3, roles: ['CLINIC_OWNER', 'ACCOUNTANT', 'SUPER_ADMIN'] },
-      { key: 'analytics', href: '/dashboard/analytics', icon: TrendingUp, roles: ['CLINIC_OWNER', 'ACCOUNTANT', 'SUPER_ADMIN'] },
-      { key: 'users', href: '/dashboard/users', icon: UserCog, roles: ['CLINIC_OWNER', 'SUPER_ADMIN'] },
+      { key: 'recall', href: '/dashboard/recall', icon: BellRing, permissions: ['recall.read'], feature: 'appointments' },
+      { key: 'recurring', href: '/dashboard/recurring', icon: RefreshCw, permissions: ['recurring.read'], feature: 'appointments' },
+      { key: 'intake', href: '/dashboard/intake', icon: ClipboardList, permissions: ['intake.read'], feature: 'emr' },
+      { key: 'payment_plans', href: '/dashboard/payment-plans', icon: Wallet, permissions: ['payment_plans.read'], feature: 'billing' },
+      { key: 'billing', href: '/dashboard/billing', icon: CreditCard, permissions: ['billing.read'], feature: 'billing' },
+      { key: 'inventory', href: '/dashboard/inventory', icon: Package, permissions: ['inventory.read'] },
+      { key: 'reports', href: '/dashboard/reports', icon: BarChart3, permissions: ['reports.read'] },
+      { key: 'analytics', href: '/dashboard/analytics', icon: TrendingUp, permissions: ['analytics.read'] },
+      { key: 'users', href: '/dashboard/users', icon: UserCog, permissions: ['staff.manage'] },
     ],
   },
   {
     label: 'nav_group.system',
     items: [
-      { key: 'settings', href: '/dashboard/settings', icon: Settings, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'ACCOUNTANT', 'LABORATORY_STAFF', 'SUPER_ADMIN', 'PATIENT'] },
-      { key: 'notification_prefs', href: '/dashboard/notifications', icon: Bell, roles: ['CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'ACCOUNTANT', 'SUPER_ADMIN', 'PATIENT'] },
-      { key: 'branding', href: '/dashboard/settings/branding', icon: Palette, roles: ['CLINIC_OWNER', 'SUPER_ADMIN'] },
-      { key: 'sms', href: '/dashboard/sms', icon: MessageSquare, roles: ['CLINIC_OWNER', 'RECEPTIONIST', 'SUPER_ADMIN'] },
-      { key: 'audit_trail', href: '/dashboard/audit', icon: Shield, roles: ['CLINIC_OWNER', 'SUPER_ADMIN'] },
-      { key: 'monitoring', href: '/dashboard/monitoring', icon: Activity, roles: ['SUPER_ADMIN'] },
-      { key: 'subscription', href: '/dashboard/subscription', icon: Crown, roles: ['CLINIC_OWNER', 'ACCOUNTANT', 'SUPER_ADMIN'] },
+      { key: 'settings', href: '/dashboard/settings', icon: Settings, permissions: ['account.self'] },
+      { key: 'notification_prefs', href: '/dashboard/notifications', icon: Bell, permissions: ['account.self'] },
+      { key: 'branding', href: '/dashboard/settings/branding', icon: Palette, permissions: ['settings.manage'] },
+      { key: 'sms', href: '/dashboard/sms', icon: MessageSquare, permissions: ['sms.read'] },
+      { key: 'audit_trail', href: '/dashboard/audit', icon: Shield, permissions: ['audit.read'] },
+      { key: 'monitoring', href: '/dashboard/monitoring', icon: Activity, permissions: ['monitoring.read'] },
+      { key: 'subscription', href: '/dashboard/subscription', icon: Crown, permissions: ['subscription.read'] },
     ],
   },
 ];
+
+/**
+ * Route-level guards that are narrower than the sidebar item they sit under.
+ * Checked before the nav-prefix match. Keep the list ordered most-specific first.
+ */
+const ROUTE_PERMISSION_OVERRIDES: Array<[RegExp, string]> = [
+  [/^\/dashboard\/patients\/new(?:\/|$)/, 'patients.create'],
+  [/^\/dashboard\/patients\/[^/]+\/soap(?:\/|$)/, 'clinical.write'],
+  [/^\/dashboard\/users\/new(?:\/|$)/, 'staff.manage'],
+  [/^\/dashboard\/labs\/new(?:\/|$)/, 'labs.order'],
+  [/^\/dashboard\/imaging\/new(?:\/|$)/, 'imaging.order'],
+  [/^\/dashboard\/prescriptions\/new(?:\/|$)/, 'prescriptions.write'],
+  [/^\/dashboard\/settings\/branding(?:\/|$)/, 'settings.manage'],
+];
+
+function canSeeItem(item: NavItem, user: any): boolean {
+  const perms: string[] = Array.isArray(user?.permissions) ? user.permissions : [];
+  const features: string[] = Array.isArray(user?.features) ? user.features : [];
+  if (!item.permissions.some((p) => perms.includes(p))) return false;
+  if (item.feature && !features.includes(item.feature)) return false;
+  return true;
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { t, i18n } = useTranslation();
@@ -139,16 +164,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [isAuthenticated, router]);
 
   useEffect(() => {
-    if (user?.role && pathname) {
-      const allItems = NAV_GROUPS.flatMap(g => g.items);
-      const currentNav = allItems.find(
-        (item) => pathname === item.href || pathname.startsWith(item.href + '/'),
-      );
-      if (currentNav && !currentNav.roles.includes(user.role)) {
-        router.replace('/dashboard');
-      }
+    if (!user?.role || !pathname || !Array.isArray(user.permissions)) return;
+    const perms: string[] = user.permissions;
+    const override = ROUTE_PERMISSION_OVERRIDES.find(([pattern]) => pattern.test(pathname));
+    if (override) {
+      if (!perms.includes(override[1])) router.replace('/dashboard');
+      return;
     }
-  }, [user?.role, pathname, router]);
+    const allItems = NAV_GROUPS.flatMap((g) => g.items).sort((a, b) => b.href.length - a.href.length);
+    const currentNav = allItems.find(
+      (item) => pathname === item.href || pathname.startsWith(item.href + '/'),
+    );
+    if (currentNav && !canSeeItem(currentNav, user)) {
+      router.replace('/dashboard');
+    }
+  }, [user?.role, user?.permissions, user?.features, pathname, router]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -169,7 +199,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const allNavItems = NAV_GROUPS.flatMap(g => g.items);
   const visibleGroups = NAV_GROUPS.map(g => ({
     ...g,
-    items: g.items.filter(item => !user?.role || item.roles.includes(user.role)),
+    items: g.items.filter(item => canSeeItem(item, user)),
   })).filter(g => g.items.length > 0);
 
   const currentLang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
@@ -249,29 +279,35 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             ))}
 
             {/* Quick actions */}
-            {(!sidebarCollapsed || sidebarOpen) && user?.role !== 'PATIENT' && (
+            {(!sidebarCollapsed || sidebarOpen) &&
+              user?.role !== 'PATIENT' &&
+              (user?.permissions?.includes('patients.create') || user?.permissions?.includes('appointments.write')) && (
               <div className="mt-2 px-3">
                 <div className="rounded-xl bg-gradient-to-br from-sky-50 to-indigo-50 dark:from-sky-950/30 dark:to-indigo-950/30 p-3 border border-sky-100 dark:border-sky-900/50">
                   <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('common.quick_access')}</p>
                   <div className="flex flex-col gap-1">
-                    <button
-                      onClick={() => { router.push('/dashboard/patients/new'); setSidebarOpen(false); }}
-                      className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
-                    >
-                      <div className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400">
-                        <Plus className="h-3.5 w-3.5" />
-                      </div>
-                      {t('patients.new_patient')}
-                    </button>
-                    <button
-                      onClick={() => { router.push('/dashboard/appointments/new'); setSidebarOpen(false); }}
-                      className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
-                    >
-                      <div className="flex h-6 w-6 items-center justify-center rounded-md bg-sky-100 text-sky-600 dark:bg-sky-900/40 dark:text-sky-400">
-                        <Plus className="h-3.5 w-3.5" />
-                      </div>
-                      {t('calendar.new_appointment')}
-                    </button>
+                    {user?.permissions?.includes('patients.create') && (
+                      <button
+                        onClick={() => { router.push('/dashboard/patients/new'); setSidebarOpen(false); }}
+                        className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
+                      >
+                        <div className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400">
+                          <Plus className="h-3.5 w-3.5" />
+                        </div>
+                        {t('patients.new_patient')}
+                      </button>
+                    )}
+                    {user?.permissions?.includes('appointments.write') && (
+                      <button
+                        onClick={() => { router.push('/dashboard/appointments/new'); setSidebarOpen(false); }}
+                        className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
+                      >
+                        <div className="flex h-6 w-6 items-center justify-center rounded-md bg-sky-100 text-sky-600 dark:bg-sky-900/40 dark:text-sky-400">
+                          <Plus className="h-3.5 w-3.5" />
+                        </div>
+                        {t('calendar.new_appointment')}
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

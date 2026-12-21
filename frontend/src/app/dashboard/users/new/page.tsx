@@ -7,6 +7,7 @@ import apiClient from '@/lib/api-client';
 import { toast } from '@/store/use-toast-store';
 import { Loader2, ArrowRight } from 'lucide-react';
 import '@/lib/i18n';
+import { useSessionStore } from '@/store/use-session-store';
 
 const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: 'Super Admin',
@@ -21,6 +22,11 @@ const ROLE_LABELS: Record<string, string> = {
 export default function NewUserPage() {
   const { t } = useTranslation();
   const router = useRouter();
+  const { user: actor } = useSessionStore();
+  const assignableRoles = Object.entries(ROLE_LABELS).filter(([key]) => {
+    if (key === 'SUPER_ADMIN' || key === 'CLINIC_OWNER') return actor?.role === 'SUPER_ADMIN';
+    return true;
+  });
 
   const [formData, setFormData] = useState({
     email: '',
@@ -94,7 +100,7 @@ export default function NewUserPage() {
               <label className="text-xs font-semibold text-slate-500">Role</label>
               <select value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
-                {Object.entries(ROLE_LABELS).map(([key, label]) => (
+                {assignableRoles.map(([key, label]) => (
                   <option key={key} value={key}>{label}</option>
                 ))}
               </select>

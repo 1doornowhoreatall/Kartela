@@ -5,6 +5,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Request } from 'express';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { UserRole } from '@prisma/client';
+import { loadAccessContext } from '../../common/permissions/entitlements.js';
 
 // Combined extractor: reads JWT from Authorization header OR httpOnly cookies
 const combinedExtractor = (req: Request): string | null => {
@@ -95,6 +96,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Patient account is not linked');
     }
 
-    return user;
+    // Permissions + plan features are resolved fresh on every request so a
+    // role/permission/plan change or subscription cancellation takes effect
+    // immediately on existing 15-minute tokens.
+    const access = await loadAccessContext(this.prisma, payload.tenant_id, user.role);
+    return { ...user, ...access };
   }
 }

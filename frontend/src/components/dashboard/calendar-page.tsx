@@ -151,6 +151,7 @@ function DroppableDayCell({
 export default function CalendarPage() {
   const { t, i18n } = useTranslation();
   const sessionUser = useSessionStore((state) => state.user);
+  const canBook = Boolean(sessionUser?.permissions?.includes('appointments.write'));
   const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
 
   const [loading, setLoading] = useState(true);
@@ -272,6 +273,7 @@ export default function CalendarPage() {
   };
 
   const handleDragEnd = async (event: DragEndEvent) => {
+    if (!canBook) return;
     const { active, over } = event;
     setActiveDragAppt(null);
 
@@ -368,6 +370,7 @@ export default function CalendarPage() {
   const terminalStatuses = new Set(['COMPLETED', 'CANCELLED', 'NO_SHOW']);
 
   const QuickStatusButton = ({ appt }: { appt: any }) => {
+    if (!canBook) return null;
     const index = statusWorkflow.findIndex((step) => step.status === appt.status);
     const next = index >= 0 && index < statusWorkflow.length - 1 ? statusWorkflow[index + 1] : null;
     if (!next || terminalStatuses.has(appt.status)) return null;
@@ -533,6 +536,7 @@ export default function CalendarPage() {
             </button>
           </div>
 
+          {canBook && (
           <button
             onClick={() => setIsBookModalOpen(true)}
             className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600"
@@ -540,6 +544,7 @@ export default function CalendarPage() {
             <Plus className="w-4 h-4" />
             {t('calendar.book_appointment')}
           </button>
+          )}
         </div>
       </div>
 
@@ -578,13 +583,15 @@ export default function CalendarPage() {
       </section>
 
       {/* Drag-and-drop hint */}
+      {canBook && (
       <div className="bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 rounded-xl px-4 py-2.5 text-xs text-indigo-700 dark:text-indigo-300 flex items-center gap-2">
         <GripVertical className="w-4 h-4 flex-shrink-0" />
         <span><strong>Tërhiqni një takim dhe lëreni në një ditë tjetër</strong> për ta riplanifikuar menjëherë. Koha e takitive mbahet e njëjtë.</span>
       </div>
+      )}
 
       <DndContext
-        sensors={sensors}
+        sensors={canBook ? sensors : []}
         collisionDetection={closestCorners}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
@@ -925,6 +932,7 @@ export default function CalendarPage() {
               </div>
 
               <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
+                {canBook && (
                 <button
                   disabled={updatingStatus}
                   onClick={() => handleDeleteAppointment(selectedAppt.id)}
@@ -933,8 +941,9 @@ export default function CalendarPage() {
                   <Trash2 className="w-3.5 h-3.5" />
                   {t('calendar.delete_title')}
                 </button>
+                )}
 
-                {!terminalStatuses.has(selectedAppt.status) && (
+                {canBook && !terminalStatuses.has(selectedAppt.status) && (
                   <button
                     onClick={() => openReschedule(selectedAppt)}
                     className="flex items-center gap-1.5 text-xs text-sky-600 hover:text-sky-800 font-bold transition-colors"

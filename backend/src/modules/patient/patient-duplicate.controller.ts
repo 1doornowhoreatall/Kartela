@@ -2,7 +2,7 @@ import { Controller, Get, UseInterceptors } from '@nestjs/common';
 import { PatientDuplicateService } from './patient-duplicate.service.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
 
 /**
@@ -29,7 +29,7 @@ export class PatientDuplicateController {
   constructor(private readonly patientDuplicateService: PatientDuplicateService) {}
 
   @Get('duplicates')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('patients.duplicates.read')
   async findDuplicates(@CurrentUser('tenant_id') tenantId: string) {
     return this.patientDuplicateService.findDuplicates(tenantId);
   }

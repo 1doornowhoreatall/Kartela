@@ -10,9 +10,10 @@ import { UpdateMedicalInfoDto } from './dto/medical-info.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { UserRole } from '@prisma/client';
+import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 
 /**
  * Parse an optional query-string integer with a fallback and inclusive bounds.
@@ -25,6 +26,7 @@ function parseBoundedInt(raw: string | undefined, fallback: number, min: number,
   return Math.min(Math.max(parsed, min), max);
 }
 
+@RequireFeature('emr')
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
 @Controller('patients')
 export class PatientController {
@@ -35,7 +37,7 @@ export class PatientController {
   ) {}
 
   @Post()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('patients.create')
   async create(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -45,7 +47,7 @@ export class PatientController {
   }
 
   @Get()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF, UserRole.SUPER_ADMIN, UserRole.PATIENT)
+  @Permissions('patients.demographics.read')
   async findAll(
     @CurrentUser() user: any,
     @Query('search') search?: string,
@@ -67,7 +69,7 @@ export class PatientController {
   }
 
   @Get(':id/timeline')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF, UserRole.SUPER_ADMIN, UserRole.PATIENT)
+  @Permissions('clinical.read')
   async timeline(
     @CurrentUser() user: any,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -76,7 +78,7 @@ export class PatientController {
   }
 
   @Get(':id/summary.pdf')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('clinical.read')
   async downloadClinicalSummaryPdf(
     @CurrentUser() user: any,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -98,7 +100,7 @@ export class PatientController {
   }
 
   @Get(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF, UserRole.SUPER_ADMIN, UserRole.PATIENT)
+  @Permissions('patients.demographics.read')
   async findOne(
     @CurrentUser() user: any,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -107,7 +109,7 @@ export class PatientController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('patients.update')
   async update(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -118,7 +120,7 @@ export class PatientController {
   }
 
   @Patch(':id/medical-info')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('patients.medical.write')
   async updateMedicalInfo(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -129,7 +131,7 @@ export class PatientController {
   }
 
   @Post(':id/vitals')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('patients.vitals.write')
   async addVitalSigns(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -140,7 +142,7 @@ export class PatientController {
   }
 
   @Get(':id/visits')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('appointments.read')
   async getVisits(
     @CurrentUser() user: any,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -149,7 +151,7 @@ export class PatientController {
   }
 
   @Get(':id/export')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.SUPER_ADMIN, UserRole.PATIENT)
+  @Permissions('patients.export')
   async exportPatientData(
     @CurrentUser() user: any,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -166,7 +168,7 @@ export class PatientController {
   }
 
   @Delete(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
+  @Permissions('patients.delete')
   async deletePatientData(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,

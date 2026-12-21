@@ -3,7 +3,7 @@ import { PatientMergeService } from './patient-merge.service.js';
 import { MergePatientsDto } from './dto/merge-patients.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
 
 /**
@@ -26,7 +26,7 @@ export class PatientMergeController {
   constructor(private readonly patientMergeService: PatientMergeService) {}
 
   @Post('merge')
-  @Roles(UserRole.CLINIC_OWNER)
+  @Permissions('patients.merge')
   async merge(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,

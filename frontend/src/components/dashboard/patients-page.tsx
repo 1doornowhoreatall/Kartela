@@ -17,14 +17,11 @@ export default function PatientsPage() {
  const router = useRouter();
  const { user } = useSessionStore();
 
- // Duplicates & merge workflow: GET /patients/duplicates is allowed for these roles
- // (backend @Roles gate); the merge action itself is CLINIC_OWNER-only and is
- // gated inside PatientDuplicatesModal.
- const canViewDuplicates =
- user?.role === 'CLINIC_OWNER' ||
- user?.role === 'DOCTOR' ||
- user?.role === 'NURSE' ||
- user?.role === 'RECEPTIONIST';
+ // Permission-driven actions (the API is still the source of truth).
+ const canViewDuplicates = Boolean(user?.permissions?.includes('patients.duplicates.read'));
+ const canCreatePatient = Boolean(user?.permissions?.includes('patients.create'));
+ const canEditPatient = Boolean(user?.permissions?.includes('patients.update'));
+ const canDeletePatient = Boolean(user?.permissions?.includes('patients.delete'));
  const [showDuplicates, setShowDuplicates] = useState(false);
  const [search, setSearch] = useState('');
  const [patients, setPatients] = useState<Patient[]>([]);
@@ -205,13 +202,15 @@ export default function PatientsPage() {
               {t('patients.duplicates.button')}
             </button>
           )}
-          <Link
-            href="/dashboard/patients/new"
-            className="flex items-center gap-2 bg-gradient-to-r from-sky-500 to-teal-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-sky-300/30 hover:shadow-sky-400/40 transition-all duration-300"
-          >
-            <Plus className="w-4 h-4" />
-            {t('patients.add_patient')}
-          </Link>
+          {canCreatePatient && (
+            <Link
+              href="/dashboard/patients/new"
+              className="flex items-center gap-2 bg-gradient-to-r from-sky-500 to-teal-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-sky-300/30 hover:shadow-sky-400/40 transition-all duration-300"
+            >
+              <Plus className="w-4 h-4" />
+              {t('patients.add_patient')}
+            </Link>
+          )}
         </div>
  </div>
 
@@ -305,6 +304,7 @@ export default function PatientsPage() {
               </div>
             </div>
             <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              {canEditPatient && (
               <button
                 onClick={(e) => { e.stopPropagation(); openEditModal(patient); }}
                 className="p-1.5 rounded-lg hover:bg-sky-50 text-slate-400 hover:text-sky-600 transition-colors"
@@ -312,6 +312,8 @@ export default function PatientsPage() {
               >
                 <Pencil className="w-4 h-4" />
               </button>
+              )}
+              {canDeletePatient && (
               <button
                 onClick={(e) => { e.stopPropagation(); setDeleteConfirm(patient.id); }}
                 className="p-1.5 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 transition-colors"
@@ -319,6 +321,7 @@ export default function PatientsPage() {
               >
                 <Trash2 className="w-4 h-4" />
               </button>
+              )}
             </div>
           </div>
         </div>

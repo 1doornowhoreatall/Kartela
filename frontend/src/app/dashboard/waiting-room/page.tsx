@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import apiClient, { getTenantId } from '@/lib/api-client';
+import { useSessionStore } from '@/store/use-session-store';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   LineChart, Line, Legend, AreaChart, Area,
@@ -68,6 +69,9 @@ const ALBANIAN_DAYS = ['E diel', 'E hënë', 'E martë', 'E mërkurë', 'E enjte
 
 export default function WaitingRoomPage() {
   const router = useRouter();
+  const { user } = useSessionStore();
+  const canFrontdesk = Boolean(user?.permissions?.includes('queue.frontdesk'));
+  const canConsult = Boolean(user?.permissions?.includes('queue.consult'));
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [stats, setStats] = useState<QueueStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -435,7 +439,7 @@ export default function WaitingRoomPage() {
                     <td className="px-4 py-3">
                       {item.patient_id ? (
                         <button
-                          onClick={() => router.push(`/dashboard/patients/${item.patient_id}/soap`)}
+                          onClick={() => router.push(`/dashboard/patients/${item.patient_id}`)}
                           className="font-medium text-sky-700 dark:text-sky-400 text-sm hover:underline text-left"
                         >
                           {item.patient_name}
@@ -459,7 +463,7 @@ export default function WaitingRoomPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
-                        {item.status === 'BOOKED' && (
+                        {canFrontdesk && item.status === 'BOOKED' && (
                           <>
                             <button
                               onClick={() => handleStatusUpdate(item.id, 'checkin')}
@@ -475,7 +479,7 @@ export default function WaitingRoomPage() {
                             </button>
                           </>
                         )}
-                        {item.status === 'CHECKED_IN' && (
+                        {canConsult && item.status === 'CHECKED_IN' && (
                           <button
                             onClick={() => handleStatusUpdate(item.id, 'start', item.patient_id)}
                             className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 transition"
@@ -483,7 +487,7 @@ export default function WaitingRoomPage() {
                             Fillo
                           </button>
                         )}
-                        {item.status === 'IN_CONSULTATION' && (
+                        {canConsult && item.status === 'IN_CONSULTATION' && (
                           <button
                             onClick={() => handleStatusUpdate(item.id, 'complete')}
                             className="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded hover:bg-blue-200 transition"

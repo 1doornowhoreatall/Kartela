@@ -11,13 +11,15 @@
 
 import { Controller, Get, Post, Param, Query, Body, Header, UseInterceptors, NotFoundException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
-import { Roles } from '../../common/decorators/roles.decorator';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { RawResponse } from '../../common/decorators/raw-response.decorator';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { FhirService } from './fhir.service.js';
 import { SUPPORTED_RESOURCES, SupportedResource, FHIR_VERSION, WRITABLE_RESOURCES } from './fhir.types.js';
+import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 
 @Controller('fhir')
+@RequireFeature('emr')
 @UseInterceptors(TenantInterceptor)
 @RawResponse()
 export class FhirController {
@@ -33,7 +35,7 @@ export class FhirController {
   /** CapabilityStatement describing this FHIR endpoint. */
   @Get('metadata')
   @Header('Content-Type', 'application/fhir+json')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Permissions('fhir.read')
   metadata() {
     return {
       resourceType: 'CapabilityStatement',
@@ -64,7 +66,7 @@ export class FhirController {
   /** Search/list a resource type for the current tenant. */
   @Get(':resourceType')
   @Header('Content-Type', 'application/fhir+json')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Permissions('fhir.read')
   async search(
     @Param('resourceType') resourceType: string,
     @Query('limit') limit?: string,
@@ -83,7 +85,7 @@ export class FhirController {
   /** Read a single resource by id (tenant-scoped). */
   @Get(':resourceType/:id')
   @Header('Content-Type', 'application/fhir+json')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Permissions('fhir.read')
   async read(@Param('resourceType') resourceType: string, @Param('id') id: string) {
     const rt = this.assertSupported(resourceType);
     return this.fhirService.read(rt, id);
@@ -101,7 +103,7 @@ export class FhirController {
    */
   @Post('Observation')
   @Header('Content-Type', 'application/fhir+json')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('fhir.write')
   async createObservation(@Body() body: unknown) {
     return this.fhirService.createObservation(body);
   }
@@ -118,7 +120,7 @@ export class FhirController {
    */
   @Post('Condition')
   @Header('Content-Type', 'application/fhir+json')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('fhir.write')
   async createCondition(@Body() body: unknown) {
     return this.fhirService.createCondition(body);
   }
@@ -134,7 +136,7 @@ export class FhirController {
    */
   @Post('AllergyIntolerance')
   @Header('Content-Type', 'application/fhir+json')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('fhir.write')
   async createAllergyIntolerance(@Body() body: unknown) {
     return this.fhirService.createAllergyIntolerance(body);
   }
@@ -151,7 +153,7 @@ export class FhirController {
    */
   @Post('MedicationRequest')
   @Header('Content-Type', 'application/fhir+json')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('fhir.write')
   async createMedicationRequest(@Body() body: unknown) {
     return this.fhirService.createMedicationRequest(body);
   }
@@ -167,7 +169,7 @@ export class FhirController {
    */
   @Post('ServiceRequest')
   @Header('Content-Type', 'application/fhir+json')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('fhir.write')
   async createServiceRequest(@Body() body: unknown) {
     return this.fhirService.createServiceRequest(body);
   }

@@ -3,10 +3,12 @@ import { IntakeService } from './intake.service.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
 import { GenericRateLimitGuard } from '../../common/guards/generic-rate-limit.guard.js';
+import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 
+@RequireFeature('emr')
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
 @UseGuards(GenericRateLimitGuard)
 @Controller('intake')
@@ -14,7 +16,7 @@ export class IntakeController {
   constructor(private readonly intakeService: IntakeService) {}
 
   @Post()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('intake.create')
   async create(
     @CurrentUser("tenant_id") tenantId: string,
     @Body() body: Record<string, unknown>,
@@ -24,6 +26,7 @@ export class IntakeController {
   }
 
   @Post(':id/submit')
+  @Permissions('intake.create')
   async submit(
     @CurrentUser("tenant_id") tenantId: string,
     @Param('id') id: string,
@@ -33,7 +36,7 @@ export class IntakeController {
   }
 
   @Post(':id/review')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('intake.review')
   async review(
     @CurrentUser("tenant_id") tenantId: string,
     @Param('id') id: string,
@@ -43,7 +46,7 @@ export class IntakeController {
   }
 
   @Get('patient/:patientId')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.SUPER_ADMIN)
+  @Permissions('intake.read')
   async findByPatient(
     @CurrentUser("tenant_id") tenantId: string,
     @Param('patientId') patientId: string,
@@ -52,7 +55,7 @@ export class IntakeController {
   }
 
   @Get('appointment/:appointmentId')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.SUPER_ADMIN)
+  @Permissions('intake.read')
   async findByAppointment(
     @CurrentUser("tenant_id") tenantId: string,
     @Param('appointmentId') appointmentId: string,
@@ -61,7 +64,7 @@ export class IntakeController {
   }
 
   @Get()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.SUPER_ADMIN)
+  @Permissions('intake.read')
   async findAll(
     @CurrentUser("tenant_id") tenantId: string,
     @Query('status') status?: string,

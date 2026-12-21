@@ -5,6 +5,7 @@ import '@/lib/i18n';
 import apiClient from '@/lib/api-client';
 import { unwrapList } from '@/lib/api-helpers';
 import { toast } from '@/store/use-toast-store';
+import { useSessionStore } from '@/store/use-session-store';
 
 const FREQUENCY_LABELS: Record<string, string> = {
   WEEKLY: 'Çdo javë',
@@ -16,6 +17,8 @@ const FREQUENCY_LABELS: Record<string, string> = {
 
 export default function RecurringPage() {
   const { t } = useTranslation();
+  const { user } = useSessionStore();
+  const canManage = Boolean(user?.permissions?.includes('recurring.write'));
   const [series, setSeries] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -32,12 +35,14 @@ export default function RecurringPage() {
     <div className="p-6 max-w-6xl mx-auto">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Takime të Përsëritura</h1>
+        {canManage && (
         <button onClick={() => setShowForm(!showForm)} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
           + Krijo Seri
         </button>
+        )}
       </div>
 
-      {showForm && <CreateRecurringForm onClose={() => setShowForm(false)} />}
+      {canManage && showForm && <CreateRecurringForm onClose={() => setShowForm(false)} />}
 
       {loading ? (
         <div className="text-center py-10">Duke u ngarkuar...</div>
@@ -64,7 +69,7 @@ export default function RecurringPage() {
                   <span className={`px-2 py-1 rounded text-xs font-medium ${s.active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
                     {s.active ? 'Aktive' : 'Joaktive'}
                   </span>
-                  {s.active && (
+                  {canManage && s.active && (
                     <button onClick={async () => {
                       try {
                         await apiClient.post(`/recurring/${s.id}/deactivate`);

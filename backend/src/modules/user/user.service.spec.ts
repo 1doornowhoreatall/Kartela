@@ -34,6 +34,7 @@ describe('UserService', () => {
     (planLimits.assertPlanLimit as jest.Mock).mockResolvedValue(undefined);
     (rolePolicy.assertCanAssignRole as jest.Mock).mockReturnValue(undefined);
     (rolePolicy.assertCanChangeRole as jest.Mock).mockReturnValue(undefined);
+    (rolePolicy.assertCanManageUser as jest.Mock).mockReturnValue(undefined);
 
     mockPrismaClient = {
       user: {
@@ -220,7 +221,7 @@ describe('UserService', () => {
         .mockResolvedValueOnce(mockUser)
         .mockResolvedValueOnce({ id: userId, is_active: false });
 
-      const result = await service.remove(tenantId, userId);
+      const result = await service.remove(tenantId, userId, UserRole.CLINIC_OWNER, 'actor-other');
 
       // Service deactivates via updateMany with the tenant predicate, then
       // reloads the user with a narrow select.
@@ -238,7 +239,9 @@ describe('UserService', () => {
     it('should throw NotFoundException if user is not found', async () => {
       mockPrismaClient.user.findFirst.mockResolvedValue(null);
 
-      await expect(service.remove(tenantId, 'nonexistent-id')).rejects.toThrow(NotFoundException);
+        await expect(
+          service.remove(tenantId, 'nonexistent-id', UserRole.CLINIC_OWNER, 'actor-other'),
+        ).rejects.toThrow(NotFoundException);
     });
   });
 });

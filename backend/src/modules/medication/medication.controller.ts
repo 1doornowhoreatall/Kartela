@@ -8,7 +8,8 @@ import { CreateMedicationAdministrationDto } from './dto/create-medication-admin
 import { QueryMedicationAdministrationsDto } from './dto/query-medication-administrations.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
+import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 import { PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { UserRole } from '@prisma/client';
 
@@ -23,13 +24,14 @@ import { UserRole } from '@prisma/client';
  * DELETE is a SOFT delete (is_active = false) restricted to CLINIC_OWNER; doctors and
  * owners may create/edit entries.
  */
+@RequireFeature('emr')
 @UseInterceptors(TenantInterceptor)
 @Controller('medications')
 export class MedicationController {
   constructor(private readonly medicationService: MedicationService) {}
 
   @Get()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Permissions('medications.read')
   async findAll(
     @CurrentUser('tenant_id') tenantId: string,
     @Query() query: QueryMedicationsDto,
@@ -50,7 +52,7 @@ export class MedicationController {
    * for CLINIC_OWNER, DOCTOR and NURSE; add the role + mapping here when it lands.
    */
   @Get('administrations')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Permissions('medications.read')
   async listAdministrations(
     @CurrentUser('tenant_id') tenantId: string,
     @Query() query: QueryMedicationAdministrationsDto,
@@ -69,7 +71,7 @@ export class MedicationController {
    * service, same convention as the medication history timeline).
    */
   @Get('administrations/:patientId')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.PATIENT)
+  @Permissions('clinical.read')
   async getAdministrationHistory(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('patientId', new ParseUUIDPipe()) patientId: string,
@@ -86,7 +88,7 @@ export class MedicationController {
    * Record a dispensing event (cycle 9). Audited as DISPENSE_MEDICATION by the service.
    */
   @Post('administrations')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('medications.administer')
   async dispenseMedication(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -95,7 +97,7 @@ export class MedicationController {
     return this.medicationService.dispenseMedication(tenantId, dto, userId);
   }
   @Get(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Permissions('medications.read')
   async findOne(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -104,7 +106,7 @@ export class MedicationController {
   }
 
   @Post()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR)
+  @Permissions('medications.manage')
   async create(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -114,7 +116,7 @@ export class MedicationController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR)
+  @Permissions('medications.manage')
   async update(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -126,7 +128,7 @@ export class MedicationController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
-  @Roles(UserRole.CLINIC_OWNER)
+  @Permissions('medications.manage')
   async deactivate(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -141,7 +143,7 @@ export class MedicationController {
    * (enforced in the service). Two-segment route, so it never collides with :id.
    */
   @Get('history/:patientId')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.PATIENT)
+  @Permissions('clinical.read')
   async getHistory(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('patientId', new ParseUUIDPipe()) patientId: string,

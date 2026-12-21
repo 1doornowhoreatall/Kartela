@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import apiClient from '@/lib/api-client';
 import { toast } from '@/store/use-toast-store';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import { useSessionStore } from '@/store/use-session-store';
 import {
   ArrowLeft,
   FlaskConical,
@@ -43,6 +44,8 @@ export default function LabOrderDetailPage({
   const params = use(paramsPromise);
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const { user } = useSessionStore();
+  const canProcess = Boolean(user?.permissions?.includes('labs.process'));
   const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
 
   const [order, setOrder] = useState<any>(null);
@@ -297,6 +300,7 @@ export default function LabOrderDetailPage({
                 <Beaker className="w-4 h-4 text-sky-500" />
                 {t('labs.lab_results')} ({results.length})
               </h2>
+              {canProcess && (
               <button
                 onClick={() => setShowAddResult(!showAddResult)}
                 className="flex items-center gap-1.5 text-xs font-semibold text-sky-600 hover:text-sky-500 transition-colors"
@@ -304,9 +308,10 @@ export default function LabOrderDetailPage({
                 <Plus className="w-3.5 h-3.5" />
                 {t('labs.add_result')}
               </button>
+              )}
             </div>
 
-            {showAddResult && (
+            {canProcess && showAddResult && (
               <div className="px-6 py-4 bg-sky-50/50 border-b border-sky-100">
                 <form onSubmit={handleAddResult} className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -546,7 +551,7 @@ export default function LabOrderDetailPage({
                                   {t('common.cancel')}
                                 </button>
                               </div>
-                            ) : (
+                            ) : canProcess ? (
                               <button
                                 onClick={() => handleStartEdit(result)}
                                 className="p-1.5 rounded-lg hover:bg-sky-50 text-slate-400 hover:text-sky-600 transition-colors"
@@ -566,7 +571,7 @@ export default function LabOrderDetailPage({
                                   />
                                 </svg>
                               </button>
-                            )}
+                            ) : null}
                           </td>
                         </tr>
                       );
@@ -628,7 +633,7 @@ export default function LabOrderDetailPage({
               })}
             </div>
 
-            {nextStep && (
+            {canProcess && nextStep && (
               <div className="mt-5 pt-4 border-t border-slate-100">
                 <button
                   onClick={handleStatusTransition}

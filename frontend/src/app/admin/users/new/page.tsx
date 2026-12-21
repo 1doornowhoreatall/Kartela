@@ -15,6 +15,7 @@ const ROLE_LABELS: Record<string, string> = {
   RECEPTIONIST: 'Receptionist',
   LABORATORY_STAFF: 'Lab Staff',
   ACCOUNTANT: 'Accountant',
+  PATIENT: 'Patient (portal)',
 };
 
 export default function AdminCreateUserPage() {
@@ -23,6 +24,8 @@ export default function AdminCreateUserPage() {
   const [tenants, setTenants] = useState<any[]>([]);
   const [loadingTenants, setLoadingTenants] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [patients, setPatients] = useState<any[]>([]);
+  const [loadingPatients, setLoadingPatients] = useState(false);
   const [formData, setFormData] = useState({
     tenant_id: '',
     email: '',
@@ -30,6 +33,7 @@ export default function AdminCreateUserPage() {
     last_name: '',
     phone: '',
     role: 'DOCTOR',
+    patient_id: '',
     password: '',
   });
 
@@ -48,6 +52,38 @@ export default function AdminCreateUserPage() {
       .finally(() => setLoadingTenants(false));
   }, []);
 
+  // Patient picker is only relevant for a PATIENT account; load the clinic's
+  // patients whenever the selected clinic changes so the admin can link one.
+  useEffect(() => {
+    if (!formData.tenant_id) {
+      setPatients([]);
+      return;
+    }
+    setLoadingPatients(true);
+    adminApiClient
+      .get(`/admin/tenants/${formData.tenant_id}/patients`)
+      .then((res) => setPatients(res.data || []))
+      .catch(() => {
+        setPatients([]);
+        toast.error('Could not load patients for this clinic');
+      })
+      .finally(() => setLoadingPatients(false));
+  }, [formData.tenant_id]);
+
+  const handlePatientPick = (patientId: string) => {
+    const patient = patients.find((p) => p.id === patientId);
+    setFormData((prev) => ({
+      ...prev,
+      patient_id: patientId,
+      first_name: patient ? String(patient.full_name || '').split(' ')[0] || prev.first_name : prev.first_name,
+      last_name: patient
+        ? String(patient.full_name || '').split(' ').slice(1).join(' ') || prev.last_name
+        : prev.last_name,
+      phone: patient?.phone || prev.phone,
+      email: patient?.email || prev.email,
+    }));
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
@@ -56,7 +92,11 @@ export default function AdminCreateUserPage() {
     e.preventDefault();
     try {
       setSubmitting(true);
-      await adminApiClient.post('/admin/users', formData);
+      const { patient_id, ...rest } = formData;
+      await adminApiClient.post('/admin/users', {
+        ...rest,
+        ...(formData.role === 'PATIENT' ? { patient_id } : {}),
+      });
       toast.success(t('admin.users.user_created'));
       router.push('/admin/users');
     } catch (err: any) {
@@ -184,6 +224,39 @@ export default function AdminCreateUserPage() {
               />
             </div>
           </div>
+
+          {formData.role === 'PATIENT' && (
+            <div className="space-y-1.5 rounded-lg border border-sky-900/60 bg-sky-950/30 p-4">
+              <label className="text-sm font-medium text-slate-200">
+                Linked patient record <span className="text-red-400">*</span>
+              </label>
+              <select
+                name="patient_id"
+                required
+                value={formData.patient_id}
+                onChange={(e) => handlePatientPick(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
+              >
+                <option value="">
+                  {loadingPatients ? 'Loading patients…' : formData.tenant_id ? 'Select a patient…' : 'Select a clinic first'}
+                </option>
+                {patients.map((p) => {
+                  const linked = (p.linked_users || []).length > 0;
+                  return (
+                    <option key={p.id} value={p.id} disabled={linked}>
+                      {p.full_name}
+                      {p.phone ? ` · ${p.phone}` : ''}
+                      {linked ? ` · already has portal (${p.linked_users[0].email})` : ''}
+                    </option>
+                  );
+                })}
+              </select>
+              <p className="text-[11px] text-slate-400">
+                The account is linked to this patient record and can only see that patient&apos;s own data.
+                No email is sent — share the temporary password securely; the patient signs in at /login.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-3">

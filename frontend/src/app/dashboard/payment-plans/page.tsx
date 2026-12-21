@@ -5,9 +5,12 @@ import '@/lib/i18n';
 import apiClient from '@/lib/api-client';
 import { unwrapList } from '@/lib/api-helpers';
 import { toast } from '@/store/use-toast-store';
+import { useSessionStore } from '@/store/use-session-store';
 
 export default function PaymentPlansPage() {
   const { t } = useTranslation();
+  const { user } = useSessionStore();
+  const canManage = Boolean(user?.permissions?.includes('payment_plans.manage'));
   const [overdue, setOverdue] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -24,12 +27,14 @@ export default function PaymentPlansPage() {
     <div className="p-6 max-w-6xl mx-auto">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Plani i Pagesës</h1>
+        {canManage && (
         <button onClick={() => setShowCreate(!showCreate)} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">
           + Krijo Plan
         </button>
+        )}
       </div>
 
-      {showCreate && <CreatePlanForm onClose={() => setShowCreate(false)} />}
+      {canManage && showCreate && <CreatePlanForm onClose={() => setShowCreate(false)} />}
 
       {/* Overdue section */}
       <div className="mb-8">
@@ -50,6 +55,7 @@ export default function PaymentPlansPage() {
                   <p className="text-xs text-gray-500">Kësti {inst.installment_number} · {Number(inst.amount).toLocaleString('sq-AL', { style: 'currency', currency: 'ALL' })}</p>
                   <p className="text-xs text-red-600">Skaduar: {new Date(inst.due_date).toLocaleDateString('sq-AL')}</p>
                 </div>
+                {canManage && (
                 <button onClick={async () => {
                   try {
                     await apiClient.post(`/payment-plans/${inst.payment_plan_id}/pay/${inst.id}`);
@@ -58,6 +64,7 @@ export default function PaymentPlansPage() {
                     toast.error(t('common.action_error'));
                   }
                 }} className="bg-green-600 text-white text-xs px-3 py-1 rounded">Paguaj</button>
+                )}
               </div>
             ))}
           </div>

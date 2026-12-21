@@ -4,7 +4,7 @@ import { PatientDuplicateController } from './patient-duplicate.controller.js';
 import { PatientDuplicateService } from './patient-duplicate.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
-import { ROLES_KEY } from '../../common/decorators/roles.decorator.js';
+import { PERMISSIONS_KEY } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
 
 const mockPrisma = { client: {} };
@@ -58,21 +58,13 @@ describe('PatientDuplicateController', () => {
     });
   });
 
-  describe('role guards (@Roles metadata)', () => {
-    it('allows only staff roles CLINIC_OWNER/DOCTOR/NURSE/RECEPTIONIST', () => {
-      const roles = Reflect.getMetadata(
-        ROLES_KEY,
+  describe('permission guards (@Permissions metadata)', () => {
+    it('requires patients.duplicates.read', () => {
+      const perms = Reflect.getMetadata(
+        PERMISSIONS_KEY,
         PatientDuplicateController.prototype['findDuplicates'],
-      ) as UserRole[];
-
-      expect(roles).toEqual([
-        UserRole.CLINIC_OWNER,
-        UserRole.DOCTOR,
-        UserRole.NURSE,
-        UserRole.RECEPTIONIST,
-      ]);
-      expect(roles).not.toContain(UserRole.PATIENT);
-      expect(roles).not.toContain(UserRole.ACCOUNTANT);
+      ) as string[];
+      expect(perms).toEqual(['patients.duplicates.read']);
     });
   });
 });

@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { DoctorAvailability, DoctorTimeOff, BlockType } from '@prisma/client';
 import { SetAvailabilityDto, WeeklyScheduleDto } from './dto/set-availability.dto.js';
@@ -22,8 +22,12 @@ export class AvailabilityService {
   async setWeeklySchedule(
     tenantId: string,
     dto: SetAvailabilityDto,
+    actor?: { id: string; role: string },
   ): Promise<DoctorAvailability[]> {
     const { doctor_id, schedules } = dto;
+    if (actor?.role === 'DOCTOR' && actor.id !== doctor_id) {
+      throw new ForbiddenException('Doctors can only manage their own availability.');
+    }
 
     // Validate doctor belongs to tenant
     const doctor = await this.prisma.client.user.findFirst({
@@ -87,8 +91,11 @@ export class AvailabilityService {
 
   // ─── Time-Off Blocks ────────────────────────────────────────────────────────
 
-  async createTimeOff(tenantId: string, dto: CreateTimeOffDto, userId: string): Promise<DoctorTimeOff> {
+  async createTimeOff(tenantId: string, dto: CreateTimeOffDto, userId: string, actor?: { id: string; role: string }): Promise<DoctorTimeOff> {
     const { doctor_id, block_type, title, start_date, end_date, reason } = dto;
+    if (actor?.role === 'DOCTOR' && actor.id !== doctor_id) {
+      throw new ForbiddenException('Doctors can only manage their own time off.');
+    }
 
     // Validate doctor
     const doctor = await this.prisma.client.user.findFirst({
@@ -128,11 +135,15 @@ export class AvailabilityService {
     tenantId: string,
     id: string,
     dto: UpdateTimeOffDto,
+    actor?: { id: string; role: string },
   ): Promise<DoctorTimeOff> {
     const existing = await this.prisma.client.doctorTimeOff.findFirst({
       where: { id, tenant_id: tenantId },
     });
     if (!existing) throw new NotFoundException('Time-off block not found');
+    if (actor?.role === 'DOCTOR' && existing.doctor_id !== actor.id) {
+      throw new ForbiddenException('Doctors can only manage their own time off.');
+    }
 
     const start = dto.start_date ? new Date(dto.start_date) : existing.start_date;
     const end = dto.end_date ? new Date(dto.end_date) : existing.end_date;
@@ -150,11 +161,14 @@ export class AvailabilityService {
     });
   }
 
-  async deleteTimeOff(tenantId: string, id: string): Promise<void> {
+  async deleteTimeOff(tenantId: string, id: string, actor?: { id: string; role: string }): Promise<void> {
     const existing = await this.prisma.client.doctorTimeOff.findFirst({
       where: { id, tenant_id: tenantId },
     });
     if (!existing) throw new NotFoundException('Time-off block not found');
+    if (actor?.role === 'DOCTOR' && existing.doctor_id !== actor.id) {
+      throw new ForbiddenException('Doctors can only manage their own time off.');
+    }
 
     await this.prisma.client.doctorTimeOff.delete({ where: { id } });
   }

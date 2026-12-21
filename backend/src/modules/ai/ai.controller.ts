@@ -1,6 +1,6 @@
 import { Controller, Post, Body, BadRequestException, UseInterceptors } from '@nestjs/common';
 import { AiService } from './ai.service.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
 import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
@@ -15,7 +15,7 @@ export class AiController {
   constructor(private readonly aiService: AiService) {}
 
   @Post('translate')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('ai.use')
   async translate(
     @Body('text') text: string,
     @Body('target_lang') targetLang: 'sq' | 'en',
@@ -40,7 +40,7 @@ export class AiController {
   }
 
   @Post('generate-soap')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('ai.use')
   async generateSoap(@Body('bullet_points') bulletPoints: string) {
     if (!bulletPoints || bulletPoints.length > MAX_TEXT_LENGTH) {
       throw new BadRequestException('Bullet points are required and must be 5000 characters or fewer');
@@ -50,7 +50,7 @@ export class AiController {
   }
 
   @Post('check-prescriptions')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('ai.use')
   async checkPrescriptions(@Body('medications') medications: string[]) {
     if (!medications || !Array.isArray(medications)) {
       throw new BadRequestException('Medications array is required');

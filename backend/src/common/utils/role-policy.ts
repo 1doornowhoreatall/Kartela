@@ -29,8 +29,11 @@ export function assertCanAssignRole(actorRole: UserRole, targetRole: UserRole): 
     throw new ForbiddenException('Patient accounts cannot be created through staff management.');
   }
 
-  if (targetRole === UserRole.SUPER_ADMIN && actorRole !== UserRole.SUPER_ADMIN) {
-    throw new ForbiddenException('Only a Super Admin can assign the Super Admin role.');
+  if (
+    (targetRole === UserRole.SUPER_ADMIN || targetRole === UserRole.CLINIC_OWNER) &&
+    actorRole !== UserRole.SUPER_ADMIN
+  ) {
+    throw new ForbiddenException(`Only a Super Admin can assign the ${targetRole} role.`);
   }
 
   const actorRank = getRoleRank(actorRole);
@@ -38,6 +41,28 @@ export function assertCanAssignRole(actorRole: UserRole, targetRole: UserRole): 
 
   if (targetRank > actorRank) {
     throw new ForbiddenException(`A ${actorRole} cannot assign the ${targetRole} role.`);
+  }
+}
+
+/**
+ * Throws if the actor may not edit, deactivate or delete an existing user with
+ * `targetRole`. This must be checked on EVERY staff mutation, not only when the
+ * role is being changed — otherwise a Clinic Owner could reset a Super Admin's
+ * password or deactivate them without ever changing their role.
+ *
+ * Rules:
+ * - CLINIC_OWNER and SUPER_ADMIN accounts can only be managed by SUPER_ADMIN.
+ * - Nobody can manage a user who outranks them.
+ */
+export function assertCanManageUser(actorRole: UserRole, targetRole: UserRole): void {
+  if (
+    (targetRole === UserRole.SUPER_ADMIN || targetRole === UserRole.CLINIC_OWNER) &&
+    actorRole !== UserRole.SUPER_ADMIN
+  ) {
+    throw new ForbiddenException(`Only a Super Admin can manage a ${targetRole} account.`);
+  }
+  if (getRoleRank(targetRole) > getRoleRank(actorRole)) {
+    throw new ForbiddenException('You cannot modify a user with a higher role than your own.');
   }
 }
 
@@ -62,12 +87,7 @@ export function assertCanChangeRole(
     throw new ForbiddenException('Only a Clinic Owner or Super Admin can change user roles.');
   }
 
-  const actorRank = getRoleRank(actorRole);
-  const targetCurrentRank = getRoleRank(targetCurrentRole);
-
-  if (targetCurrentRank > actorRank) {
-    throw new ForbiddenException('You cannot modify a user with a higher role than your own.');
-  }
+  assertCanManageUser(actorRole, targetCurrentRole);
 
   assertCanAssignRole(actorRole, targetNewRole);
 }

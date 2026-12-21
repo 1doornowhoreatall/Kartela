@@ -74,8 +74,8 @@ type ModalView = 'list' | 'merge' | 'result';
 export default function PatientDuplicatesModal({ isOpen, onClose, onMerged }: PatientDuplicatesModalProps) {
   const { t } = useTranslation();
   const { user } = useSessionStore();
-  // Merge is CLINIC_OWNER-only (backend POST /patients/merge @Roles gate).
-  const canMerge = user?.role === 'CLINIC_OWNER';
+  // Merge is permission-gated (patients.merge: owner/super-admin).
+  const canMerge = Boolean(user?.permissions?.includes('patients.merge'));
 
   const [report, setReport] = useState<DuplicateReport | null>(null);
   const [loading, setLoading] = useState(false);

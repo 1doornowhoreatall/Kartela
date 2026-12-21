@@ -8,9 +8,11 @@ import { AmendSoapDto } from './dto/amend-soap.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
+import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 
+@RequireFeature('emr')
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
 @Controller('emr')
 export class EmrController {
@@ -20,7 +22,7 @@ export class EmrController {
   ) {}
 
   @Post('soap')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('clinical.write')
   async createSoap(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') doctorId: string,
@@ -30,7 +32,7 @@ export class EmrController {
   }
 
   @Get('soap/patient/:patientId')
-  @Roles(UserRole.DOCTOR, UserRole.NURSE, UserRole.CLINIC_OWNER, UserRole.PATIENT)
+  @Permissions('clinical.read')
   async findPatientSoapNotes(
     @CurrentUser() user: any,
     @Param('patientId', new ParseUUIDPipe()) patientId: string,
@@ -39,7 +41,7 @@ export class EmrController {
   }
 
   @Get('soap/:id')
-  @Roles(UserRole.DOCTOR, UserRole.NURSE, UserRole.CLINIC_OWNER, UserRole.PATIENT)
+  @Permissions('clinical.read')
   async findSoapNote(
     @CurrentUser() user: any,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -48,7 +50,7 @@ export class EmrController {
   }
 
   @Get('soap/:id/pdf')
-  @Roles(UserRole.DOCTOR, UserRole.NURSE, UserRole.CLINIC_OWNER, UserRole.PATIENT)
+  @Permissions('clinical.read')
   async downloadSoapPdf(
     @CurrentUser() user: any,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -64,13 +66,13 @@ export class EmrController {
   }
 
   @Get('soap-suggest')
-  @Roles(UserRole.DOCTOR, UserRole.NURSE, UserRole.CLINIC_OWNER, UserRole.PATIENT)
+  @Permissions('clinical.read')
   async getSuggestions(@Query('text') text: string) {
     return this.emrService.generateSuggestions(text || '');
   }
 
   @Patch('soap/:id')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('clinical.write')
   async updateSoap(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -84,7 +86,7 @@ export class EmrController {
    * the note becomes immutable (status='SIGNED'); corrections require an amendment.
    */
   @Post('soap/:id/sign')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('clinical.write')
   async signSoap(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -98,7 +100,7 @@ export class EmrController {
    * inserted as NEW diagnosis rows; prior rows and the signed note are untouched.
    */
   @Post('soap/:id/amendments')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('clinical.write')
   async amendSoap(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -109,7 +111,7 @@ export class EmrController {
   }
 
   @Get('soap/:id/amendments')
-  @Roles(UserRole.DOCTOR, UserRole.NURSE, UserRole.CLINIC_OWNER, UserRole.PATIENT)
+  @Permissions('clinical.read')
   async findSoapAmendments(
     @CurrentUser() user: any,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -119,7 +121,7 @@ export class EmrController {
 
   @Delete('soap/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('clinical.write')
   async deleteSoap(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -128,7 +130,7 @@ export class EmrController {
   }
 
   @Get('appointments')
-  @Roles(UserRole.DOCTOR, UserRole.NURSE, UserRole.CLINIC_OWNER, UserRole.RECEPTIONIST)
+  @Permissions('appointments.read')
   async findAppointments(@CurrentUser('tenant_id') tenantId: string) {
     return this.emrService.findAppointments(tenantId);
   }

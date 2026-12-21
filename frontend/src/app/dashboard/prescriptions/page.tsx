@@ -10,9 +10,13 @@ import { AlertCircle, Loader2, Pill, ShieldCheck, Plus, X, Trash2, RotateCcw, Fi
 import Breadcrumbs from '@/components/ui/breadcrumbs';
 import PrescriptionAuditModal from '@/components/dashboard/prescription-audit-modal';
 import EditPrescriptionModal from '@/components/dashboard/edit-prescription-modal';
+import { useSessionStore } from '@/store/use-session-store';
 
 export default function PrescriptionsPage() {
  const { t } = useTranslation();
+ const { user } = useSessionStore();
+ const canWrite = Boolean(user?.permissions?.includes('prescriptions.write'));
+ const canAudit = Boolean(user?.permissions?.includes('prescriptions.audit.read'));
  const [prescriptions, setPrescriptions] = useState<any[]>([]);
  const [patients, setPatients] = useState<any[]>([]);
  const [loading, setLoading] = useState(true);
@@ -170,6 +174,7 @@ export default function PrescriptionsPage() {
  <h1 className="text-2xl font-bold text-slate-900 ">{t('prescriptions.title')}</h1>
  <p className="text-sm text-slate-500 mt-1">{t('prescriptions.subtitle')}</p>
  </div>
+  {canWrite && (
   <Link
   href="/dashboard/prescriptions/new"
   className="flex items-center gap-2 bg-gradient-to-r from-sky-500 to-teal-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-indigo-500 hover:shadow-indigo-500 transition-all duration-300"
@@ -177,6 +182,7 @@ export default function PrescriptionsPage() {
   <Plus className="w-4 h-4" />
   {t('prescriptions.new_prescription')}
   </Link>
+  )}
  </div>
 
  {error && (
@@ -235,15 +241,18 @@ export default function PrescriptionsPage() {
  <FileDown className="h-3.5 w-3.5" />
  PDF
  </button>
- <button
- type="button"
- onClick={() => openRepeatPrescription(rx)}
+  {canWrite && (
+  <button
+  type="button"
+  onClick={() => openRepeatPrescription(rx)}
  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition-colors"
  >
  <RotateCcw className="h-3.5 w-3.5" />
- {t('prescriptions.repeat')}
- </button>
- <Link
+  {t('prescriptions.repeat')}
+  </button>
+  )}
+  {canWrite && (
+  <Link
  href={`/dashboard/prescriptions/new?prescription_id=${rx.id}`}
  onClick={(e) => {
  if (rx.status === 'FINALIZED' || rx.prescription_status === 'FINALIZED' || rx.is_finalized) {
@@ -255,9 +264,11 @@ export default function PrescriptionsPage() {
  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
  title={t('prescriptions.edit')}
  >
- <Pencil className="h-3 w-3" />
- </Link>
- <button
+  <Pencil className="h-3 w-3" />
+  </Link>
+  )}
+  {canAudit && (
+  <button
  type="button"
  onClick={() => {
  setSelectedPrescriptionId(rx.id);
@@ -266,8 +277,9 @@ export default function PrescriptionsPage() {
  className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-100 transition-colors"
  title={t('prescriptions.history')}
  >
- <History className="h-3 w-3" />
- </button>
+  <History className="h-3 w-3" />
+  </button>
+  )}
  </div>
  </td>
  </tr>

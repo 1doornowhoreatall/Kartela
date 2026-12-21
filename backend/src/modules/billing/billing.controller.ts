@@ -12,7 +12,7 @@ import { RefundInvoiceDto } from './dto/refund-invoice.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { paginationFromQuery } from '../../common/utils/query-params.js';
 import { PaymentMethod, UserRole } from '@prisma/client';
@@ -33,7 +33,7 @@ export class BillingController {
   // ── Invoice endpoints ────────────────────────────────────────────────
 
   @Post('invoices')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.DOCTOR, UserRole.RECEPTIONIST)
+  @Permissions('billing.manage')
   async createInvoice(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -44,7 +44,7 @@ export class BillingController {
 
   @Post('invoices/:id/fiscalize')
   @HttpCode(HttpStatus.OK)
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST)
+  @Permissions('billing.manage')
   async fiscalizeInvoice(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -59,7 +59,7 @@ export class BillingController {
 
   @Post('invoices/:id/payments')
   @HttpCode(HttpStatus.OK)
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST)
+  @Permissions('billing.manage')
   async recordMixedPayment(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -71,7 +71,7 @@ export class BillingController {
 
   @Post('invoices/:id/share')
   @HttpCode(HttpStatus.OK)
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST)
+  @Permissions('billing.manage')
   async shareInvoice(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -82,7 +82,7 @@ export class BillingController {
   }
 
   @Get('invoices')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('billing.read')
   async findTenantInvoices(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -99,7 +99,7 @@ export class BillingController {
   }
 
   @Patch('invoices/:id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('billing.manage')
   async updateInvoice(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -110,7 +110,7 @@ export class BillingController {
 
   @Delete('invoices/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('billing.manage')
   async deleteInvoice(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -119,7 +119,7 @@ export class BillingController {
   }
 
   @Post('invoices/:id/void')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('billing.manage')
   async voidInvoice(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -129,7 +129,7 @@ export class BillingController {
   }
 
   @Post('invoices/:id/refund')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('billing.manage')
   async refundInvoice(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -140,7 +140,7 @@ export class BillingController {
   }
 
   @Get('invoices/:id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('billing.read')
   async findInvoice(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -150,7 +150,7 @@ export class BillingController {
   }
 
   @Get('invoices/:id/pdf')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('billing.read')
   async downloadInvoicePdf(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -168,7 +168,7 @@ export class BillingController {
   }
 
   @Get('invoices/:id/receipt')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.RECEPTIONIST)
+  @Permissions('billing.read')
   async downloadThermalReceipt(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -199,7 +199,7 @@ export class BillingController {
   // ── Balances, aging & price list ─────────────────────────────────────
 
   @Get('balances')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('billing.reports')
   async getPatientBalances(
     @CurrentUser('tenant_id') tenantId: string,
     @Query() pagination?: PaginationDto,
@@ -208,7 +208,7 @@ export class BillingController {
   }
 
   @Get('aging')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('billing.reports')
   async getAgingReport(
     @CurrentUser('tenant_id') tenantId: string,
   ) {
@@ -216,7 +216,7 @@ export class BillingController {
   }
 
   @Get('services')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.DOCTOR, UserRole.RECEPTIONIST)
+  @Permissions('billing.read')
   async getServicePriceList(
     @CurrentUser('tenant_id') tenantId: string,
   ) {
@@ -226,7 +226,7 @@ export class BillingController {
   // ── Billing Items endpoints ──────────────────────────────────────────
 
   @Get('items')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.DOCTOR, UserRole.RECEPTIONIST)
+  @Permissions('billing.read')
   async getBillingItems(
     @CurrentUser('tenant_id') tenantId: string,
   ) {
@@ -234,7 +234,7 @@ export class BillingController {
   }
 
   @Post('items')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('billing.manage')
   async createBillingItem(
     @CurrentUser('tenant_id') tenantId: string,
     @Body() dto: CreateBillingItemDto,
@@ -243,7 +243,7 @@ export class BillingController {
   }
 
   @Patch('items/:id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('billing.manage')
   async updateBillingItem(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -254,7 +254,7 @@ export class BillingController {
 
   @Delete('items/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @Roles(UserRole.CLINIC_OWNER)
+  @Permissions('billing.manage')
   async deleteBillingItem(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,

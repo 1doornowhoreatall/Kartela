@@ -5,7 +5,7 @@ import { SendBulkSmsDto } from './dto/send-bulk-sms.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
 import { PaginationDto } from '../../common/dto/pagination.dto.js';
 
@@ -15,7 +15,7 @@ export class SmsController {
   constructor(private readonly smsService: SmsService) {}
 
   @Post('send')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('sms.send')
   async sendSms(
     @CurrentUser('tenant_id') tenantId: string,
     @Body() dto: SendSmsDto,
@@ -24,7 +24,7 @@ export class SmsController {
   }
 
   @Post('send-bulk')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('sms.send')
   async sendBulkSms(
     @CurrentUser('tenant_id') tenantId: string,
     @Body() dto: SendBulkSmsDto,
@@ -33,7 +33,7 @@ export class SmsController {
   }
 
   @Get('logs')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('sms.read')
   async getSmsLogs(
     @CurrentUser('tenant_id') tenantId: string,
     @Query() pagination: PaginationDto,
@@ -42,7 +42,7 @@ export class SmsController {
   }
 
   @Get('stats')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('sms.read')
   async getSmsStats(
     @CurrentUser('tenant_id') tenantId: string,
   ) {

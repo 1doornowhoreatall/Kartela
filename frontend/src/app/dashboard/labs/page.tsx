@@ -22,6 +22,8 @@ export default function LabsPage() {
  const router = useRouter();
  const { t, i18n } = useTranslation();
  const sessionRole = useSessionStore((state) => state.user?.role);
+ const permissions = useSessionStore((state) => state.user?.permissions) ?? [];
+ const canOrder = permissions.includes('labs.order');
  const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
  const [orders, setOrders] = useState<any[]>([]);
  const [patients, setPatients] = useState<any[]>([]);
@@ -65,7 +67,7 @@ export default function LabsPage() {
  useEffect(() => {
  loadOrders();
  // Patients can only see their own orders and cannot create or delete them.
- if (sessionRole !== 'PATIENT') loadPatientsAndDoctors();
+  if (canOrder) loadPatientsAndDoctors();
  }, [lang, sessionRole]);
 
  const handleAddTest = () => {
@@ -139,7 +141,7 @@ export default function LabsPage() {
  {t('labs.subtitle')}
  </p>
  </div>
-  {sessionRole !== 'PATIENT' && (
+  {canOrder && (
   <Link
   href="/dashboard/labs/new"
   className="flex items-center gap-2 bg-gradient-to-r from-sky-500 to-teal-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-indigo-500 hover:shadow-indigo-500 transition-all duration-300"
@@ -208,7 +210,7 @@ export default function LabsPage() {
                >
                   <Eye className="w-4 h-4" />
                 </button>
-                {sessionRole !== 'PATIENT' && (
+                {canOrder && (
                 <button
                  onClick={(e) => { e.stopPropagation(); setDeleteConfirm(order.id); }}
                  className="p-1.5 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 transition-colors"

@@ -59,6 +59,9 @@ export default function ImagingPage() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
   const { user } = useSessionStore();
+  const permissions: string[] = Array.isArray(user?.permissions) ? user.permissions : [];
+  const canOrder = permissions.includes('imaging.order');
+  const canProcess = permissions.includes('imaging.process');
 
   const [orders, setOrders] = useState<any[]>([]);
   const [patients, setPatients] = useState<any[]>([]);
@@ -134,15 +137,17 @@ export default function ImagingPage() {
   }, [page, filterModality, filterStatus, lang]);
 
   useEffect(() => {
+    if (!canOrder) return;
     if (isCreateOpen) {
       loadPatients();
     }
-  }, [patientSearch, isCreateOpen]);
+  }, [patientSearch, isCreateOpen, canOrder]);
 
   useEffect(() => {
+    if (!canOrder) return;
     const timer = setTimeout(() => loadPatients(), 300);
     return () => clearTimeout(timer);
-  }, [patientSearch]);
+  }, [patientSearch, canOrder]);
 
   const filteredPatients = patients.filter((p: any) =>
     !patientSearch || p.full_name?.toLowerCase().includes(patientSearch.toLowerCase()) || p.national_id?.toLowerCase().includes(patientSearch.toLowerCase())
@@ -258,13 +263,15 @@ export default function ImagingPage() {
             {t('imaging.subtitle')}
           </p>
         </div>
-        <button
+       {canOrder && (
+       <button
           onClick={() => setIsCreateOpen(true)}
           className="flex items-center gap-2 bg-gradient-to-r from-sky-500 to-teal-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-sky-300/30 hover:shadow-sky-400/40 transition-all duration-300"
         >
           <Plus className="w-4 h-4" />
-          {t('imaging.new_order')}
-        </button>
+         {t('imaging.new_order')}
+       </button>
+       )}
       </div>
 
       {/* Error banner */}
@@ -635,7 +642,7 @@ export default function ImagingPage() {
                   )}
 
                   {/* Complete */}
-                  {selectedOrder.status !== 'COMPLETED' && selectedOrder.status !== 'CANCELLED' && (
+                   {canProcess && selectedOrder.status !== 'COMPLETED' && selectedOrder.status !== 'CANCELLED' && (
                     <button
                       onClick={() => { setIsCompleteOpen(true); setCompletePacsUid(''); setCompletePacsUrl(''); setSubmitError(''); }}
                       className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-sm font-semibold hover:bg-emerald-100 transition-colors"
@@ -646,7 +653,7 @@ export default function ImagingPage() {
                   )}
 
                   {/* Cancel */}
-                  {selectedOrder.status !== 'COMPLETED' && selectedOrder.status !== 'CANCELLED' && (
+                   {canProcess && selectedOrder.status !== 'COMPLETED' && selectedOrder.status !== 'CANCELLED' && (
                     <button
                       onClick={() => handleCancel(selectedOrder.id)}
                       className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-sm font-semibold hover:bg-amber-100 transition-colors"
@@ -657,7 +664,7 @@ export default function ImagingPage() {
                   )}
 
                   {/* Delete */}
-                  {selectedOrder.status === 'ORDERED' && (
+                   {canOrder && selectedOrder.status === 'ORDERED' && (
                     <button
                       onClick={() => setDeleteConfirm(selectedOrder.id)}
                       className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 text-sm font-semibold hover:bg-red-100 transition-colors"

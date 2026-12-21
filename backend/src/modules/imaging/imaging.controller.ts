@@ -5,7 +5,7 @@ import { UpdateImagingOrderDto } from './dto/update-imaging-order.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { paginationFromQuery } from '../../common/utils/query-params.js';
@@ -29,7 +29,7 @@ export class ImagingController {
   constructor(private readonly imagingService: ImagingService) {}
 
   @Post()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('imaging.order')
   async createOrder(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -39,7 +39,7 @@ export class ImagingController {
   }
 
   @Get()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Permissions('imaging.read')
   async findAllOrders(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -60,7 +60,7 @@ export class ImagingController {
   }
 
   @Get(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
+  @Permissions('imaging.read')
   async findOrder(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -70,7 +70,7 @@ export class ImagingController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('imaging.process')
   async updateOrder(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -81,7 +81,7 @@ export class ImagingController {
   }
 
   @Post(':id/complete')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('imaging.process')
   async completeOrder(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -92,7 +92,7 @@ export class ImagingController {
   }
 
   @Post(':id/cancel')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('imaging.process')
   async cancelOrder(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -103,7 +103,7 @@ export class ImagingController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR)
+  @Permissions('imaging.order')
   async deleteOrder(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,

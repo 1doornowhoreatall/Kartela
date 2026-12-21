@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ClinicalTemplateController } from './clinical-template.controller.js';
 import { ClinicalTemplateService } from './clinical-template.service.js';
-import { ROLES_KEY } from '../../common/decorators/roles.decorator.js';
+import { PERMISSIONS_KEY } from '../../common/decorators/permissions.decorator.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { UserRole } from '@prisma/client';
@@ -43,9 +43,9 @@ describe('ClinicalTemplateController', () => {
     expect(service.create).toHaveBeenCalledWith('tenant-1', 'user-1', dto);
   });
 
-  it('restricts create to CLINIC_OWNER and DOCTOR', () => {
-    const roles = Reflect.getMetadata(ROLES_KEY, ClinicalTemplateController.prototype.create);
-    expect(roles).toEqual([UserRole.CLINIC_OWNER, UserRole.DOCTOR]);
+  it('requires clinical.templates.manage to create', () => {
+    const perms = Reflect.getMetadata(PERMISSIONS_KEY, ClinicalTemplateController.prototype.create);
+    expect(perms).toEqual(['clinical.templates.manage']);
   });
 
   it('delegates list with specialty + include_inactive parsing', async () => {
@@ -64,12 +64,10 @@ describe('ClinicalTemplateController', () => {
     });
   });
 
-  it('allows NURSE to read templates (list + get)', () => {
+  it('requires clinical.read to read templates (list + get)', () => {
     for (const method of ['list', 'get'] as const) {
-      const roles = Reflect.getMetadata(ROLES_KEY, ClinicalTemplateController.prototype[method]);
-      expect(roles).toEqual(
-        expect.arrayContaining([UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE]),
-      );
+      const perms = Reflect.getMetadata(PERMISSIONS_KEY, ClinicalTemplateController.prototype[method]);
+      expect(perms).toEqual(['clinical.read']);
     }
   });
 
@@ -84,9 +82,9 @@ describe('ClinicalTemplateController', () => {
     expect(service.update).toHaveBeenCalledWith('tenant-1', 'template-1', 'user-1', dto);
   });
 
-  it('restricts update to CLINIC_OWNER and DOCTOR', () => {
-    const roles = Reflect.getMetadata(ROLES_KEY, ClinicalTemplateController.prototype.update);
-    expect(roles).toEqual([UserRole.CLINIC_OWNER, UserRole.DOCTOR]);
+  it('requires clinical.templates.manage to update', () => {
+    const perms = Reflect.getMetadata(PERMISSIONS_KEY, ClinicalTemplateController.prototype.update);
+    expect(perms).toEqual(['clinical.templates.manage']);
   });
 
   it('delegates deactivate (soft delete) to the service', async () => {
@@ -94,8 +92,8 @@ describe('ClinicalTemplateController', () => {
     expect(service.deactivate).toHaveBeenCalledWith('tenant-1', 'template-1', 'user-1');
   });
 
-  it('restricts deactivate to CLINIC_OWNER only', () => {
-    const roles = Reflect.getMetadata(ROLES_KEY, ClinicalTemplateController.prototype.deactivate);
-    expect(roles).toEqual([UserRole.CLINIC_OWNER]);
+  it('requires clinical.templates.manage to deactivate', () => {
+    const perms = Reflect.getMetadata(PERMISSIONS_KEY, ClinicalTemplateController.prototype.deactivate);
+    expect(perms).toEqual(['clinical.templates.manage']);
   });
 });

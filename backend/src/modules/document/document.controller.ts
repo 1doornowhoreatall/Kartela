@@ -8,10 +8,11 @@ import { DocumentService } from './document.service.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { DocumentCategory, UserRole } from '@prisma/client';
 import { UploadDocumentDto } from './dto/upload-document.dto.js';
 import { DocumentResponseDto } from './dto/document-response.dto.js';
+import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 
 const VALID_MIME = [
   'image/jpeg',
@@ -22,13 +23,14 @@ const VALID_MIME = [
 ];
 const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
 
+@RequireFeature('emr')
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
 @Controller('documents')
 export class DocumentController {
   constructor(private readonly documentService: DocumentService) {}
 
   @Post()
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('documents.write', 'documents.upload.self')
   @UseInterceptors(FilesInterceptor('files', 20, {
     limits: { fileSize: MAX_SIZE },
     fileFilter: (_req, file, cb) => {
@@ -80,7 +82,7 @@ export class DocumentController {
   }
 
   @Get()
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF, UserRole.SUPER_ADMIN, UserRole.PATIENT)
+  @Permissions('documents.read')
   async findByPatient(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -90,7 +92,7 @@ export class DocumentController {
   }
 
   @Get(':id')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF, UserRole.SUPER_ADMIN, UserRole.PATIENT)
+  @Permissions('documents.read')
   async findOne(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -100,7 +102,7 @@ export class DocumentController {
   }
 
   @Get(':id/download')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF, UserRole.SUPER_ADMIN, UserRole.PATIENT)
+  @Permissions('documents.read')
   async download(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -118,7 +120,7 @@ export class DocumentController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('documents.delete')
   async delete(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,

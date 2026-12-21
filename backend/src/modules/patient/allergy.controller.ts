@@ -3,8 +3,9 @@ import { AllergyService } from './allergy.service.js';
 import { CreateAllergyDto, UpdateAllergyDto } from './dto/allergy.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
+import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 
 /**
  * Structured Allergy CRUD (Phase 0 audit follow-up).
@@ -14,13 +15,14 @@ import { UserRole } from '@prisma/client';
  * DELETE_ALLERGY) because the shared AuditInterceptor maps every
  * DELETE /patients/... URL to DELETE_PATIENT and would mislabel these routes.
  */
+@RequireFeature('emr')
 @UseInterceptors(TenantInterceptor)
 @Controller('patients')
 export class AllergyController {
   constructor(private readonly allergyService: AllergyService) {}
 
   @Get(':patientId/allergies')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('allergies.read')
   async findAll(
     @CurrentUser() user: any,
     @Param('patientId', new ParseUUIDPipe()) patientId: string,
@@ -30,7 +32,7 @@ export class AllergyController {
   }
 
   @Post(':patientId/allergies')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('allergies.write')
   async create(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -41,7 +43,7 @@ export class AllergyController {
   }
 
   @Patch('allergies/:id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('allergies.write')
   async update(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -52,7 +54,7 @@ export class AllergyController {
   }
 
   @Delete('allergies/:id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE)
+  @Permissions('allergies.write')
   async remove(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,

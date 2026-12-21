@@ -46,8 +46,8 @@ const MOVEMENT_TYPE_ICONS: Record<string, any> = {
 export default function InventoryPage() {
   const { t } = useTranslation();
   const { user } = useSessionStore();
-  const canManage = user?.role === 'CLINIC_OWNER' || user?.role === 'ACCOUNTANT';
-  const canRecordMovement = canManage || user?.role === 'DOCTOR' || user?.role === 'NURSE' || user?.role === 'RECEPTIONIST' || user?.role === 'LABORATORY_STAFF';
+  const canManage = Boolean(user?.permissions?.includes('inventory.manage'));
+  const canRecordMovement = Boolean(user?.permissions?.includes('inventory.movement'));
 
   const [activeTab, setActiveTab] = useState<'items' | 'low-stock' | 'movements'>('items');
 
@@ -532,6 +532,7 @@ export default function InventoryPage() {
                           </td>
                           <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-end gap-1">
+                              {canRecordMovement && (
                               <button
                                 onClick={() => openMovementModal(item.id)}
                                 className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-colors"
@@ -539,6 +540,7 @@ export default function InventoryPage() {
                               >
                                 <RefreshCcw className="w-4 h-4" />
                               </button>
+                              )}
                               {canManage && (
                                 <>
                                   <button
@@ -978,10 +980,12 @@ export default function InventoryPage() {
             {/* Actions */}
             <div className="flex justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-700">
               <Button variant="secondary" onClick={() => setDetailModalOpen(false)}>{t('common.close')}</Button>
-              <Button onClick={() => { setDetailModalOpen(false); openMovementModal(selectedItem.id); }}>
-                <RefreshCcw className="w-4 h-4" />
-                {t('inventory.record_movement')}
-              </Button>
+              {canRecordMovement && (
+                <Button onClick={() => { setDetailModalOpen(false); openMovementModal(selectedItem.id); }}>
+                  <RefreshCcw className="w-4 h-4" />
+                  {t('inventory.record_movement')}
+                </Button>
+              )}
             </div>
           </div>
         )}

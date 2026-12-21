@@ -101,6 +101,12 @@ export class AdminController {
     return this.adminService.createTenant(dto, ctx.adminId, ctx.ip, ctx.userAgent);
   }
 
+  @Get('tenants/:id/patients')
+  @UseGuards(PlatformAdminGuard)
+  async findTenantPatients(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.adminService.findTenantPatients(id);
+  }
+
   @Patch('tenants/:id')
   @UseGuards(PlatformAdminGuard)
   async updateTenant(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateTenantDto, @Req() req: Request) {

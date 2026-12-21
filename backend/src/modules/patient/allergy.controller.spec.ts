@@ -7,7 +7,7 @@ import { AllergyService } from './allergy.service.js';
 import { CreateAllergyDto, UpdateAllergyDto } from './dto/allergy.dto.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
-import { ROLES_KEY } from '../../common/decorators/roles.decorator.js';
+import { PERMISSIONS_KEY } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
 
 const mockPrisma = { client: {} };
@@ -89,27 +89,17 @@ describe('AllergyController', () => {
     });
   });
 
-  describe('role guards (@Roles metadata)', () => {
-    const rolesOf = (method: keyof AllergyController): UserRole[] =>
-      Reflect.getMetadata(ROLES_KEY, AllergyController.prototype[method]) as UserRole[];
+  describe('permission guards (@Permissions metadata)', () => {
+    const permsOf = (method: keyof AllergyController): string[] =>
+      Reflect.getMetadata(PERMISSIONS_KEY, AllergyController.prototype[method]) as string[];
 
-    it('read endpoint allows OWNER/DOCTOR/NURSE/RECEPTIONIST and PATIENT (own-record enforced in service)', () => {
-      const roles = rolesOf('findAll');
-      expect(roles).toEqual(expect.arrayContaining([
-        UserRole.CLINIC_OWNER,
-        UserRole.DOCTOR,
-        UserRole.NURSE,
-        UserRole.RECEPTIONIST,
-        UserRole.PATIENT,
-      ]));
+    it('read endpoint requires allergies.read', () => {
+      expect(permsOf('findAll')).toEqual(['allergies.read']);
     });
 
-    it('write endpoints allow only OWNER/DOCTOR/NURSE', () => {
+    it('write endpoints require allergies.write', () => {
       for (const method of ['create', 'update', 'remove'] as const) {
-        const roles = rolesOf(method);
-        expect(roles).toEqual([UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE]);
-        expect(roles).not.toContain(UserRole.PATIENT);
-        expect(roles).not.toContain(UserRole.RECEPTIONIST);
+        expect(permsOf(method)).toEqual(['allergies.write']);
       }
     });
   });

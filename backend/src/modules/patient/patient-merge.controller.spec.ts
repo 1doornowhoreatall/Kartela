@@ -4,7 +4,7 @@ import { PatientMergeController } from './patient-merge.controller.js';
 import { PatientMergeService } from './patient-merge.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
-import { ROLES_KEY } from '../../common/decorators/roles.decorator.js';
+import { PERMISSIONS_KEY } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
 
 const mockPrisma = { client: {} };
@@ -70,18 +70,13 @@ describe('PatientMergeController', () => {
     });
   });
 
-  describe('role guards (@Roles metadata)', () => {
-    it('is gated to CLINIC_OWNER only', () => {
-      const roles = Reflect.getMetadata(
-        ROLES_KEY,
+  describe('permission guards (@Permissions metadata)', () => {
+    it('requires patients.merge (owner/super-admin only in the role matrix)', () => {
+      const perms = Reflect.getMetadata(
+        PERMISSIONS_KEY,
         PatientMergeController.prototype['merge'],
-      ) as UserRole[];
-
-      expect(roles).toEqual([UserRole.CLINIC_OWNER]);
-      expect(roles).not.toContain(UserRole.DOCTOR);
-      expect(roles).not.toContain(UserRole.NURSE);
-      expect(roles).not.toContain(UserRole.RECEPTIONIST);
-      expect(roles).not.toContain(UserRole.PATIENT);
+      ) as string[];
+      expect(perms).toEqual(['patients.merge']);
     });
   });
 });

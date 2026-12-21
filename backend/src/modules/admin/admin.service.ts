@@ -395,6 +395,7 @@ export class AdminService {
           role: true,
           is_active: true,
           tenant_id: true,
+          patient_id: true,
           created_at: true,
         },
         take: 100,
@@ -416,6 +417,34 @@ export class AdminService {
       throw new ConflictException('Email address is already registered');
     }
 
+    let patientId: string | null = null;
+    if (dto.role === 'PATIENT') {
+      if (!dto.patient_id) {
+        throw new BadRequestException('patient_id is required when creating a PATIENT account');
+      }
+      const patient = await this.prisma.runWithoutRls((tx) =>
+        tx.patient.findFirst({
+          where: { id: dto.patient_id, tenant_id: dto.tenant_id },
+          select: { id: true },
+        }),
+      );
+      if (!patient) {
+        throw new NotFoundException('Patient not found in this clinic');
+      }
+      const linked = await this.prisma.runWithoutRls((tx) =>
+        tx.user.findFirst({
+          where: { tenant_id: dto.tenant_id, patient_id: dto.patient_id },
+          select: { id: true, email: true },
+        }),
+      );
+      if (linked) {
+        throw new ConflictException(`This patient already has a portal account (${linked.email}).`);
+      }
+      patientId = patient.id;
+    } else if (dto.patient_id) {
+      throw new BadRequestException('patient_id is only valid when role is PATIENT');
+    }
+
     const passwordHash = await bcrypt.hash(dto.password, 12);
 
     const user = await this.prisma.runWithoutRls((tx) =>
@@ -428,6 +457,7 @@ export class AdminService {
           last_name: dto.last_name,
           phone: dto.phone ?? null,
           role: dto.role as UserRole,
+          patient_id: patientId,
           is_active: true,
         },
         select: {
@@ -439,6 +469,7 @@ export class AdminService {
           role: true,
           is_active: true,
           tenant_id: true,
+          patient_id: true,
           created_at: true,
         },
       }),
@@ -446,11 +477,44 @@ export class AdminService {
 
     await this.writeAuditLog(
       dto.tenant_id, adminId, 'ADMIN_CREATE_USER',
-      'users', user.id, null, { email: user.email, role: user.role, tenant_id: dto.tenant_id },
+      'users', user.id, null, {
+        email: user.email,
+        role: user.role,
+        tenant_id: dto.tenant_id,
+        patient_id: patientId,
+      },
       ip ?? null, userAgent ?? null,
     );
 
     return user;
+  }
+
+  /**
+   * Patient list for the admin "create user" form when role=PATIENT.
+   * Includes existing portal links so the UI can prevent duplicate accounts.
+   */
+  async findTenantPatients(tenantId: string) {
+    const tenant = await this.prisma.runWithoutRls((tx) =>
+      tx.tenant.findUnique({ where: { id: tenantId }, select: { id: true } }),
+    );
+    if (!tenant) {
+      throw new NotFoundException('Tenant not found');
+    }
+    return this.prisma.runWithoutRls((tx) =>
+      tx.patient.findMany({
+        where: { tenant_id: tenantId },
+        orderBy: { full_name: 'asc' },
+        take: 500,
+        select: {
+          id: true,
+          full_name: true,
+          date_of_birth: true,
+          phone: true,
+          email: true,
+          linked_users: { select: { id: true, email: true, is_active: true } },
+        },
+      }),
+    );
   }
 
   async updateUser(id: string, dto: UpdateUserAdminDto, adminId: string | null, ip?: string | null, userAgent?: string | null) {
@@ -478,6 +542,14 @@ export class AdminService {
     ) {
       throw new BadRequestException(
         `A ${existingUser.role} account's role cannot be changed from the platform panel.`,
+      );
+    }
+    // AdminCreatableRole includes PATIENT for account creation, but converting
+    // an existing staff account into a PATIENT (or vice versa) would orphan the
+    // patient link; those transitions are never allowed here.
+    if (dto.role === UserRole.PATIENT && existingUser.role !== UserRole.PATIENT) {
+      throw new BadRequestException(
+        'A staff account cannot be converted into a PATIENT account. Create a patient portal account from the patient record instead.',
       );
     }
     if (dto.tenant_id !== undefined && dto.tenant_id !== existingUser.tenant_id) {
@@ -519,6 +591,7 @@ export class AdminService {
           role: true,
           is_active: true,
           tenant_id: true,
+          patient_id: true,
         },
       }),
     );

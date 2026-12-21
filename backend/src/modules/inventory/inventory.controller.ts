@@ -8,7 +8,7 @@ import { RecordMovementDto } from './dto/record-movement.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { paginationFromQuery } from '../../common/utils/query-params.js';
 import { UserRole } from '@prisma/client';
@@ -21,13 +21,13 @@ export class InventoryController {
   // ─── Categories ────────────────────────────────────────────────────────────
 
   @Get('categories')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
+  @Permissions('inventory.read')
   async getCategories(@CurrentUser('tenant_id') tenantId: string) {
     return this.inventoryService.getCategories(tenantId);
   }
 
   @Post('categories')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('inventory.manage')
   async createCategory(
     @CurrentUser('tenant_id') tenantId: string,
     @Body() dto: CreateCategoryDto,
@@ -36,7 +36,7 @@ export class InventoryController {
   }
 
   @Patch('categories/:id')
-  @Roles(UserRole.CLINIC_OWNER)
+  @Permissions('inventory.manage')
   async updateCategory(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -46,7 +46,7 @@ export class InventoryController {
   }
 
   @Delete('categories/:id')
-  @Roles(UserRole.CLINIC_OWNER)
+  @Permissions('inventory.manage')
   async deleteCategory(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -57,7 +57,7 @@ export class InventoryController {
   // ─── Items ─────────────────────────────────────────────────────────────────
 
   @Get('items')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
+  @Permissions('inventory.read')
   async getItems(
     @CurrentUser('tenant_id') tenantId: string,
     @Query('categoryId') categoryId?: string,
@@ -75,13 +75,13 @@ export class InventoryController {
   }
 
   @Get('items/low-stock')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
+  @Permissions('inventory.read')
   async getLowStock(@CurrentUser('tenant_id') tenantId: string) {
     return this.inventoryService.getLowStock(tenantId);
   }
 
   @Get('items/:id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
+  @Permissions('inventory.read')
   async getItem(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -90,7 +90,7 @@ export class InventoryController {
   }
 
   @Post('items')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('inventory.manage')
   async createItem(
     @CurrentUser('tenant_id') tenantId: string,
     @Body() dto: CreateItemDto,
@@ -99,7 +99,7 @@ export class InventoryController {
   }
 
   @Patch('items/:id')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT)
+  @Permissions('inventory.manage')
   async updateItem(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -109,7 +109,7 @@ export class InventoryController {
   }
 
   @Delete('items/:id')
-  @Roles(UserRole.CLINIC_OWNER)
+  @Permissions('inventory.manage')
   async deleteItem(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -120,7 +120,7 @@ export class InventoryController {
   // ─── Movements ─────────────────────────────────────────────────────────────
 
   @Post('items/:id/movements')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
+  @Permissions('inventory.movement')
   async recordMovement(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -131,7 +131,7 @@ export class InventoryController {
   }
 
   @Get('items/:id/movements')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
+  @Permissions('inventory.read')
   async getItemMovements(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -141,7 +141,7 @@ export class InventoryController {
   }
 
   @Get('movements')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.DOCTOR, UserRole.NURSE, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF)
+  @Permissions('inventory.read')
   async getMovements(
     @CurrentUser('tenant_id') tenantId: string,
     @Query('itemId') itemId?: string,

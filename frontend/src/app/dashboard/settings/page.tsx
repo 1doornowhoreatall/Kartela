@@ -11,6 +11,9 @@ import { AlertBanner, PageHeader, PageShell, SectionCard } from '@/components/da
 export default function SettingsPage() {
  const { t } = useTranslation();
  const { user } = useSessionStore();
+ const canViewIntegrations = Boolean(
+   user?.permissions?.includes('integrations.read') || user?.permissions?.includes('settings.manage'),
+ );
  const [tenant, setTenant] = useState<any>(null);
  const [integrations, setIntegrations] = useState<Record<string, any>>({});
  const [loading, setLoading] = useState(true);
@@ -41,7 +44,7 @@ export default function SettingsPage() {
  const tenantRes = await apiClient.get('/tenant');
  setTenant(tenantRes.data);
 
- try {
+ if (canViewIntegrations) try {
  const integrationsRes = await apiClient.get('/integrations/status');
  setIntegrations(integrationsRes.data);
  } catch {
@@ -54,7 +57,7 @@ export default function SettingsPage() {
  }
  }
  loadSettings();
- }, []);
+ }, [user?.id]);
 
  const handleChangePassword = async (e: FormEvent) => {
  e.preventDefault();
@@ -293,7 +296,7 @@ export default function SettingsPage() {
  </div>
  </SectionCard>
 
- {Object.keys(integrations).length > 0 && (
+ {canViewIntegrations && Object.keys(integrations).length > 0 && (
  <SectionCard className="p-0">
  <div className="border-b border-slate-100 px-5 py-4 ">
  <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white ">

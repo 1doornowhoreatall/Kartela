@@ -8,6 +8,7 @@ import { toast } from '@/store/use-toast-store';
 import { Users, Plus, Loader2, X, AlertCircle, ShieldCheck, Trash2, Mail, Phone, Pencil, UserCheck, UserX } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import { useSessionStore } from '@/store/use-session-store';
 
 const ROLE_KEYS = ['SUPER_ADMIN', 'CLINIC_OWNER', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'LABORATORY_STAFF', 'ACCOUNTANT', 'PATIENT'] as const;
 
@@ -24,6 +25,15 @@ const ROLE_COLORS: Record<string, string> = {
 
 export default function UsersPage() {
   const { t } = useTranslation();
+  const { user: actor } = useSessionStore();
+  // Owner can staff doctor/nurse/reception/lab/accountant. Only a super-admin
+  // can create owners/super-admins. PATIENT accounts are created from the
+  // patient record (portal access), never from the staff list.
+  const assignableRoles = ROLE_KEYS.filter((key) => {
+    if (key === 'PATIENT') return false;
+    if ((key === 'SUPER_ADMIN' || key === 'CLINIC_OWNER') && actor?.role !== 'SUPER_ADMIN') return false;
+    return true;
+  });
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -42,6 +52,7 @@ export default function UsersPage() {
   const [editUser, setEditUser] = useState<any | null>(null);
   const [editForm, setEditForm] = useState({ first_name: '', last_name: '', phone: '', role: 'DOCTOR', password: '', is_active: true });
   const [editSubmitting, setEditSubmitting] = useState(false);
+  const editRoleLocked = Boolean(editUser && !assignableRoles.includes(editUser.role));
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<(() => void) | null>(null);
@@ -102,9 +113,9 @@ export default function UsersPage() {
         first_name: editForm.first_name,
         last_name: editForm.last_name,
         phone: editForm.phone || undefined,
-        role: editForm.role,
         is_active: editForm.is_active,
       };
+      if (!editRoleLocked) payload.role = editForm.role;
       if (editForm.password) payload.password = editForm.password;
       await apiClient.patch(`/users/${editUser.id}`, payload);
       toast.success(t('users.update_success'));
@@ -233,6 +244,7 @@ export default function UsersPage() {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center justify-end gap-1">
+                        {(actor?.role === 'SUPER_ADMIN' || (user.role !== 'SUPER_ADMIN' && user.role !== 'CLINIC_OWNER')) && (
                         <button
                           onClick={() => openEdit(user)}
                           className="p-2 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors"
@@ -240,6 +252,8 @@ export default function UsersPage() {
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
+                        )}
+                        {(actor?.role === 'SUPER_ADMIN' || (user.role !== 'SUPER_ADMIN' && user.role !== 'CLINIC_OWNER')) && (
                         <button
                           onClick={() => handleToggleActive(user)}
                           className={`p-2 rounded-lg transition-colors ${
@@ -251,6 +265,8 @@ export default function UsersPage() {
                         >
                           {user.is_active ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
                         </button>
+                        )}
+                        {(actor?.role === 'SUPER_ADMIN' || (user.role !== 'SUPER_ADMIN' && user.role !== 'CLINIC_OWNER')) && user.role !== 'PATIENT' && (
                         <button
                           onClick={() => handleDelete(user.id)}
                           className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
@@ -258,6 +274,7 @@ export default function UsersPage() {
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -332,7 +349,7 @@ export default function UsersPage() {
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                   className="w-full rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                 >
-                  {ROLE_KEYS.map((key) => (
+                  {assignableRoles.map((key) => (
                     <option key={key} value={key}>{t(`users.roles.${key}`, key)}</option>
                   ))}
                 </select>
@@ -429,9 +446,13 @@ export default function UsersPage() {
                 <select
                   value={editForm.role}
                   onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
+                  disabled={editRoleLocked}
                   className="w-full rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                 >
-                  {ROLE_KEYS.map((key) => (
+                  {editRoleLocked && (
+                    <option value={editForm.role}>{t(`users.roles.${editForm.role}`, editForm.role)} (locked)</option>
+                  )}
+                  {assignableRoles.map((key) => (
                     <option key={key} value={key}>{t(`users.roles.${key}`, key)}</option>
                   ))}
                 </select>

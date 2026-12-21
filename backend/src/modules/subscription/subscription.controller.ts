@@ -4,7 +4,7 @@ import { CreateSubscriptionDto } from './dto/create-subscription.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { UserRole } from '@prisma/client';
 import { Public } from '../../common/decorators/public.decorator.js';
 
@@ -20,19 +20,19 @@ export class SubscriptionController {
   }
 
   @Get()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.SUPER_ADMIN)
+  @Permissions('subscription.read')
   async findTenantSubscription(@CurrentUser('tenant_id') tenantId: string) {
     return this.subscriptionService.findTenantSubscription(tenantId);
   }
 
   @Get('usage')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.SUPER_ADMIN)
+  @Permissions('subscription.read')
   async findTenantUsage(@CurrentUser('tenant_id') tenantId: string) {
     return this.subscriptionService.findTenantUsage(tenantId);
   }
 
   @Post()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
+  @Permissions('subscription.manage')
   async createSubscription(
     @CurrentUser('tenant_id') tenantId: string,
     @Body() dto: CreateSubscriptionDto,
@@ -41,7 +41,7 @@ export class SubscriptionController {
   }
 
   @Post(':id/pay')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
+  @Permissions('subscription.manage')
   async initiatePayment(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) subscriptionId: string,
@@ -51,7 +51,7 @@ export class SubscriptionController {
 
   @Post(':id/confirm')
   @HttpCode(HttpStatus.OK)
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
+  @Permissions('subscription.manage')
   async confirmPayment(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) subscriptionId: string,
@@ -62,7 +62,7 @@ export class SubscriptionController {
 
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
+  @Permissions('subscription.manage')
   async cancel(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) subscriptionId: string,
@@ -72,7 +72,7 @@ export class SubscriptionController {
 
   @Post(':id/upgrade')
   @HttpCode(HttpStatus.OK)
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
+  @Permissions('subscription.manage')
   async upgrade(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) subscriptionId: string,

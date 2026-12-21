@@ -9,7 +9,7 @@ import { ReopenLabResultDto } from './dto/reopen-lab-result.dto.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { paginationFromQuery } from '../../common/utils/query-params.js';
 import { UserRole } from '@prisma/client';
@@ -25,7 +25,7 @@ export class LabController {
   ) {}
 
   @Post('orders')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('labs.order')
   async createOrder(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') doctorId: string,
@@ -35,7 +35,7 @@ export class LabController {
   }
 
   @Get('orders')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.LABORATORY_STAFF, UserRole.PATIENT)
+  @Permissions('labs.read')
   async findAllOrders(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -47,7 +47,7 @@ export class LabController {
   }
 
   @Get('orders/:id')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.LABORATORY_STAFF, UserRole.PATIENT)
+  @Permissions('labs.read')
   async findOrder(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -57,7 +57,7 @@ export class LabController {
   }
 
   @Get('orders/:id/pdf')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.LABORATORY_STAFF, UserRole.PATIENT)
+  @Permissions('labs.read')
   async downloadOrderPdf(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -74,7 +74,7 @@ export class LabController {
   }
 
   @Patch('orders/:id')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.LABORATORY_STAFF)
+  @Permissions('labs.process')
   async updateOrder(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -85,7 +85,7 @@ export class LabController {
 
   @Delete('orders/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('labs.order')
   async deleteOrder(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -94,7 +94,7 @@ export class LabController {
   }
 
   @Post('orders/:id/results')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.LABORATORY_STAFF)
+  @Permissions('labs.process')
   async createResult(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -104,7 +104,7 @@ export class LabController {
   }
 
   @Patch('orders/:id/results/:resultId')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.LABORATORY_STAFF)
+  @Permissions('labs.process')
   async updateResult(
     @CurrentUser('tenant_id') tenantId: string,
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -115,7 +115,7 @@ export class LabController {
   }
 
   @Post('results/:id/validate')
-  @Roles(UserRole.LABORATORY_STAFF, UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('labs.process')
   async validateResult(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -125,7 +125,7 @@ export class LabController {
   }
 
   @Post('results/:id/reopen')
-  @Roles(UserRole.LABORATORY_STAFF, UserRole.DOCTOR, UserRole.CLINIC_OWNER)
+  @Permissions('labs.process')
   async reopenResult(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,

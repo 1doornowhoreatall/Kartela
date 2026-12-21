@@ -6,6 +6,7 @@ import { UpdateMedicalInfoDto } from './dto/medical-info.dto.js';
 import { CreateVitalSignDto } from './dto/vital-signs.dto.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { assertPlanLimit } from '../../common/utils/plan-limits.js';
+import { getPermissionsForRole } from '../../common/permissions/permissions.js';
 
 @Injectable()
 export class PatientService {
@@ -107,35 +108,66 @@ export class PatientService {
       throw new NotFoundException('The requested record was not found');
     }
 
+    // Server-side clinical scoping: a single patient record is returned to
+    // owner / reception / accountant / lab staff, but ONLY the parts their
+    // assigned permissions cover. Non-clinical roles never receive medical
+    // history, vitals, SOAP notes or prescriptions from this endpoint.
+    const granted: string[] = Array.isArray(user?.permissions)
+      ? user.permissions
+      : getPermissionsForRole(user?.role);
+    const canReadClinical = granted.includes('clinical.read');
+    const canReadAppointments = granted.includes('appointments.read');
+    const canReadBilling = granted.includes('billing.read');
+    const canManagePortal = granted.includes('patients.portal.manage');
+
     const patient = await this.prisma.client.patient.findFirst({
       where: { id, tenant_id: tenantId },
       include: {
-        medical_info: true,
-        appointments: {
-          orderBy: { scheduled_at: 'desc' },
-          take: 10,
-        },
-        vital_signs: {
-          orderBy: { recorded_at: 'desc' },
-          take: 10,
-        },
-        soap_notes: {
-          orderBy: { created_at: 'desc' },
-          take: 10,
-          include: {
-            doctor: {
-              select: { first_name: true, last_name: true },
-            },
-          },
-        },
-        prescriptions: {
-          orderBy: { created_at: 'desc' },
-          take: 10,
-        },
-        invoices: {
-          orderBy: { created_at: 'desc' },
-          take: 10,
-        },
+        ...(canReadClinical
+          ? {
+              medical_info: true,
+              vital_signs: {
+                orderBy: { recorded_at: 'desc' as const },
+                take: 10,
+              },
+              soap_notes: {
+                orderBy: { created_at: 'desc' as const },
+                take: 10,
+                include: {
+                  doctor: {
+                    select: { first_name: true, last_name: true },
+                  },
+                },
+              },
+              prescriptions: {
+                orderBy: { created_at: 'desc' as const },
+                take: 10,
+              },
+            }
+          : {}),
+        ...(canReadAppointments
+          ? {
+              appointments: {
+                orderBy: { scheduled_at: 'desc' as const },
+                take: 10,
+              },
+            }
+          : {}),
+        ...(canReadBilling
+          ? {
+              invoices: {
+                orderBy: { created_at: 'desc' as const },
+                take: 10,
+              },
+            }
+          : {}),
+        ...(canManagePortal
+          ? {
+              linked_users: {
+                select: { id: true, email: true, is_active: true, created_at: true },
+              },
+            }
+          : {}),
       },
     });
 

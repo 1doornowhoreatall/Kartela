@@ -14,12 +14,17 @@ import {
  Loader2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useSessionStore } from '@/store/use-session-store';
 
 export function PatientContextHeader() {
  const params = useParams();
  const pathname = usePathname();
  const router = useRouter();
  const { t, i18n } = useTranslation();
+ const { user } = useSessionStore();
+ const canWriteSoap = Boolean(user?.permissions?.includes('clinical.write'));
+ const canPrescribe = Boolean(user?.permissions?.includes('prescriptions.write'));
+ const canSchedule = Boolean(user?.permissions?.includes('appointments.write'));
  const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
  
  const [patient, setPatient] = useState<any>(null);
@@ -73,24 +78,30 @@ export function PatientContextHeader() {
  </div>
 
  <div className="hidden lg:flex items-center gap-1">
+ {canWriteSoap && (
  <button 
  onClick={() => router.push(`/dashboard/patients/${patientId}/soap`)}
  className="p-2 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors" title='New SOAP Note'
  >
  <FileText className="w-4 h-4" />
  </button>
+ )}
+ {canPrescribe && (
  <button 
  onClick={() => router.push(`/dashboard/prescriptions/new?patientId=${patientId}`)}
  className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title='New Prescription'
  >
  <Pill className="w-4 h-4" />
  </button>
+ )}
+ {canSchedule && (
  <button 
  onClick={() => router.push(`/dashboard/calendar?patientId=${patientId}`)}
  className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors" title='Schedule Appointment'
  >
  <Calendar className="w-4 h-4" />
  </button>
+ )}
  </div>
  </div>
  );

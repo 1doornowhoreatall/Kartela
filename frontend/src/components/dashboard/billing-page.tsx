@@ -7,6 +7,7 @@ import { toast } from '@/store/use-toast-store';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import ShareButton from '@/components/ui/share-button';
+import { useSessionStore } from '@/store/use-session-store';
 import {
   Receipt,
   Plus,
@@ -26,6 +27,8 @@ import {
 export default function BillingPage() {
  const { t, i18n } = useTranslation();
  const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
+ const { user } = useSessionStore();
+ const canManageBilling = Boolean(user?.permissions?.includes('billing.manage'));
 
  const [patients, setPatients] = useState<any[]>([]);
  const [invoices, setInvoices] = useState<any[]>([]);
@@ -335,10 +338,11 @@ const discountPercent = parseFloat(discountStr) || 0;
  )}
 
  {/* Main Content Layout */}
- <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div className={`grid grid-cols-1 ${canManageBilling ? 'lg:grid-cols-3' : 'lg:grid-cols-1'} gap-6`}>
  
- {/* Left 2 Columns - Invoice Creator Form */}
- <div className="lg:col-span-2 space-y-6">
+  {/* Left 2 Columns - Invoice Creator Form */}
+  {canManageBilling && (
+  <div className="lg:col-span-2 space-y-6">
  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-white/5 p-5 shadow-sm space-y-5">
  <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2">
  <Receipt className="w-4 h-4 text-sky-500" />
@@ -545,13 +549,14 @@ const discountPercent = parseFloat(discountStr) || 0;
  {t('billing_desk.fiscalize_btn')}
  </>
  )}
- </button>
- </div>
- </div>
- </div>
+  </button>
+  </div>
+  </div>
+  </div>
+  )}
 
- {/* Right 1 Column - Invoices Registry */}
- <div className="space-y-6">
+  {/* Right 1 Column - Invoices Registry */}
+  <div className={`space-y-6 ${canManageBilling ? '' : 'lg:max-w-3xl'}`}>
  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-white/5 p-5 shadow-sm space-y-4">
  <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2">
  <Receipt className="w-4 h-4 text-emerald-500" />
@@ -673,7 +678,7 @@ const discountPercent = parseFloat(discountStr) || 0;
      </button>
     )}
 
-    {inv.status === 'PAID' && inv.grand_total > 0 && (!inv.fiscal_code || !inv.fiscal_code.startsWith('VOID_')) && (
+    {canManageBilling && inv.status === 'PAID' && inv.grand_total > 0 && (!inv.fiscal_code || !inv.fiscal_code.startsWith('VOID_')) && (
       <button
        onClick={() => setVoidConfirmId(inv.id)}
        disabled={voidingId === inv.id}

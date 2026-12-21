@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { toInputDate } from '@/lib/date-format';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { useSessionStore } from '@/store/use-session-store';
 
 const DAYS_SQ = ['day_mon', 'day_tue', 'day_wed', 'day_thu', 'day_fri', 'day_sat', 'day_sun'];
 const DAYS_EN = ['day_mon', 'day_tue', 'day_wed', 'day_thu', 'day_fri', 'day_sat', 'day_sun'];
@@ -56,6 +57,8 @@ interface TimeOff {
 
 export default function AvailabilityPage() {
   const { t, i18n } = useTranslation();
+  const { user: actor } = useSessionStore();
+  const canEdit = Boolean(actor?.permissions?.includes('availability.write'));
   const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
 
   // ── Tab state ──────────────────────────────────────────────────────────────
@@ -97,12 +100,14 @@ export default function AvailabilityPage() {
       const docs = all.filter(
         (u: any) => (u.role === 'DOCTOR' || u.role === 'CLINIC_OWNER') && u.is_active,
       );
-      setDoctors(docs);
-      if (docs.length > 0 && !selectedDoctorId) {
-        setSelectedDoctorId(docs[0].id);
+      // Doctors edit only their own availability; other roles get a read-only view.
+      const scoped = actor?.role === 'DOCTOR' ? docs.filter((u: any) => u.id === actor.id) : docs;
+      setDoctors(scoped);
+      if (scoped.length > 0 && !selectedDoctorId) {
+        setSelectedDoctorId(scoped[0].id);
       }
     }).catch(() => {});
-  }, []);
+  }, [actor?.id, actor?.role]);
 
   // ── Load schedule when doctor changes ─────────────────────────────────────
   useEffect(() => {
@@ -407,6 +412,7 @@ export default function AvailabilityPage() {
           </div>
 
           {/* Save button */}
+          {canEdit && (
           <div className="mt-4 flex justify-end">
             <button
               onClick={saveSchedule}
@@ -417,6 +423,7 @@ export default function AvailabilityPage() {
               {t('availability.schedule.save_schedule')}
             </button>
           </div>
+          )}
         </div>
       )}
 
@@ -432,6 +439,7 @@ export default function AvailabilityPage() {
                 {t('availability.timeoff.description')}
               </p>
             </div>
+            {canEdit && (
             <button
               onClick={openNewTimeOff}
               className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors"
@@ -439,6 +447,7 @@ export default function AvailabilityPage() {
               <Plus className="h-4 w-4" />
               {t('availability.timeoff.new_block')}
             </button>
+            )}
           </div>
 
           {loadingTimeOff ? (
@@ -497,6 +506,7 @@ export default function AvailabilityPage() {
                     </div>
 
                     {/* Actions */}
+                    {canEdit && (
                     <div className="flex items-center gap-2 flex-shrink-0">
                       <button
                         onClick={() => openEditTimeOff(off)}
@@ -513,6 +523,7 @@ export default function AvailabilityPage() {
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
+                    )}
                   </div>
                 );
               })}
@@ -637,6 +648,7 @@ export default function AvailabilityPage() {
               >
                 {t('common.cancel')}
               </button>
+              {canEdit && (
               <button
                 onClick={saveTimeOff}
                 disabled={savingTimeOff || !timeOffForm.title.trim() || !selectedDoctorId}
@@ -645,6 +657,7 @@ export default function AvailabilityPage() {
                 {savingTimeOff ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 {editingTimeOff ? t('availability.timeoff.update') : t('availability.timeoff.create')}
               </button>
+              )}
             </div>
           </div>
         </div>

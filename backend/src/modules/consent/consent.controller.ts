@@ -14,11 +14,13 @@ import { ConsentService } from './consent.service.js';
 import { TenantInterceptor } from '../../common/interceptors/tenant.interceptor.js';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { Roles } from '../../common/decorators/roles.decorator.js';
+import { Permissions } from '../../common/decorators/permissions.decorator.js';
 import { UseInterceptors } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import { GenericRateLimitGuard } from '../../common/guards/generic-rate-limit.guard.js';
+import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
 
+@RequireFeature('emr')
 @UseInterceptors(TenantInterceptor, AuditInterceptor)
 @UseGuards(GenericRateLimitGuard)
 @Controller('consent')
@@ -31,7 +33,7 @@ export class ConsentController {
    */
   @Post('sign')
   @HttpCode(HttpStatus.CREATED)
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Permissions('consent.sign')
   async sign(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser('id') userId: string,
@@ -67,7 +69,7 @@ export class ConsentController {
    * List all consent signatures for a patient.
    */
   @Get('patient/:patientId')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Permissions('consent.read')
   async findByPatient(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,

@@ -193,55 +193,37 @@ export default function DashboardPage() {
 
   const role = dashboardData?.role || user?.role || 'CLINIC_OWNER';
 
-  // Dynamic quick actions configuration
+  // Permission-driven quick actions. The API is still the source of truth, but
+  // the dashboard should never advertise a button the role cannot use.
   const getQuickActions = (roleStr: string) => {
-    switch (roleStr) {
-      case 'CLINIC_OWNER':
-      case 'SUPER_ADMIN':
-        return [
-          { icon: UserPlus, label: t('dashboard.quick_new_patient'), href: '/dashboard/patients/new', color: 'bg-emerald-500' },
-          { icon: Calendar, label: t('dashboard.quick_new_appointment'), href: '/dashboard/appointments/new', color: 'bg-sky-500' },
-          { icon: Pill, label: t('dashboard.quick_prescribe'), href: '/dashboard/prescriptions/new', color: 'bg-violet-500' },
-          { icon: CreditCard, label: t('dashboard.quick_new_invoice'), href: '/dashboard/billing', color: 'bg-amber-500' },
-        ];
-      case 'DOCTOR':
-        return [
-          { icon: UserPlus, label: t('dashboard.quick_new_patient'), href: '/dashboard/patients/new', color: 'bg-emerald-500' },
-          { icon: FileText, label: t('dashboard.quick_new_soap'), href: '/dashboard/patients', color: 'bg-indigo-500' },
-          { icon: Pill, label: t('dashboard.quick_prescribe'), href: '/dashboard/prescriptions/new', color: 'bg-violet-500' },
-          { icon: FlaskConical, label: t('dashboard.quick_pending_labs'), href: '/dashboard/labs', color: 'bg-sky-500' },
-        ];
-      case 'NURSE':
-        return [
-          { icon: Activity, label: t('dashboard.quick_record_vitals'), href: '/dashboard/patients', color: 'bg-rose-500' },
-          { icon: CheckCircle2, label: t('dashboard.quick_checkin_patient'), href: '/dashboard/calendar', color: 'bg-teal-500' },
-          { icon: Calendar, label: t('dashboard.quick_appointments'), href: '/dashboard/calendar', color: 'bg-sky-500' },
-        ];
-      case 'RECEPTIONIST':
-        return [
-          { icon: Calendar, label: t('dashboard.quick_new_appointment'), href: '/dashboard/appointments/new', color: 'bg-sky-500' },
-          { icon: UserPlus, label: t('dashboard.quick_register_patient'), href: '/dashboard/patients/new', color: 'bg-emerald-500' },
-          { icon: CreditCard, label: t('dashboard.quick_billing'), href: '/dashboard/billing', color: 'bg-amber-500' },
-        ];
-      case 'LABORATORY_STAFF':
-        return [
-          { icon: FlaskConical, label: t('dashboard.quick_pending_labs'), href: '/dashboard/labs', color: 'bg-violet-500' },
-          { icon: FileText, label: t('dashboard.quick_update_results'), href: '/dashboard/labs', color: 'bg-emerald-500' },
-        ];
-      case 'ACCOUNTANT':
-        return [
-          { icon: CreditCard, label: t('dashboard.quick_create_invoice'), href: '/dashboard/billing', color: 'bg-amber-500' },
-          { icon: FileText, label: t('dashboard.quick_generate_report'), href: '/dashboard/reports', color: 'bg-sky-500' },
-        ];
-      case 'PATIENT':
-        return [
-          { icon: Calendar, label: t('dashboard.quick_book_appointment'), href: '/dashboard/calendar', color: 'bg-sky-500' },
-          { icon: Pill, label: t('dashboard.quick_my_prescriptions'), href: '/dashboard/prescriptions', color: 'bg-violet-500' },
-          { icon: FlaskConical, label: t('dashboard.quick_my_labs'), href: '/dashboard/labs', color: 'bg-emerald-500' },
-        ];
-      default:
-        return [];
+    const perms: string[] = user?.permissions ?? [];
+    const feats: string[] = user?.features ?? [];
+    if (roleStr === 'PATIENT') {
+      return [
+        { icon: UserPlus, label: t('nav.patient_portal'), href: '/dashboard/patient-portal', color: 'bg-sky-500' },
+        { icon: Pill, label: t('dashboard.quick_my_prescriptions'), href: '/dashboard/prescriptions', color: 'bg-violet-500' },
+        { icon: FlaskConical, label: t('dashboard.quick_my_labs'), href: '/dashboard/labs', color: 'bg-emerald-500' },
+      ].filter((a) => {
+        if (a.href === '/dashboard/prescriptions') return perms.includes('prescriptions.read') && feats.includes('prescriptions');
+        if (a.href === '/dashboard/labs') return perms.includes('labs.read') && feats.includes('lab');
+        return perms.includes('portal.self');
+      });
     }
+    const defs = [
+      { icon: UserPlus, label: t('dashboard.quick_new_patient'), href: '/dashboard/patients/new', color: 'bg-emerald-500', perm: 'patients.create', feature: 'emr' },
+      { icon: Calendar, label: t('dashboard.quick_new_appointment'), href: '/dashboard/appointments/new', color: 'bg-sky-500', perm: 'appointments.write', feature: 'appointments' },
+      { icon: Pill, label: t('dashboard.quick_prescribe'), href: '/dashboard/prescriptions/new', color: 'bg-violet-500', perm: 'prescriptions.write', feature: 'prescriptions' },
+      { icon: CreditCard, label: t('dashboard.quick_create_invoice'), href: '/dashboard/billing', color: 'bg-amber-500', perm: 'billing.manage', feature: 'billing' },
+      { icon: FileText, label: t('dashboard.quick_new_soap'), href: '/dashboard/patients', color: 'bg-indigo-500', perm: 'clinical.write', feature: 'emr' },
+      { icon: Activity, label: t('dashboard.quick_record_vitals'), href: '/dashboard/patients', color: 'bg-rose-500', perm: 'patients.vitals.write', feature: 'emr' },
+      { icon: CheckCircle2, label: t('dashboard.quick_checkin_patient'), href: '/dashboard/waiting-room', color: 'bg-teal-500', perm: 'queue.frontdesk', feature: 'appointments' },
+      { icon: FlaskConical, label: t('dashboard.quick_pending_labs'), href: '/dashboard/labs', color: 'bg-violet-500', perm: 'labs.process', feature: 'lab' },
+      { icon: FileText, label: t('dashboard.quick_generate_report'), href: '/dashboard/reports', color: 'bg-sky-500', perm: 'reports.read', feature: undefined },
+    ];
+    return defs
+      .filter((a) => perms.includes(a.perm) && (!a.feature || feats.includes(a.feature)))
+      .slice(0, 4)
+      .map(({ perm, feature, ...rest }) => rest);
   };
 
   // Dynamic stats calculation

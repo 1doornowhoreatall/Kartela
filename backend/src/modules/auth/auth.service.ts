@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EmailService } from '../email/email.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { loadAccessContext } from '../../common/permissions/entitlements.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { MfaVerifyDto } from './dto/mfa-verify.dto.js';
@@ -161,6 +162,8 @@ export class AuthService {
       }
     }
 
+    const access = await loadAccessContext(this.prisma, result.tenant.id, result.user.role);
+
     return {
       tenant_id: result.tenant.id,
       clinic_name: result.tenant.name,
@@ -177,6 +180,7 @@ export class AuthService {
         role: result.user.role,
         tenant_id: result.user.tenant_id,
         patient_id: result.user.patient_id ?? null,
+        ...access,
       },
     };
   }
@@ -299,6 +303,8 @@ export class AuthService {
       targetId: user.id,
     }).catch((err: any) => this.logger.error(`Audit log failed: ${err.message}`));
 
+    const access = await loadAccessContext(this.prisma, user.tenant_id, user.role);
+
     return {
       mfa_required: false,
       accessToken: tokens.accessToken,
@@ -311,6 +317,7 @@ export class AuthService {
         role: user.role,
         tenant_id: user.tenant_id,
         patient_id: user.patient_id ?? null,
+        ...access,
       },
     };
   }
@@ -375,6 +382,8 @@ export class AuthService {
     }
 
     const tokens = await this.generateTokens(user.id, user.email, user.role, user.tenant_id);
+    const access = await loadAccessContext(this.prisma, user.tenant_id, user.role);
+
     return {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
@@ -386,6 +395,7 @@ export class AuthService {
         role: user.role,
         tenant_id: user.tenant_id,
         patient_id: user.patient_id ?? null,
+        ...access,
       },
     };
   }

@@ -49,6 +49,7 @@ interface RecallSendResponse {
 export default function RecallPage() {
   const { t } = useTranslation();
   const { user } = useSessionStore();
+  const canSend = Boolean(user?.permissions?.includes('recall.send'));
   const [patients, setPatients] = useState<RecallPatient[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -180,6 +181,7 @@ export default function RecallPage() {
               <option value="SMS">{t('recall.channel_sms')}</option>
               <option value="BOTH">{t('recall.channel_both')}</option>
             </select>
+            {canSend && (
             <button
               onClick={handleSendReminders}
               disabled={sending || selected.size === 0}
@@ -197,6 +199,7 @@ export default function RecallPage() {
                 </>
               )}
             </button>
+            )}
           </div>
         }
       />

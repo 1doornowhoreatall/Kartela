@@ -7,6 +7,7 @@ export enum AdminCreatableRole {
   RECEPTIONIST = 'RECEPTIONIST',
   LABORATORY_STAFF = 'LABORATORY_STAFF',
   ACCOUNTANT = 'ACCOUNTANT',
+  PATIENT = 'PATIENT',
 }
 
 export class CreateUserAdminDto {
@@ -30,9 +31,14 @@ export class CreateUserAdminDto {
   @IsString()
   phone?: string;
 
+  // Required when role=PATIENT; must reference a patient in the same clinic.
+  @IsOptional()
+  @IsUUID('4', { message: 'Patient ID must be a valid UUID' })
+  patient_id?: string;
+
   @IsNotEmpty({ message: 'Role is required' })
   @IsEnum(AdminCreatableRole, {
-    message: 'Invalid role. Allowed roles: CLINIC_OWNER, DOCTOR, NURSE, RECEPTIONIST, LABORATORY_STAFF, ACCOUNTANT',
+    message: 'Invalid role. Allowed roles: CLINIC_OWNER, DOCTOR, NURSE, RECEPTIONIST, LABORATORY_STAFF, ACCOUNTANT, PATIENT',
   })
   role!: AdminCreatableRole;
 
