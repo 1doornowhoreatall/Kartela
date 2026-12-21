@@ -19,8 +19,8 @@ export default function GlobalError({
     if (process.env.NODE_ENV === 'production') {
       useToastStore.getState().addToast({
         type: 'error',
-        title: t('errors.critical_error', 'A critical error occurred'),
-        message: error.message || t('errors.try_again', 'Something went wrong. Please try again.'),
+        title: t('errors.critical_error'),
+        message: error.message || t('errors.try_again'),
         duration: 10000,
       });
     }
@@ -34,14 +34,14 @@ export default function GlobalError({
             <AlertTriangle className="w-8 h-8 text-red-500" />
           </div>
           <h1 className="text-xl font-bold text-slate-900 mb-2">
-            {t('errors.something_wrong', 'Something went wrong')}
+            {t('errors.something_wrong')}
           </h1>
           <p className="text-sm text-slate-500 mb-6">
-            {t('errors.logged_investigate', 'A critical error occurred. We have logged this issue and our team will investigate.')}
+            {t('errors.logged_investigate')}
           </p>
           {error.digest && (
             <p className="text-xs font-mono text-slate-400 mb-6 bg-slate-50 p-2 rounded-lg">
-              {t('errors.error_id', 'Error ID')}: {error.digest}
+              {t('errors.error_id')}: {error.digest}
             </p>
           )}
           <button
@@ -49,7 +49,7 @@ export default function GlobalError({
             className="inline-flex items-center gap-2 px-6 py-3 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-sm font-semibold transition-colors"
           >
             <RefreshCw className="w-4 h-4" />
-            {t('common.try_again', 'Try again')}
+            {t('common.try_again')}
           </button>
         </div>
       </body>

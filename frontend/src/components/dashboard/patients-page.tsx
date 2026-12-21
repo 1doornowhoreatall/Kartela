@@ -236,7 +236,7 @@ export default function PatientsPage() {
      ) : (
        <>
          <p className="text-sm font-medium text-slate-500">{t('patients.no_patients')}</p>
-         <p className="text-xs text-slate-400 mt-1">{t('patients.add_first_patient', { defaultValue: 'Add your first patient to get started' })}</p>
+         <p className="text-xs text-slate-400 mt-1">{t('patients.add_first_patient')}</p>
        </>
      )}
    </div>

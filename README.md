@@ -49,9 +49,10 @@ Multi-tenant healthcare EMR platform for Albanian clinics. NestJS REST API + Nex
    npm run prisma:generate            # generate the Prisma client
    ```
 
-   > The legacy `database/schema.sql` + `database/migrations/` tree is **deprecated** (parallel,
-   > divergent DDL kept for reference during the Phase 0 migration). Do not run it on a database
-   > initialized by Prisma migrations. See `audit-reports/phase0-2026-12/02-database.md`.
+   > The legacy `database/schema.sql` + `database/migrations/` + `database/seed.sql` tree was
+   > **removed in cycle 5** (2026-12-21). `npx prisma migrate deploy` is the single path;
+   > deleted files remain recoverable from git history. See `database/DEPRECATED.md` and
+   > `audit-reports/phase0-2026-12/02-database.md`.
 
    **Row-Level Security:** migration `20261221200000_enforce_rls_tenant_isolation` enables RLS on
    all tenant tables. For it to take effect the app must connect as a **non-superuser** role —
@@ -140,7 +141,7 @@ frontend/    Next.js App Router dashboard (sq/en i18n)
 prisma/      Prisma schema + migrations (single source of truth) + rls_app_role.sql
 tests/rls/   RLS tenant-isolation + immutability trigger test SQL
 audit-reports/  Phase 0 audit + remediation reports (start: phase0-2026-12/00-CONSOLIDATED-PLAN.md)
-database/    LEGACY SQL schema + seed (deprecated; reference only)
+database/    DEPRECATED.md marker only (legacy SQL tree removed in cycle 5)
 docker/      Dockerfiles and Caddy config
 scripts/     VPS setup, backup, deployment, RLS test runner
 docs/        Architecture, API design, product specs, deployment guides

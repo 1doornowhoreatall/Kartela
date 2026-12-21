@@ -68,10 +68,10 @@ export default function AdminTenantsPage() {
         isOpen={Boolean(tenantToToggle)}
         onClose={() => setTenantToToggle(null)}
         onConfirm={toggleActive}
-        title={tenantToToggle?.is_active ? t('admin.tenants.suspend', 'Suspend clinic') : t('admin.tenants.activate', 'Activate clinic')}
+        title={tenantToToggle?.is_active ? t('admin.tenants.suspend') : t('admin.tenants.activate')}
         message={`${tenantToToggle?.is_active ? t('admin.tenants.confirm_suspend') : t('admin.tenants.confirm_activate')} "${tenantToToggle?.name ?? ''}"?\n\n${tenantToToggle?.is_active ? t('admin.tenants.this_will_disable') : t('admin.tenants.this_will_restore')}`}
-        confirmLabel={tenantToToggle?.is_active ? t('admin.tenants.suspend', 'Suspend') : t('admin.tenants.activate', 'Activate')}
-        cancelLabel={t('common.cancel', 'Cancel')}
+        confirmLabel={tenantToToggle?.is_active ? t('admin.tenants.suspend') : t('admin.tenants.activate')}
+        cancelLabel={t('common.cancel')}
         variant={tenantToToggle?.is_active ? 'danger' : 'warning'}
         loading={updatingTenant}
       />

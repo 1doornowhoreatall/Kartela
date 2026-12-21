@@ -61,9 +61,9 @@ export default function BrandingSettingsPage() {
         secondary_color: form.secondary_color,
       });
       setSectionState('visuals', { saving: false, saved: true });
-      toast.success(t('settings.branding.visuals_saved', 'Cilësimet vizuale u ruajtën'));
+      toast.success(t('settings.branding.visuals_saved'));
     } catch (err: any) {
-      const msg = err.response?.data?.message || t('settings.branding.save_failed', 'Ruajtja dështoi');
+      const msg = err.response?.data?.message || t('settings.branding.save_failed');
       setSectionState('visuals', { saving: false, error: msg });
       toast.error(msg);
     }
@@ -78,9 +78,9 @@ export default function BrandingSettingsPage() {
         pdf_footer_text: form.pdf_footer_text || undefined,
       });
       setSectionState('pdf', { saving: false, saved: true });
-      toast.success(t('settings.branding.pdf_saved', 'Cilësimet e PDF u ruajtën'));
+      toast.success(t('settings.branding.pdf_saved'));
     } catch (err: any) {
-      const msg = err.response?.data?.message || t('settings.branding.save_failed', 'Ruajtja dështoi');
+      const msg = err.response?.data?.message || t('settings.branding.save_failed');
       setSectionState('pdf', { saving: false, error: msg });
       toast.error(msg);
     }
@@ -98,10 +98,10 @@ export default function BrandingSettingsPage() {
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
           <Palette className="h-6 w-6 text-sky-500" />
-          {t('settings.branding.title', 'Branding & PDF Settings')}
+          {t('settings.branding.title')}
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          {t('settings.branding.subtitle', 'Customize how your clinic appears on PDFs, receipts, and documents.')}
+          {t('settings.branding.subtitle')}
         </p>
       </div>
 
@@ -126,8 +126,8 @@ export default function BrandingSettingsPage() {
 
       {/* Visual Branding Section */}
       <SectionCard
-        title={t('settings.branding.visuals_title', 'Visual Branding')}
-        description={t('settings.branding.visuals_desc', 'Logo, stamp, and colors')}
+        title={t('settings.branding.visuals_title')}
+        description={t('settings.branding.visuals_desc')}
         icon={Image}
         actions={
           <SectionSaveIndicator section="visuals" saving={sectionSaving.visuals} saved={sectionSaved.visuals} errorMsg={sectionError.visuals} />
@@ -136,26 +136,26 @@ export default function BrandingSettingsPage() {
         <div className="space-y-5">
           {/* Logo URL */}
           <div>
-            <label className={labelClass}>{t('settings.branding.logo_url', 'Logo URL')}</label>
+            <label className={labelClass}>{t('settings.branding.logo_url')}</label>
             <div className="flex gap-2">
               <input type="text" value={form.logo_url} onChange={e => { setForm({...form, logo_url: e.target.value}); setSectionState('visuals', { saved: false }); }}
                 placeholder="https://..." className={inputClass} />
             </div>
-            <p className="text-xs text-slate-400 mt-1">{t('settings.branding.logo_hint', 'Paste a URL to your clinic logo image.')}</p>
+            <p className="text-xs text-slate-400 mt-1">{t('settings.branding.logo_hint')}</p>
           </div>
 
           {/* Stamp URL */}
           <div>
-            <label className={labelClass}>{t('settings.branding.stamp_url', 'Clinic Stamp URL')}</label>
+            <label className={labelClass}>{t('settings.branding.stamp_url')}</label>
             <input type="text" value={form.clinic_stamp_url} onChange={e => { setForm({...form, clinic_stamp_url: e.target.value}); setSectionState('visuals', { saved: false }); }}
               placeholder="https://..." className={inputClass} />
-            <p className="text-xs text-slate-400 mt-1">{t('settings.branding.stamp_hint', 'Optional stamp/signature image for PDF documents.')}</p>
+            <p className="text-xs text-slate-400 mt-1">{t('settings.branding.stamp_hint')}</p>
           </div>
 
           {/* Colors */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className={labelClass}>{t('settings.branding.primary_color', 'Primary Color')}</label>
+              <label className={labelClass}>{t('settings.branding.primary_color')}</label>
               <div className="flex gap-2">
                 <input type="color" value={form.primary_color} onChange={e => { setForm({...form, primary_color: e.target.value}); setSectionState('visuals', { saved: false }); }}
                   className="h-10 w-10 rounded-lg border border-slate-200 cursor-pointer" />
@@ -164,7 +164,7 @@ export default function BrandingSettingsPage() {
               </div>
             </div>
             <div>
-              <label className={labelClass}>{t('settings.branding.secondary_color', 'Secondary Color')}</label>
+              <label className={labelClass}>{t('settings.branding.secondary_color')}</label>
               <div className="flex gap-2">
                 <input type="color" value={form.secondary_color} onChange={e => { setForm({...form, secondary_color: e.target.value}); setSectionState('visuals', { saved: false }); }}
                   className="h-10 w-10 rounded-lg border border-slate-200 cursor-pointer" />
@@ -179,12 +179,12 @@ export default function BrandingSettingsPage() {
             <button onClick={handleSaveVisuals} disabled={sectionSaving.visuals}
               className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-600 transition-colors disabled:opacity-50">
               {sectionSaving.visuals ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              {t('settings.branding.save_visuals', 'Ruaj Cilësimet Vizuale')}
+              {t('settings.branding.save_visuals')}
             </button>
             {sectionSaved.visuals && !sectionSaving.visuals && (
               <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
                 <CheckCircle className="h-3.5 w-3.5" />
-                {t('common.saved', 'U ruajt')}
+                {t('common.saved')}
               </span>
             )}
           </div>
@@ -193,8 +193,8 @@ export default function BrandingSettingsPage() {
 
       {/* PDF Text Section */}
       <SectionCard
-        title={t('settings.branding.pdf_title', 'PDF Text')}
-        description={t('settings.branding.pdf_desc', 'Header and footer text for PDFs')}
+        title={t('settings.branding.pdf_title')}
+        description={t('settings.branding.pdf_desc')}
         icon={FileText}
         actions={
           <SectionSaveIndicator section="pdf" saving={sectionSaving.pdf} saved={sectionSaved.pdf} errorMsg={sectionError.pdf} />
@@ -203,16 +203,16 @@ export default function BrandingSettingsPage() {
         <div className="space-y-5">
           {/* PDF Header Text */}
           <div>
-            <label className={labelClass}>{t('settings.branding.pdf_header', 'PDF Header Text')}</label>
+            <label className={labelClass}>{t('settings.branding.pdf_header')}</label>
             <input type="text" value={form.pdf_header_text} onChange={e => { setForm({...form, pdf_header_text: e.target.value}); setSectionState('pdf', { saved: false }); }}
-              placeholder={t('settings.branding.pdf_header_placeholder', "p.sh. 'Klinika Jonë — Tiranë'")} className={inputClass} />
+              placeholder={t('settings.branding.pdf_header_placeholder')} className={inputClass} />
           </div>
 
           {/* PDF Footer Text */}
           <div>
-            <label className={labelClass}>{t('settings.branding.pdf_footer', 'PDF Footer Text')}</label>
+            <label className={labelClass}>{t('settings.branding.pdf_footer')}</label>
             <input type="text" value={form.pdf_footer_text} onChange={e => { setForm({...form, pdf_footer_text: e.target.value}); setSectionState('pdf', { saved: false }); }}
-              placeholder={t('settings.branding.pdf_footer_placeholder', "p.sh. 'Faleminderit që zgjodhët Klinikën Jonë'")} className={inputClass} />
+              placeholder={t('settings.branding.pdf_footer_placeholder')} className={inputClass} />
           </div>
 
           {/* Save PDF */}
@@ -220,12 +220,12 @@ export default function BrandingSettingsPage() {
             <button onClick={handleSavePdf} disabled={sectionSaving.pdf}
               className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-600 transition-colors disabled:opacity-50">
               {sectionSaving.pdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              {t('settings.branding.save_pdf', 'Ruaj Cilësimet e PDF')}
+              {t('settings.branding.save_pdf')}
             </button>
             {sectionSaved.pdf && !sectionSaving.pdf && (
               <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
                 <CheckCircle className="h-3.5 w-3.5" />
-                {t('common.saved', 'U ruajt')}
+                {t('common.saved')}
               </span>
             )}
           </div>
@@ -242,13 +242,13 @@ function SectionSaveIndicator({ section, saving, saved, errorMsg }: { section: s
     {saved && !saving && (
      <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
       <CheckCircle className="h-3.5 w-3.5" />
-      {t('common.saved', 'U ruajt')}
+      {t('common.saved')}
      </span>
     )}
     {saving && (
      <span className="inline-flex items-center gap-1 text-xs text-sky-500">
       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      {t('common.saving', 'Duke ruajtur...')}
+      {t('common.saving')}
      </span>
     )}
     {errorMsg && !saving && (

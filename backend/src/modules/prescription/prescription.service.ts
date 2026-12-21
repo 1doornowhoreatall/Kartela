@@ -27,6 +27,10 @@ export class PrescriptionService {
       await this.ensureSoapBelongsToPatient(tenantId, dto.soap_note_id, dto.patient_id);
     }
 
+    // Catalog integration: items may reference a tenant medication-catalog entry.
+    // Verify every referenced medication belongs to this tenant (404 otherwise).
+    await this.ensureMedicationsBelongToTenant(tenantId, dto.items);
+
     // PATIENT SAFETY: Check drug interactions and allergies before prescribing
     const safetyCheck = await this.safetyService.checkPrescriptionSafety(
       tenantId,
@@ -73,6 +77,7 @@ export class PrescriptionService {
             // 20261221600000_composite_tenant_fks).
             tenant_id: tenantId,
             medication_name: item.medication_name,
+            medication_id: item.medication_id || null,
             active_ingredient: item.active_ingredient || null,
             dosage: item.dosage,
             frequency: item.frequency,
@@ -188,9 +193,13 @@ export class PrescriptionService {
     let newItemsForSignature: any[] | null = null;
 
     if (dto.items) {
+      // Catalog integration: verify referenced catalog medications belong to the tenant.
+      await this.ensureMedicationsBelongToTenant(tenantId, dto.items);
+
       // Capture old items for audit
       const oldItems = prescription.items.map(item => ({
         medication_name: item.medication_name,
+        medication_id: (item as any).medication_id ?? null,
         active_ingredient: item.active_ingredient,
         dosage: item.dosage,
         frequency: item.frequency,
@@ -199,6 +208,7 @@ export class PrescriptionService {
       }));
       const newItems = dto.items.map(item => ({
         medication_name: item.medication_name,
+        medication_id: item.medication_id || null,
         active_ingredient: item.active_ingredient || null,
         dosage: item.dosage,
         frequency: item.frequency,
@@ -242,6 +252,7 @@ export class PrescriptionService {
           // Composite tenant FK: must equal the parent prescription's tenant_id.
           tenant_id: tenantId,
           medication_name: item.medication_name,
+          medication_id: item.medication_id || null,
           active_ingredient: item.active_ingredient || null,
           dosage: item.dosage,
           frequency: item.frequency,
@@ -365,6 +376,30 @@ export class PrescriptionService {
     });
     if (!note) {
       throw new BadRequestException('SOAP note does not belong to the selected patient');
+    }
+  }
+
+  /**
+   * Catalog integration (Phase 0): prescription items may optionally reference an entry
+   * in the tenant medication catalog. Every referenced medication must exist within the
+   * tenant — otherwise 404. (RLS would also hide other tenants' rows, but the explicit
+   * check keeps error semantics consistent and avoids leaking id existence.)
+   */
+  private async ensureMedicationsBelongToTenant(
+    tenantId: string,
+    items: Array<{ medication_id?: string }>,
+  ) {
+    const ids = [
+      ...new Set(items.map((i) => i.medication_id).filter((x): x is string => Boolean(x))),
+    ];
+    if (ids.length === 0) return;
+
+    const found = await this.prisma.client.medication.findMany({
+      where: { tenant_id: tenantId, id: { in: ids } },
+      select: { id: true },
+    });
+    if (found.length !== ids.length) {
+      throw new NotFoundException('One or more medications were not found in this clinic');
     }
   }
 

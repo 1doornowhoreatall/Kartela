@@ -65,10 +65,10 @@ export default function AdminSubscriptionsPage() {
         isOpen={Boolean(pendingStatusChange)}
         onClose={() => setPendingStatusChange(null)}
         onConfirm={updateStatus}
-        title={t('admin.subscriptions.status', 'Status')}
+        title={t('admin.subscriptions.status')}
         message={`${t('admin.subscriptions.confirm_change')} "${pendingStatusChange?.subscription.tenant.name ?? ''}" ${t('admin.subscriptions.subscription_to')} ${pendingStatusChange?.status ?? ''}?\n\n${pendingStatusChange?.status === 'CANCELLED' || pendingStatusChange?.status === 'EXPIRED' ? t('admin.subscriptions.this_will_revoke') : pendingStatusChange?.status === 'ACTIVE' ? t('admin.subscriptions.this_will_grant') : ''}`}
-        confirmLabel={t('common.confirm', 'Confirm')}
-        cancelLabel={t('common.cancel', 'Cancel')}
+        confirmLabel={t('common.confirm')}
+        cancelLabel={t('common.cancel')}
         variant={pendingStatusChange?.status === 'CANCELLED' || pendingStatusChange?.status === 'EXPIRED' ? 'danger' : 'warning'}
         loading={updatingStatus}
       />

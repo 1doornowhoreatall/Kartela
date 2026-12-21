@@ -272,7 +272,8 @@ function createMockPrismaService(): { mock: PrismaService; state: MockState } {
     findUnique: async (args: any) => {
       const w = args?.where ?? {};
       if (w.id === TENANT_ID) {
-        return { id: TENANT_ID, name: 'E2E Clinic', subscription_plan: 'PRO' };
+        // is_active:true satisfies BookingService.assertActiveTenant (SEC-09 tenant validation).
+        return { id: TENANT_ID, name: 'E2E Clinic', subscription_plan: 'PRO', is_active: true };
       }
       return null;
     },

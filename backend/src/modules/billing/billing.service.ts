@@ -1,14 +1,21 @@
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import { UpdateInvoiceDto } from './dto/update-invoice.dto.js';
+import { RefundInvoiceDto } from './dto/refund-invoice.dto.js';
 import { PaginationDto, PaginatedResponse } from '../../common/dto/pagination.dto.js';
 import { InvoiceStatus, PaymentMethod } from '@prisma/client';
 import { FISCALIZATION_PROVIDER, FiscalizationProvider } from './providers/fiscalization.provider.js';
 import type { FiscalizationResult } from './providers/fiscalization.provider.js';
 import { NotificationService } from '../notification/notification.service.js';
 import { EmailService } from '../email/email.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import * as crypto from 'crypto';
+
+/** Round to 2 decimals so Decimal-derived float math stays stable in reports. */
+function roundCurrency(value: number): number {
+  return Math.round(value * 100) / 100;
+}
 
 /** Raw query result types for offline invoice processing */
 interface OfflineInvoiceRow {
@@ -44,6 +51,7 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     private readonly fiscalizationProvider: FiscalizationProvider,
     private readonly notifications: NotificationService,
     private readonly email: EmailService,
+    private readonly audit: AuditService,
   ) {}
 
   onModuleInit() {
@@ -623,6 +631,185 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     return result;
   }
 
+  // ── Patient balances ─────────────────────────────────────────────────
+
+  /**
+   * Per-patient outstanding balances (tenant-scoped, paginated).
+   *
+   * MATH / ASSUMPTIONS (documented per lead):
+   *  - An invoice contributes max(grand_total − Σ payments.amount, 0) while
+   *    its status is NOT CANCELLED. Refunded invoices are CANCELLED (see
+   *    refundInvoice) and administratively cancelled invoices never
+   *    contribute. This follows the existing open-revenue convention in the
+   *    reports module (non-PAID, non-CANCELLED) but additionally offsets
+   *    recorded payments, since Payment.invoice_id links payments to
+   *    invoices unambiguously.
+   *  - PAID invoices normally contribute 0 (the service records payments
+   *    equal to grand_total when marking PAID); the Math.max floor also
+   *    neutralises negative correction invoices produced by voidInvoice.
+   *  - invoice_count counts only invoices that actually carry an outstanding
+   *    amount (> 0).
+   *  - Aggregation runs in memory over the tenant's non-cancelled invoices
+   *    (clinic-scale volumes); revisit with DB-side aggregation if volume
+   *    grows.
+   */
+  async getPatientBalances(tenantId: string, pagination?: PaginationDto): Promise<PaginatedResponse<any>> {
+    const page = pagination?.page || 1;
+    const limit = pagination?.limit || 20;
+
+    const invoices = await this.prisma.client.invoice.findMany({
+      where: { tenant_id: tenantId, status: { notIn: [InvoiceStatus.CANCELLED] } },
+      select: {
+        patient_id: true,
+        grand_total: true,
+        payments: { select: { amount: true } },
+      },
+    });
+
+    const byPatient = new Map<
+      string,
+      { patient_id: string; outstanding_total: number; invoice_count: number }
+    >();
+    for (const inv of invoices) {
+      const paid = inv.payments.reduce((sum: number, p: { amount: unknown }) => sum + Number(p.amount), 0);
+      const outstanding = Math.max(Number(inv.grand_total) - paid, 0);
+      if (outstanding <= 0) continue;
+
+      const row =
+        byPatient.get(inv.patient_id) ??
+        { patient_id: inv.patient_id, outstanding_total: 0, invoice_count: 0 };
+      row.outstanding_total += outstanding;
+      row.invoice_count += 1;
+      byPatient.set(inv.patient_id, row);
+    }
+
+    const rows = Array.from(byPatient.values()).sort(
+      (a, b) => b.outstanding_total - a.outstanding_total || a.patient_id.localeCompare(b.patient_id),
+    );
+    const total = rows.length;
+    const start = (page - 1) * limit;
+    const pageRows = rows.slice(start, start + limit);
+
+    const patientIds = pageRows.map((r) => r.patient_id);
+    const patients = patientIds.length
+      ? await this.prisma.client.patient.findMany({
+          where: { id: { in: patientIds }, tenant_id: tenantId },
+          select: { id: true, full_name: true },
+        })
+      : [];
+    const nameById = new Map(patients.map((p) => [p.id, p.full_name]));
+
+    return {
+      data: pageRows.map((r) => ({
+        patient_id: r.patient_id,
+        patient_name: nameById.get(r.patient_id) ?? null,
+        outstanding_total: roundCurrency(r.outstanding_total),
+        invoice_count: r.invoice_count,
+      })),
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  // ── Aging report ─────────────────────────────────────────────────────
+
+  /**
+   * Aging of outstanding invoices by age in whole days since invoice
+   * creation (created_at — the issue-date proxy available on the model).
+   *
+   * Buckets (exhaustive, non-overlapping; age = floor((now − created_at)/day),
+   * negative ages clamped to 0):
+   *   current : 0 days (issued today)
+   *   1_30    : 1–30 days
+   *   31_60   : 31–60 days
+   *   61_90   : 61–90 days
+   *   90_plus : more than 90 days
+   *
+   * Only invoices that actually carry an outstanding amount (same math as
+   * getPatientBalances) are bucketed; bucket totals are outstanding amounts.
+   */
+  async getAgingReport(tenantId: string) {
+    const invoices = await this.prisma.client.invoice.findMany({
+      where: { tenant_id: tenantId, status: { notIn: [InvoiceStatus.CANCELLED] } },
+      select: {
+        id: true,
+        created_at: true,
+        grand_total: true,
+        payments: { select: { amount: true } },
+      },
+    });
+
+    const buckets = [
+      { bucket: 'current', min_age_days: 0, max_age_days: 0, total: 0, count: 0 },
+      { bucket: '1_30', min_age_days: 1, max_age_days: 30, total: 0, count: 0 },
+      { bucket: '31_60', min_age_days: 31, max_age_days: 60, total: 0, count: 0 },
+      { bucket: '61_90', min_age_days: 61, max_age_days: 90, total: 0, count: 0 },
+      { bucket: '90_plus', min_age_days: 91, max_age_days: null, total: 0, count: 0 },
+    ];
+
+    const now = Date.now();
+    for (const inv of invoices) {
+      const paid = inv.payments.reduce((sum: number, p: { amount: unknown }) => sum + Number(p.amount), 0);
+      const outstanding = Math.max(Number(inv.grand_total) - paid, 0);
+      if (outstanding <= 0) continue;
+
+      const createdAt = new Date(inv.created_at).getTime();
+      const ageDays = Number.isFinite(createdAt)
+        ? Math.max(Math.floor((now - createdAt) / 86_400_000), 0)
+        : 0;
+
+      const bucket =
+        ageDays === 0 ? buckets[0]
+        : ageDays <= 30 ? buckets[1]
+        : ageDays <= 60 ? buckets[2]
+        : ageDays <= 90 ? buckets[3]
+        : buckets[4];
+
+      bucket.total = roundCurrency(bucket.total + outstanding);
+      bucket.count += 1;
+    }
+
+    return {
+      as_of: new Date(now).toISOString(),
+      buckets,
+      grand_total_outstanding: roundCurrency(buckets.reduce((sum, b) => sum + b.total, 0)),
+      grand_total_count: buckets.reduce((sum, b) => sum + b.count, 0),
+    };
+  }
+
+  // ── Service price list ───────────────────────────────────────────────
+
+  /**
+   * Read-only price list. The schema has no dedicated Service/price model —
+   * BillingItem (tenant-scoped, unit_price + is_active) IS the clinic's price
+   * list, so this endpoint exposes its ACTIVE entries only.
+   */
+  async getServicePriceList(tenantId: string) {
+    const items = await this.prisma.client.billingItem.findMany({
+      where: { tenant_id: tenantId, is_active: true },
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        unit_price: true,
+        is_active: true,
+      },
+    });
+
+    return items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      code: item.code,
+      unit_price: Number(item.unit_price),
+      is_active: item.is_active,
+    }));
+  }
+
   private async ensurePatientBelongsToTenant(tenantId: string, patientId: string) {
     const patient = await this.prisma.client.patient.findFirst({
       where: { id: patientId, tenant_id: tenantId },
@@ -886,6 +1073,101 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
     });
 
     return correctionInvoice;
+  }
+
+  // ── Refunds (full-refund MVP) ────────────────────────────────────────
+
+  /**
+   * Refund a fully-paid invoice. Full refunds only — partial refunds would
+   * need schema support (per-invoice refund records / partial amounts) and
+   * are deliberately NOT implemented in this MVP.
+   *
+   * STATUS DESIGN (no schema change this cycle): the InvoiceStatus enum has
+   * no REFUNDED value yet (REFUNDED exists only on PaymentStatus, which is
+   * used by SubscriptionPayment). Until the schema owner adds
+   * InvoiceStatus.REFUNDED, a refunded invoice is transitioned to CANCELLED
+   * — the only terminal "no longer collectible" state — and the refund is
+   * authoritatively recorded via:
+   *   1. a negative Payment row booking the money-out flow in the ledger;
+   *   2. a REFUND_INVOICE audit entry carrying old/new values + reason.
+   * Balances and aging exclude CANCELLED invoices, so refunded invoices drop
+   * out of outstanding totals automatically. Re-refund protection: a second
+   * refund attempt hits the CANCELLED branch and returns 409.
+   *
+   * FISCAL NOTE: voidInvoice() creates a DPT-fiscalized correction invoice
+   * for tax reversals. This refund flow records the money flow + status but
+   * does NOT emit a fiscal correction document; reconciling refunds with the
+   * DPT correction flow is a follow-up (needs schema: refunded_at etc.).
+   */
+  async refundInvoice(tenantId: string, id: string, dto: RefundInvoiceDto, userId: string) {
+    const invoice = await this.prisma.client.invoice.findFirst({
+      where: { id, tenant_id: tenantId },
+      include: {
+        // Most recent payment determines the refund method used in the ledger.
+        payments: { orderBy: { paid_at: 'desc' } },
+      },
+    });
+
+    if (!invoice) {
+      throw new NotFoundException(`Invoice with ID ${id} not found`);
+    }
+
+    if (invoice.status === InvoiceStatus.CANCELLED) {
+      // Refunds land on CANCELLED (see method doc), so a CANCELLED invoice is
+      // either already refunded or administratively cancelled — either way 409.
+      throw new ConflictException('Invoice is already cancelled or refunded');
+    }
+
+    if (invoice.status !== InvoiceStatus.PAID) {
+      // Unpaid states (DRAFT/ISSUED/OVERDUE) have nothing to refund.
+      throw new BadRequestException(
+        `Only paid invoices can be refunded (current status: ${invoice.status})`,
+      );
+    }
+
+    const grandTotal = Number(invoice.grand_total);
+    const refundMethod = invoice.payments?.[0]?.payment_method ?? PaymentMethod.CASH;
+
+    // Book the money-out flow (negative amount) and move the invoice to its
+    // terminal state in one transaction, each write tenant-predicated.
+    await this.prisma.client.$transaction([
+      this.prisma.client.payment.create({
+        data: {
+          tenant_id: tenantId,
+          invoice_id: id,
+          amount: -grandTotal,
+          payment_method: refundMethod,
+          transaction_ref: `REFUND-${id.slice(0, 8)}-${crypto.randomUUID().slice(0, 8)}`,
+          created_by: userId,
+        },
+      }),
+      this.prisma.client.invoice.updateMany({
+        where: { id, tenant_id: tenantId },
+        data: {
+          status: InvoiceStatus.CANCELLED,
+          updated_by: userId,
+        },
+      }),
+    ]);
+
+    // Authoritative refund audit trail: the generic interceptor cannot know
+    // the old status or the caller-provided reason.
+    await this.audit.log({
+      tenantId,
+      userId,
+      action: 'REFUND_INVOICE',
+      targetTable: 'invoices',
+      targetId: id,
+      oldValue: { status: invoice.status, grand_total: invoice.grand_total },
+      newValue: {
+        status: InvoiceStatus.CANCELLED,
+        refunded: true,
+        refund_amount: grandTotal,
+        reason: dto.reason ?? null,
+      },
+    });
+
+    return this.findInvoice(tenantId, id);
   }
 
   /**

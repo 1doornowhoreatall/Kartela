@@ -292,7 +292,7 @@ export default function RegisterPage() {
                 {!plansLoading && plans.length === 0 && !error && (
                   <div className="flex flex-col items-center justify-center py-16 text-slate-400">
                     <ClipboardCheck className="mb-3 h-10 w-10" />
-                    <span className="text-sm">{t('register.no_plans', 'Nuk ka plane të disponueshme')}</span>
+                    <span className="text-sm">{t('register.no_plans')}</span>
                   </div>
                 )}
 

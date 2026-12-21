@@ -13,6 +13,13 @@ export interface TimeSlot {
 export class BookingService {
   private readonly logger = new Logger(BookingService.name);
 
+  /**
+   * SEC-09 (Phase 0): generic rejection message for the public booking portal.
+   * Used for BOTH nonexistent and inactive tenants so that probing the portal
+   * cannot distinguish the two cases (no existence leak).
+   */
+  private static readonly INVALID_TENANT_MESSAGE = 'Invalid or inactive clinic';
+
   /** HMAC secret used to sign/verify public booking cancellation tokens (SEC-09). */
   private readonly cancelTokenSecret: string;
   /** Cancellation token TTL in seconds; 0 means tokens do not expire. */
@@ -144,12 +151,43 @@ export class BookingService {
   }
 
   /**
+   * SEC-09 (Phase 0): reject a missing/empty tenant_id before any DB work.
+   * Shares the generic message with assertActiveTenant so the rejection is
+   * indistinguishable from the other invalid-tenant cases.
+   */
+  private requireTenantId(tenantId: string): void {
+    if (!tenantId || typeof tenantId !== 'string' || tenantId.trim() === '') {
+      throw new NotFoundException(BookingService.INVALID_TENANT_MESSAGE);
+    }
+  }
+
+  /**
+   * SEC-09 (Phase 0): validate the tenant_id supplied by a public booking
+   * request: the tenant must exist and be active. Both failures reject with
+   * the SAME generic 404 message (no existence leak). Runs inside the
+   * caller's tenant-pinned transaction, consistent with the module's RLS-safe
+   * access pattern. The `tenants` table carries no tenant_isolation RLS
+   * policy, so this lookup is safe under runWithTenant.
+   */
+  private async assertActiveTenant(tx: any, tenantId: string): Promise<void> {
+    const tenant = await tx.tenant.findUnique({
+      where: { id: tenantId },
+      select: { is_active: true },
+    });
+    if (!tenant || !tenant.is_active) {
+      throw new NotFoundException(BookingService.INVALID_TENANT_MESSAGE);
+    }
+  }
+
+  /**
    * Get available 30-minute slots for a doctor on a given date.
    * Considers: doctor availability, existing appointments, breaks, time-offs.
    */
   async getAvailableSlots(tenantId: string, doctorId: string, dateStr: string): Promise<TimeSlot[]> {
+    this.requireTenantId(tenantId);
     // RLS-safe: run inside a tenant-pinned transaction (sets app.current_tenant_id).
     return this.prisma.runWithTenant(tenantId, async (tx) => {
+    await this.assertActiveTenant(tx, tenantId);
     const date = new Date(dateStr);
     if (isNaN(date.getTime())) {
       throw new BadRequestException('Invalid date format');
@@ -262,8 +300,10 @@ export class BookingService {
    * Get all doctors who have availability for a given date.
    */
   async getAvailableDoctors(tenantId: string, dateStr?: string): Promise<any[]> {
+    this.requireTenantId(tenantId);
     // RLS-safe: run inside a tenant-pinned transaction (sets app.current_tenant_id).
     return this.prisma.runWithTenant(tenantId, async (tx) => {
+    await this.assertActiveTenant(tx, tenantId);
     const date = dateStr ? new Date(dateStr) : new Date();
     const dayOfWeek = date.getDay();
 
@@ -301,8 +341,10 @@ export class BookingService {
    * If patient exists (by national_id or phone), link to them. Otherwise create new patient.
    */
   async createBooking(tenantId: string, dto: CreateBookingDto): Promise<any> {
+    this.requireTenantId(tenantId);
     // RLS-safe: run inside a tenant-pinned transaction (sets app.current_tenant_id).
     return this.prisma.runWithTenant(tenantId, async (tx) => {
+    await this.assertActiveTenant(tx, tenantId);
     const scheduledAt = new Date(dto.scheduled_at);
     if (isNaN(scheduledAt.getTime())) {
       throw new BadRequestException('Invalid scheduled_at date');
@@ -404,8 +446,10 @@ export class BookingService {
     this.verifyCancelToken(cancel?.cancel_token, appointmentId, tenantId);
     const reason = cancel?.reason;
 
+    this.requireTenantId(tenantId);
     // RLS-safe: run inside a tenant-pinned transaction (sets app.current_tenant_id).
     return this.prisma.runWithTenant(tenantId, async (tx) => {
+    await this.assertActiveTenant(tx, tenantId);
     const appointment = await tx.appointment.findFirst({
       where: { id: appointmentId, tenant_id: tenantId },
     });

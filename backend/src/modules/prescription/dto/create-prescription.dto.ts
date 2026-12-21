@@ -7,6 +7,10 @@ export class PrescriptionItemDto {
   medication_name!: string;
 
   @IsOptional()
+  @IsUUID('4')
+  medication_id?: string; // optional tenant medication-catalog reference (free-text fields stay for non-catalog items)
+
+  @IsOptional()
   @IsString()
   active_ingredient?: string;
 

@@ -89,7 +89,7 @@ export class PrescriptionSafetyService {
   async checkPrescriptionSafety(
     tenantId: string,
     patientId: string,
-    items: Array<{ medication_name: string; active_ingredient?: string; dosage: string; frequency: string; duration_days: number }>,
+    items: Array<{ medication_name: string; active_ingredient?: string; medication_id?: string; dosage: string; frequency: string; duration_days: number }>,
   ): Promise<SafetyCheckResult> {
     const alerts: SafetyAlert[] = [];
 
@@ -117,16 +117,44 @@ export class PrescriptionSafetyService {
 
     const currentMedications = (medicalInfo?.medications || []).map(m => m.toLowerCase().trim());
 
+    // 1b. Catalog enrichment (Phase 0): items may reference a tenant medication-catalog
+    // entry. When they do, allergies are ALSO matched against the catalog medication's
+    // name + generic_name — in addition to the free-text medication_name — so structured
+    // prescribing benefits from catalog data (brand vs generic spelling, etc.).
+    const catalogMedications = new Map<string, { name: string; generic_name: string | null }>();
+    const catalogIds = [
+      ...new Set(items.map(i => i.medication_id).filter((x): x is string => Boolean(x))),
+    ];
+    if (catalogIds.length > 0) {
+      const catalog = await this.prisma.client.medication.findMany({
+        where: { tenant_id: tenantId, id: { in: catalogIds } },
+        select: { id: true, name: true, generic_name: true },
+      });
+      for (const med of catalog) {
+        catalogMedications.set(med.id, { name: med.name, generic_name: med.generic_name });
+      }
+    }
+
     // 2. Check each prescribed item against allergies
     for (const item of items) {
       const medName = item.medication_name.toLowerCase().trim();
       const ingredient = (item.active_ingredient || '').toLowerCase().trim();
+
+      // Catalog names (name + generic_name) join the allergy match set when the item
+      // references a catalog entry (additive — free-text matching above is unchanged).
+      const catalogEntry = item.medication_id ? catalogMedications.get(item.medication_id) : undefined;
+      const catalogNames = catalogEntry
+        ? [catalogEntry.name, catalogEntry.generic_name || '']
+            .map(n => n.toLowerCase().trim())
+            .filter(Boolean)
+        : [];
 
       for (const allergy of patientAllergies) {
         const allergyTriggers = ALLERGY_CROSS_REFERENCES[allergy] || [allergy];
 
         const isAllergen = allergyTriggers.some(trigger =>
           medName.includes(trigger) || ingredient.includes(trigger)
+          || catalogNames.some(catalogName => catalogName.includes(trigger))
         );
 
         if (isAllergen) {

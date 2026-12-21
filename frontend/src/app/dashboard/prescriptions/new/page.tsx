@@ -28,7 +28,7 @@ export default function NewPrescriptionPage() {
         const res = await apiClient.get('/patients', { params: { limit: 100 } });
         setPatients(unwrapList(res));
       } catch {
-        toast.error(t('prescriptions.failed_load_patients', 'Failed to load patients'));
+        toast.error(t('prescriptions.failed_load_patients'));
       } finally {
         setLoading(false);
       }
@@ -61,7 +61,7 @@ export default function NewPrescriptionPage() {
       return;
     }
     if (items.some((item) => !item.duration_days || Number(item.duration_days) < 1)) {
-      toast.error(t('prescriptions.duration_required_error', 'Enter a valid duration in days for each medication'));
+      toast.error(t('prescriptions.duration_required_error'));
       return;
     }
 

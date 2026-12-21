@@ -125,7 +125,7 @@ export function NotificationPanel() {
     ref={buttonRef}
     onClick={handleToggle}
     className="relative rounded-lg min-w-[44px] min-h-[44px] flex items-center justify-center p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-    aria-label={t('common.notifications', 'Notifications')}
+    aria-label={t('common.notifications')}
    >
     <Bell className="h-5 w-5" />
     {unreadCount > 0 && (
@@ -140,7 +140,7 @@ export function NotificationPanel() {
      {/* Header */}
      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
       <h3 className="text-sm font-semibold text-slate-800">
-       {t('common.notifications', 'Notifications')}
+       {t('common.notifications')}
       </h3>
       <div className="flex items-center gap-2">
        {unreadCount > 0 && (
@@ -150,13 +150,13 @@ export function NotificationPanel() {
          className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-sky-600 transition hover:bg-sky-50 disabled:opacity-50"
         >
          <CheckCheck className="h-3.5 w-3.5" />
-         {t('common.mark_all_read', 'Mark all read')}
+         {t('common.mark_all_read')}
         </button>
        )}
        <button
         onClick={() => setIsOpen(false)}
         className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-        aria-label={t('common.close', 'Close')}
+        aria-label={t('common.close')}
        >
         <X className="h-4 w-4" />
        </button>
@@ -169,7 +169,7 @@ export function NotificationPanel() {
        <div className="flex flex-col items-center justify-center py-12 text-center">
         <Bell className="mb-3 h-8 w-8 text-slate-300" />
         <p className="text-sm text-slate-500">
-         {t('common.no_notifications', 'No notifications')}
+         {t('common.no_notifications')}
         </p>
        </div>
       ) : (
@@ -225,7 +225,7 @@ export function NotificationPanel() {
             count: unreadCount,
             defaultValue: `${unreadCount} unread notification${unreadCount !== 1 ? 's' : ''}`,
            })
-         : t('notifications.all_read', 'All caught up!')}
+         : t('notifications.all_read')}
        </p>
       </div>
      )}

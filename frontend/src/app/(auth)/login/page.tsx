@@ -195,14 +195,14 @@ export default function LoginPage() {
 
                     <div>
                       <label htmlFor="login-identifier" className="mb-2 block text-sm font-medium text-slate-700">
-                        {t('login.email_or_username', 'Email or Username')}
+                        {t('login.email_or_username')}
                       </label>
                       <input
                         id="login-identifier"
                         type="text"
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder={t('login.identifier_placeholder', 'email@example.com or username')}
+                        placeholder={t('login.identifier_placeholder')}
                         required
                         autoComplete="username"
                         className="h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-sm text-slate-900 outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-100"

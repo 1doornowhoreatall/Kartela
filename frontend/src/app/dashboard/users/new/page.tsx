@@ -38,7 +38,7 @@ export default function NewUserPage() {
     try {
       setSubmitting(true);
       await apiClient.post('/users', formData);
-      toast.success(t('users.create_success', 'User created successfully'), t('common.success', 'Success'));
+      toast.success(t('users.create_success'), t('common.success'));
       router.push('/dashboard/users');
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to create user');
@@ -52,10 +52,10 @@ export default function NewUserPage() {
       <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-8">
           <h1 className="text-2xl font-bold text-slate-900" style={{ fontFamily: 'var(--font-heading)' }}>
-            {t('users.add_user', 'Add Staff Member')}
+            {t('users.add_user')}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {t('users.add_user_subtitle', 'Add a new team member to your clinic')}
+            {t('users.add_user_subtitle')}
           </p>
         </div>
 
@@ -117,7 +117,7 @@ export default function NewUserPage() {
               <button type="submit" disabled={submitting}
                 className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition hover:from-sky-600 hover:to-teal-600 disabled:opacity-50">
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : (
-                  <>{t('common.create', 'Create')}<ArrowRight className="h-4 w-4" /></>
+                  <>{t('common.create')}<ArrowRight className="h-4 w-4" /></>
                 )}
               </button>
             </div>

@@ -423,7 +423,7 @@ export default function LandingPage() {
                   <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100">
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                   </div>
-                  <span>{t('landing.no_credit_card', 'Pa kartë krediti')}</span>
+                  <span>{t('landing.no_credit_card')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100">
@@ -487,7 +487,7 @@ export default function LandingPage() {
                       <FileText className="h-4 w-4 text-sky-600" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-900 truncate">{t('landing.demo_new_prescription', 'Recetë e re krijuar')}</p>
+                      <p className="text-sm font-medium text-slate-900 truncate">{t('landing.demo_new_prescription')}</p>
                       <p className="text-xs text-slate-500">Dr. Hoxha • 2 min ago</p>
                     </div>
                   </div>
@@ -496,7 +496,7 @@ export default function LandingPage() {
                       <Calendar className="h-4 w-4 text-emerald-600" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-900 truncate">{t('landing.demo_appointment_confirmed', 'Takimi i konfirmuar')}</p>
+                      <p className="text-sm font-medium text-slate-900 truncate">{t('landing.demo_appointment_confirmed')}</p>
                       <p className="text-xs text-slate-500">Patient: Elira • 5 min ago</p>
                     </div>
                   </div>
@@ -505,7 +505,7 @@ export default function LandingPage() {
                       <FlaskConical className="h-4 w-4 text-violet-600" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-slate-900 truncate">{t('landing.demo_lab_results', 'Rezultatet e laboratorit gati')}</p>
+                      <p className="text-sm font-medium text-slate-900 truncate">{t('landing.demo_lab_results')}</p>
                       <p className="text-xs text-slate-500">Patient: Arben • 10 min ago</p>
                     </div>
                   </div>

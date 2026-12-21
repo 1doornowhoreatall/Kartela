@@ -176,6 +176,8 @@ model Tenant {
   diagnoses         Diagnosis[]
   soap_note_amendments SOAPNoteAmendment[]
   prescriptions     Prescription[]
+  prescription_audits PrescriptionAudit[]
+  medications       Medication[]
   lab_orders        LabOrder[]
   lab_results       LabResult[]
   imaging_orders    ImagingOrder[]
@@ -615,6 +617,8 @@ model PrescriptionItem {
   tenant_id         String
   prescription_id   String
   medication_name   String
+  medication_id     String?      // optional reference to the tenant medication catalog;
+                          // free-text fields above stay authoritative for non-catalog items
   active_ingredient String?
   dosage            String
   frequency         String
@@ -625,6 +629,7 @@ model PrescriptionItem {
 
   tenant            Tenant       @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   prescription      Prescription @relation(fields: [prescription_id], references: [id], onDelete: Cascade)
+  medication        Medication?  @relation(fields: [medication_id], references: [id], onDelete: SetNull)
 
   @@index([tenant_id])
   @@index([prescription_id])
@@ -641,10 +646,46 @@ model PrescriptionAudit {
   performed_at    DateTime @default(now())
 
   prescription    Prescription @relation(fields: [prescription_id], references: [id], onDelete: Cascade)
+  tenant          Tenant       @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
 
   @@index([prescription_id])
   @@index([tenant_id])
   @@map("prescription_audits")
+}
+
+/// Tenant-scoped medication catalog (formulary). DESIGN DECISION (Phase 0 audit,
+/// documented per lead): each organization maintains its OWN formulary — the catalog
+/// is tenant-scoped and starts EMPTY; clinics add their own entries. No national drug
+/// database is seeded or fabricated.
+///
+/// Prescription items may optionally reference a catalog entry via
+/// PrescriptionItem.medication_id while keeping their free-text fields for
+/// non-catalog items.
+model Medication {
+  id                    String   @id @default(uuid())
+  tenant_id             String
+  name                  String
+  generic_name          String?
+  brand_name            String?
+  form                  String?  // e.g. tablet, capsule, syrup, injection
+  strength              String?  // e.g. "500mg"
+  unit                  String?  // e.g. "tablet", "ml"
+  default_dosage        String?
+  default_frequency     String?
+  default_duration_days Int?
+  notes                 String?
+  is_active             Boolean  @default(true)
+
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+  created_by            String?
+
+  tenant               Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  prescription_items   PrescriptionItem[]
+
+  @@unique([tenant_id, name])
+  @@index([tenant_id])
+  @@map("medications")
 }
 
 model LabOrder {

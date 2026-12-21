@@ -3,6 +3,29 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 5)
+
+### Clinical / product
+- **Medication catalog (tenant-scoped formulary):** new `Medication` model + `medication` module (GET/POST/PATCH/DELETE `/medications`, tenant-scoped, role-guarded, audited). Prescriptions can now reference a catalog entry via optional `PrescriptionItem.medication_id` (SetNull on delete); drug-safety matching now also checks the catalog name/generic_name against patient allergies. Migration `20261221700000` (also adds the missing `prescription_audits` tenant FK). Catalog starts empty — no invented national drug data; clinics add their own formulary.
+- **SOAP amendment metadata is now real:** `amendSoap` stamps the original note's `amendment_reason` + `superseded_by`. Migration `20261221800000` refines the signed-note trigger so a SIGNED note accepts **metadata-only** updates (amendment_reason/superseded_by/updated_at) while clinical content, status, and signature columns remain immutable (verified live: clinical edit blocked, metadata stamp allowed, status change blocked, DRAFT editable).
+- **Billing refunds + balances + aging + price list:** `POST /billing/invoices/:id/refund` (full-refund MVP: negative payment + CANCELLED terminal state + authoritative REFUND_INVOICE audit; re-refund rejected), `GET /billing/balances` (per-patient outstanding), `GET /billing/aging` (current/1-30/31-60/61-90/90+ buckets), `GET /billing/services` (active BillingItems as the price list). No schema change; partial refunds + a dedicated REFUNDED invoice status are documented follow-ups.
+
+### Security
+- **Public booking portal tenant validation (SEC-09 completion):** every public booking route now verifies the `tenant_id` exists and is active before any DB work, rejecting with a generic 404 "Invalid or inactive clinic" (no existence/suspension leak). Cancellation-token flow untouched; token errors still 401 first.
+
+### Internationalization
+- **Inline fallback literals stripped:** `scripts/codemod-strip-fallbacks.mjs` removed **659 redundant static fallbacks** across 64 files so the locale bundles are the single source of truth (static fallback calls 798 → 139). Dynamic fallbacks and multi-line/JSX-apostrophe lines are deliberately preserved (139 remain, 21 DIFFERS — the cleanup worklist for a future AST pass). Two dynamic `defaultValue` concatenations briefly mangled by a first codemod draft were restored; the codemod was hardened to skip non-literal `defaultValue` values and re-runs are idempotent. Report: `audit-reports/phase0-2026-12/i18n-fallback-removal.md`.
+
+### Database / repo hygiene
+- **Legacy `database/` tree retired:** `schema.sql`, `seed.sql`, and `migrations/00x_*.sql` deleted (recoverable from git history); `database/DEPRECATED.md` rewritten. The Prisma migration chain is now the single source of truth. Root `db:seed`/`seed` scripts re-pointed to the Prisma/TS seeder; README + docs updated. Demo-data gap (clinical seed rows not ported to the TS seeder) is documented, not invented.
+
+### Testing & integration fixes
+- Backend e2e booking mock updated for the new tenant validation (`is_active:true`); full e2e green at 23/23.
+- Billing service spec DI fixed (missing AuditService provider) + new specs for refund/balances/aging/price list (24/24).
+
+### Verification (cycle 5)
+- Backend build clean; **662/662 unit tests** (53 suites); e2e **23/23**; fresh-DB **18-migration chain zero drift, zero orphans**; RLS isolation **12/12**; immutability triggers **7/7**; SOAP-metadata trigger **4/4 live**; i18n `--strict` exit 0; fallback checker exit 0; frontend production build clean.
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 4)
 
 ### Database hardening (defense in depth)

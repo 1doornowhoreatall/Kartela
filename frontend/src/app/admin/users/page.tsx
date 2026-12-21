@@ -80,10 +80,10 @@ export default function AdminUsersPage() {
         isOpen={Boolean(userToToggle)}
         onClose={() => setUserToToggle(null)}
         onConfirm={toggleActive}
-        title={userToToggle?.is_active ? t('admin.users.disable', 'Disable user') : t('admin.users.enable', 'Enable user')}
+        title={userToToggle?.is_active ? t('admin.users.disable') : t('admin.users.enable')}
         message={`${userToToggle?.is_active ? t('admin.users.confirm_disable') : t('admin.users.confirm_enable')} "${userToToggle ? `${userToToggle.first_name} ${userToToggle.last_name}` : ''}" (${userToToggle?.email ?? ''})?\n\n${userToToggle?.is_active ? t('admin.users.will_lose_access') : t('admin.users.will_regain_access')}`}
-        confirmLabel={userToToggle?.is_active ? t('admin.users.disable', 'Disable') : t('admin.users.enable', 'Enable')}
-        cancelLabel={t('common.cancel', 'Cancel')}
+        confirmLabel={userToToggle?.is_active ? t('admin.users.disable') : t('admin.users.enable')}
+        cancelLabel={t('common.cancel')}
         variant={userToToggle?.is_active ? 'danger' : 'warning'}
         loading={updatingUser}
       />

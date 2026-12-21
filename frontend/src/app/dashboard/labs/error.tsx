@@ -20,8 +20,8 @@ export default function LabsError({
     if (process.env.NODE_ENV === 'production') {
       useToastStore.getState().addToast({
         type: 'error',
-        title: t('errors.page_error', 'Page error'),
-        message: error.message || t('errors.failed_load', 'Failed to load this page.'),
+        title: t('errors.page_error'),
+        message: error.message || t('errors.failed_load'),
         duration: 8000,
       });
     }
@@ -34,10 +34,10 @@ export default function LabsError({
           <AlertTriangle className="w-8 h-8 text-red-500" />
         </div>
         <h1 className="text-xl font-bold text-slate-900 mb-2">
-          {t('errors.page_error', 'Page Error')}
+          {t('errors.page_error')}
         </h1>
         <p className="text-sm text-slate-500 mb-6">
-          {t('errors.something_wrong_loading', 'Something went wrong while loading this page.')}
+          {t('errors.something_wrong_loading')}
         </p>
         <div className="flex items-center justify-center gap-3">
           <button
@@ -45,13 +45,13 @@ export default function LabsError({
             className="inline-flex items-center gap-2 px-5 py-2.5 border border-slate-200 text-slate-700 rounded-xl text-sm font-semibold hover:bg-slate-50 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            {t('common.try_again', 'Try again')}
+            {t('common.try_again')}
           </button>
           <Link
             href="/dashboard/labs"
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-sm font-semibold transition-colors"
           >
-            {t('nav.laboratories', 'Laboratories')}
+            {t('nav.laboratories')}
           </Link>
         </div>
       </div>

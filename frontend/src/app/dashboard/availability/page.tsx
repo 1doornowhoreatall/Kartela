@@ -326,7 +326,7 @@ export default function AvailabilityPage() {
           <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
             {/* Header */}
             <div className="grid grid-cols-[1fr_120px_120px_80px_60px] gap-2 px-4 py-3 bg-gray-50 dark:bg-gray-900/50 border-b border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-              <span>{t('common.day') || 'Day'}</span>
+              <span>{t('common.day') }</span>
               <span>{t('availability.schedule.start_time')}</span>
               <span>{t('availability.schedule.end_time')}</span>
               <span className="text-center">{t('availability.schedule.active')}</span>
@@ -549,7 +549,7 @@ export default function AvailabilityPage() {
               {/* Block type */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  {t('common.type') || 'Type'}
+                  {t('common.type') }
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {BLOCK_TYPES.map((bt) => {

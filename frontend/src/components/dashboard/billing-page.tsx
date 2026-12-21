@@ -70,7 +70,7 @@ const discountPercent = parseFloat(discountStr) || 0;
      setVoidingId(id);
      setErrorMsg('');
      await apiClient.post(`/billing/invoices/${id}/void`);
-     toast.success(t('billing_desk.void_success', 'Invoice voided successfully'));
+     toast.success(t('billing_desk.void_success'));
      setVoidConfirmId(null);
      
      const iRes = await apiClient.get('/billing/invoices');
@@ -258,10 +258,10 @@ const discountPercent = parseFloat(discountStr) || 0;
    isOpen={Boolean(voidConfirmId)}
    onClose={() => setVoidConfirmId(null)}
    onConfirm={() => voidConfirmId && handleVoid(voidConfirmId)}
-   title={t('billing_desk.void_invoice_title', 'Void invoice')}
-   message={t('billing_desk.void_confirm', 'Are you sure you want to void this invoice? A negative correction invoice will be generated and declared to the DPT.')}
-   confirmLabel={t('billing_desk.void', 'Void')}
-   cancelLabel={t('common.cancel', 'Cancel')}
+   title={t('billing_desk.void_invoice_title')}
+   message={t('billing_desk.void_confirm')}
+   confirmLabel={t('billing_desk.void')}
+   cancelLabel={t('common.cancel')}
    loading={Boolean(voidingId)}
   />
  {/* Title */}
@@ -458,7 +458,7 @@ const discountPercent = parseFloat(discountStr) || 0;
  {/* Discount % */}
  <div className="flex flex-col sm:flex-row sm:items-center gap-3 border-t border-slate-100 dark:border-white/5 pt-4">
  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400">
- {t('billing_desk.discount_percent', 'Zbritje (%):')}
+ {t('billing_desk.discount_percent')}
  </label>
  <div className="flex items-center gap-2">
  <input
@@ -493,7 +493,7 @@ const discountPercent = parseFloat(discountStr) || 0;
  </div>
  {discountAmount > 0 && (
  <div className="flex justify-between sm:justify-end gap-12 text-amber-600 dark:text-amber-400">
- <span>{t('billing_desk.discount_amount', 'Zbritje')}:</span>
+ <span>{t('billing_desk.discount_amount')}:</span>
  <span className="font-mono">− Lek {discountAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
  </div>
  )}
@@ -575,10 +575,10 @@ const discountPercent = parseFloat(discountStr) || 0;
  {/* Filter Tabs */}
  <div className="flex flex-wrap gap-1 p-1 bg-slate-100 dark:bg-slate-800/40 rounded-xl">
     {[
-      { key: 'ALL', label: t('billing_desk.filter_all', 'All') },
-      { key: 'PAID', label: t('billing_desk.filter_paid', 'Paid') },
-      { key: 'VOIDED', label: t('billing_desk.filter_voided', 'Voided') },
-      { key: 'DRAFT', label: t('billing_desk.filter_draft', 'Draft') },
+      { key: 'ALL', label: t('billing_desk.filter_all') },
+      { key: 'PAID', label: t('billing_desk.filter_paid') },
+      { key: 'VOIDED', label: t('billing_desk.filter_voided') },
+      { key: 'DRAFT', label: t('billing_desk.filter_draft') },
     ].map((tab) => {
       const isSelected = statusFilter === tab.key;
       return (

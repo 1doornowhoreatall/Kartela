@@ -80,22 +80,22 @@ export default function AdminBlogPage() {
         isOpen={Boolean(postToDelete)}
         onClose={() => setPostToDelete(null)}
         onConfirm={handleDelete}
-        title={t('admin.blog.delete_post', 'Delete post')}
+        title={t('admin.blog.delete_post')}
         message={`${t('admin.blog.delete_confirm')} "${postToDelete?.title ?? ''}"`}
-        confirmLabel={t('admin.blog.delete', 'Delete')}
-        cancelLabel={t('common.cancel', 'Cancel')}
+        confirmLabel={t('admin.blog.delete')}
+        cancelLabel={t('common.cancel')}
         variant="warning"
         loading={deleting}
       />
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-white">{t('admin.blog.title', 'Blog Posts')}</h1>
+        <h1 className="text-2xl font-bold text-white">{t('admin.blog.title')}</h1>
         <div className="flex items-center gap-3">
           <span className="text-sm text-slate-400">{posts.length} {t('admin.blog.total')}</span>
           <Link
             href="/admin/blog/new"
             className="flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-600 transition"
           >
-            <Plus className="h-4 w-4" /> {t('admin.blog.create', 'New Post')}
+            <Plus className="h-4 w-4" /> {t('admin.blog.create')}
           </Link>
         </div>
       </div>
@@ -109,11 +109,11 @@ export default function AdminBlogPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-900 text-slate-400">
               <tr>
-                <th className="px-4 py-3 font-medium">{t('admin.blog.post_title', 'Title')}</th>
-                <th className="px-4 py-3 font-medium">{t('admin.blog.category', 'Category')}</th>
-                <th className="px-4 py-3 font-medium">{t('admin.blog.status', 'Status')}</th>
-                <th className="px-4 py-3 font-medium">{t('admin.blog.date', 'Date')}</th>
-                <th className="px-4 py-3 font-medium">{t('admin.plans.actions', 'Actions')}</th>
+                <th className="px-4 py-3 font-medium">{t('admin.blog.post_title')}</th>
+                <th className="px-4 py-3 font-medium">{t('admin.blog.category')}</th>
+                <th className="px-4 py-3 font-medium">{t('admin.blog.status')}</th>
+                <th className="px-4 py-3 font-medium">{t('admin.blog.date')}</th>
+                <th className="px-4 py-3 font-medium">{t('admin.plans.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800 bg-slate-950">
@@ -167,13 +167,13 @@ export default function AdminBlogPage() {
                         href={`/admin/blog/${post.id}/edit`}
                         className="flex items-center gap-1 text-xs font-medium text-slate-300 hover:text-white transition"
                       >
-                        <Pencil className="h-3.5 w-3.5" /> {t('admin.plans.edit', 'Edit')}
+                        <Pencil className="h-3.5 w-3.5" /> {t('admin.plans.edit')}
                       </Link>
                       <button
                         onClick={() => setPostToDelete(post)}
                         className="flex items-center gap-1 text-xs font-medium text-red-400 hover:text-red-300 transition"
                       >
-                        <Trash2 className="h-3.5 w-3.5" /> {t('admin.blog.delete', 'Delete')}
+                        <Trash2 className="h-3.5 w-3.5" /> {t('admin.blog.delete')}
                       </button>
                     </div>
                   </td>

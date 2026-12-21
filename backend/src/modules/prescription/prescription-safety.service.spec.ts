@@ -15,6 +15,9 @@ describe('PrescriptionSafetyService', () => {
         allergy: {
           findMany: jest.fn().mockResolvedValue([]),
         },
+        medication: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
       },
     };
 
@@ -352,6 +355,98 @@ describe('PrescriptionSafetyService', () => {
       expect(result.alerts.some(a => a.type === 'DRUG_INTERACTION')).toBe(true);
       // Should be blocked (warfarin+aspirin is CRITICAL)
       expect(result.safe).toBe(false);
+    });
+  });
+
+  describe('Medication catalog matching (medication_id)', () => {
+    it('matches allergies against the catalog generic_name when the free-text name is unrelated', async () => {
+      prisma.client.medicalInfo.findUnique.mockResolvedValue({
+        allergies: ['Penicillin'],
+        medications: [],
+        chronic_diseases: [],
+      });
+      prisma.client.medication.findMany.mockResolvedValue([
+        { id: 'med-1', name: 'Klinika Amoxicillin', generic_name: 'amoxicillin' },
+      ]);
+
+      const result = await service.checkPrescriptionSafety('t1', 'p1', [
+        {
+          medication_name: 'Clinic Pack A', // free text alone would NOT match penicillin triggers
+          medication_id: 'med-1',
+          dosage: '500mg',
+          frequency: '3x/day',
+          duration_days: 7,
+        },
+      ]);
+
+      // The catalog reference must be resolved tenant-scoped...
+      expect(prisma.client.medication.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: 't1', id: { in: ['med-1'] } },
+        select: { id: true, name: true, generic_name: true },
+      });
+      // ...and the catalog generic_name (amoxicillin) triggers the penicillin allergy alert.
+      const allergyAlert = result.alerts.find(a => a.type === 'DRUG_ALLERGY');
+      expect(allergyAlert).toBeDefined();
+      expect(allergyAlert!.severity).toBe('CRITICAL');
+    });
+
+    it('matches allergies against the catalog name when generic_name is absent', async () => {
+      prisma.client.medicalInfo.findUnique.mockResolvedValue({
+        allergies: ['Penicillin'],
+        medications: [],
+        chronic_diseases: [],
+      });
+      prisma.client.medication.findMany.mockResolvedValue([
+        { id: 'med-2', name: 'Augmentin', generic_name: null },
+      ]);
+
+      const result = await service.checkPrescriptionSafety('t1', 'p1', [
+        {
+          medication_name: 'Rx line 1',
+          medication_id: 'med-2',
+          dosage: '625mg',
+          frequency: '2x/day',
+          duration_days: 7,
+        },
+      ]);
+
+      expect(result.alerts.some(a => a.type === 'DRUG_ALLERGY')).toBe(true);
+    });
+
+    it('does not query the catalog when no item references it', async () => {
+      prisma.client.medicalInfo.findUnique.mockResolvedValue({
+        allergies: ['Penicillin'],
+        medications: [],
+        chronic_diseases: [],
+      });
+
+      const result = await service.checkPrescriptionSafety('t1', 'p1', [
+        { medication_name: 'Paracetamol', dosage: '500mg', frequency: '2x/day', duration_days: 3 },
+      ]);
+
+      expect(prisma.client.medication.findMany).not.toHaveBeenCalled();
+      expect(result.alerts.filter(a => a.type === 'DRUG_ALLERGY')).toHaveLength(0);
+    });
+
+    it('ignores catalog ids that resolve to nothing in the tenant (no leak, no false alert)', async () => {
+      prisma.client.medicalInfo.findUnique.mockResolvedValue({
+        allergies: ['Penicillin'],
+        medications: [],
+        chronic_diseases: [],
+      });
+      prisma.client.medication.findMany.mockResolvedValue([]); // foreign/missing entry
+
+      const result = await service.checkPrescriptionSafety('t1', 'p1', [
+        {
+          medication_name: 'Clinic Pack A',
+          medication_id: 'foreign-med',
+          dosage: '500mg',
+          frequency: '3x/day',
+          duration_days: 7,
+        },
+      ]);
+
+      expect(result.alerts.filter(a => a.type === 'DRUG_ALLERGY')).toHaveLength(0);
     });
   });
 });

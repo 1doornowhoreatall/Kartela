@@ -286,6 +286,8 @@ export class EmrService {
    * File an amendment against a SOAP note (typically a SIGNED, immutable one).
    * Append-only: creates a SOAPNoteAmendment record and, for changed diagnoses,
    * NEW diagnosis rows. Existing diagnosis rows are never deleted or mutated.
+   * Also stamps the original note's amendment_reason + superseded_by metadata
+   * (metadata-only update, permitted by the immutability trigger on SIGNED rows).
    */
   async amendSoap(tenantId: string, id: string, userId: string, dto: AmendSoapDto) {
     const note = await this.findSoapNote(tenantId, id);
@@ -307,6 +309,20 @@ export class EmrService {
         amended_by: userId,
         amendment_reason: dto.reason,
         changes,
+      },
+    });
+
+    // Stamp the amendment metadata onto the original note. This is a
+    // metadata-only update (amendment_reason + superseded_by; updated_at is
+    // bumped automatically), so the prevent_signed_soap_note_modification
+    // trigger permits it even on SIGNED notes — no clinical column or status
+    // is touched, hence no app.bypass_rls is needed within the tenant
+    // transaction.
+    await this.prisma.client.sOAPNote.updateMany({
+      where: { id: note.id, tenant_id: tenantId },
+      data: {
+        amendment_reason: dto.reason,
+        superseded_by: amendment.id,
       },
     });
 
@@ -335,6 +351,7 @@ export class EmrService {
       oldValue: { diagnoses: oldDiagnoses },
       newValue: {
         amendment_reason: dto.reason,
+        superseded_by: amendment.id,
         diagnoses: incomingDiagnoses,
         changes,
       },

@@ -77,7 +77,7 @@ export function CommandPalette() {
  >
  <Search className="mr-2 h-4 w-4 shrink-0" />
  <span className="inline-flex">
- {t('common.search', 'Search...')}
+ {t('common.search')}
  </span>
  <kbd className="pointer-events-none absolute right-[0.3rem] top-[0.3rem] hidden h-5 select-none items-center gap-1 rounded border bg-slate-100 px-1.5 font-mono text-[10px] font-medium opacity-100 sm:flex">
  <span className="text-xs">⌘</span>K
@@ -94,16 +94,16 @@ export function CommandPalette() {
  <div className="flex items-center border-b border-slate-200 px-3 dark:border-slate-700">
  <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
  <Command.Input
- placeholder={t('common.search_placeholder', 'Type a command or search...')}
+ placeholder={t('common.search_placeholder')}
  className="flex h-12 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-slate-500 disabled:cursor-not-allowed dark:placeholder:text-slate-500"
  />
  </div>
  <Command.List className="max-h-[300px] overflow-y-auto overflow-x-hidden p-2">
  <Command.Empty className="py-6 text-center text-sm">
- {t('common.no_results', 'No results found.')}
+ {t('common.no_results')}
  </Command.Empty>
  
- <Command.Group heading={t('common.navigation', 'Navigation')} className="px-2 text-xs font-medium text-slate-500">
+ <Command.Group heading={t('common.navigation')} className="px-2 text-xs font-medium text-slate-500">
  {visibleNavItems.map((item) => (
  <Command.Item
  key={item.key}
@@ -118,20 +118,20 @@ export function CommandPalette() {
 
  <Command.Separator className="-mx-2 my-1 h-px bg-slate-200 dark:bg-slate-700" />
 
- <Command.Group heading={t('common.quick_actions', 'Quick Actions')} className="px-2 text-xs font-medium text-slate-500">
+ <Command.Group heading={t('common.quick_actions')} className="px-2 text-xs font-medium text-slate-500">
  <Command.Item
  onSelect={() => runCommand(() => router.push('/dashboard/patients/new'))}
  className="relative flex min-h-10 cursor-default select-none items-center rounded-md px-2 py-2 text-sm outline-none aria-selected:bg-slate-100 aria-selected:text-slate-900 dark:aria-selected:bg-slate-800 dark:aria-selected:text-slate-50"
  >
  <Plus className="mr-2 h-4 w-4" />
- <span>{t('patients.new_patient', 'New Patient')}</span>
+ <span>{t('patients.new_patient')}</span>
  </Command.Item>
  <Command.Item
  onSelect={() => runCommand(() => router.push('/dashboard/appointments/new'))}
  className="relative flex min-h-10 cursor-default select-none items-center rounded-md px-2 py-2 text-sm outline-none aria-selected:bg-slate-100 aria-selected:text-slate-900 dark:aria-selected:bg-slate-800 dark:aria-selected:text-slate-50"
  >
  <Plus className="mr-2 h-4 w-4" />
- <span>{t('calendar.new_appointment', 'New Appointment')}</span>
+ <span>{t('calendar.new_appointment')}</span>
  </Command.Item>
  </Command.Group>
  </Command.List>

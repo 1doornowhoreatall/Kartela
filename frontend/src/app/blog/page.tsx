@@ -70,7 +70,7 @@ export default function BlogPage() {
                       </div>
                       <h2 className="text-3xl lg:text-4xl font-bold text-slate-900 group-hover:text-sky-600 transition-colors">{featuredPost.title}</h2>
                       <p className="mt-4 text-lg text-slate-600 max-w-2xl">{featuredPost.excerpt}</p>
-                      <div className="mt-6 inline-flex items-center gap-2 text-sky-600 font-semibold">{t('blog.read_more', 'Lexo më shumë')} <ArrowRight className="h-4 w-4" /></div>
+                      <div className="mt-6 inline-flex items-center gap-2 text-sky-600 font-semibold">{t('blog.read_more')} <ArrowRight className="h-4 w-4" /></div>
                     </div>
                   </div>
                 </Link>

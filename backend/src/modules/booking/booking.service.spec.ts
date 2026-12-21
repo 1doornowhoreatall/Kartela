@@ -93,6 +93,11 @@ describe('BookingService', () => {
         findFirst: jest.fn().mockResolvedValue(mockPatient),
         create: jest.fn().mockResolvedValue(mockPatient),
       },
+      // SEC-09 (Phase 0): tenant validation looks up the tenant row inside the
+      // tenant-pinned transaction. Default: an existing, active tenant.
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({ is_active: true }),
+      },
       // The service wraps each method in prisma.runWithTenant(tenantId, (tx) => ...).
       // Resolve the callback with this same mocked client so model calls are recorded.
       runWithTenant: jest.fn((_tenantId: string, fn: (tx: any) => Promise<any>) => fn(mockPrisma)),
@@ -523,6 +528,115 @@ describe('BookingService', () => {
         where: { id: 'apt-1' },
         data: { status: 'CANCELLED', notes: undefined },
       });
+    });
+  });
+
+  // SEC-09 (Phase 0): the public booking portal must verify that the
+  // tenant_id query parameter names an existing, ACTIVE tenant before doing
+  // any work. Rejections are generic (404, same message for nonexistent and
+  // inactive) so the portal cannot be used to probe tenant existence.
+  describe('tenant validation (SEC-09 Phase 0)', () => {
+    const validDto = {
+      doctor_id: 'd1',
+      scheduled_at: '2026-07-01T10:00:00Z',
+      duration_minutes: 30,
+      reason: 'Checkup',
+      patient_full_name: 'John Doe',
+    };
+
+    it('should proceed for a valid active tenant on every endpoint', async () => {
+      const slots = await service.getAvailableSlots(tenantId, 'd1', futureDateStr);
+      expect(slots).toHaveLength(16);
+
+      const doctors = await service.getAvailableDoctors(tenantId);
+      expect(doctors).toBeDefined();
+
+      const created = await service.createBooking(tenantId, validDto as any);
+      expect(created.success).toBe(true);
+
+      // The appointment now exists, so the cancel lookup can find it.
+      mockPrisma.appointment.findFirst.mockResolvedValue(mockAppointment);
+      mockPrisma.appointment.update.mockResolvedValue({ ...mockAppointment, status: 'CANCELLED' });
+
+      const cancelled = await service.cancelBooking(tenantId, 'apt-1', {
+        cancel_token: makeCancelToken('apt-1', tenantId),
+      });
+      expect(cancelled.success).toBe(true);
+
+      expect(mockPrisma.tenant.findUnique).toHaveBeenCalled();
+    });
+
+    it('should reject a nonexistent tenant on every endpoint with a generic 404', async () => {
+      mockPrisma.tenant.findUnique.mockResolvedValue(null);
+
+      await expect(service.getAvailableSlots(tenantId, 'd1', futureDateStr)).rejects.toThrow(NotFoundException);
+      await expect(service.getAvailableDoctors(tenantId)).rejects.toThrow(NotFoundException);
+      await expect(service.createBooking(tenantId, validDto as any)).rejects.toThrow(NotFoundException);
+      await expect(
+        service.cancelBooking(tenantId, 'apt-1', { cancel_token: makeCancelToken('apt-1', tenantId) }),
+      ).rejects.toThrow(NotFoundException);
+
+      // No booking/cancellation side effects for an invalid tenant.
+      expect(mockPrisma.appointment.create).not.toHaveBeenCalled();
+      expect(mockPrisma.appointment.update).not.toHaveBeenCalled();
+      expect(mockPrisma.patient.create).not.toHaveBeenCalled();
+    });
+
+    it('should reject an inactive tenant on every endpoint with a generic 404', async () => {
+      mockPrisma.tenant.findUnique.mockResolvedValue({ is_active: false });
+
+      await expect(service.getAvailableSlots(tenantId, 'd1', futureDateStr)).rejects.toThrow(NotFoundException);
+      await expect(service.getAvailableDoctors(tenantId)).rejects.toThrow(NotFoundException);
+      await expect(service.createBooking(tenantId, validDto as any)).rejects.toThrow(NotFoundException);
+      await expect(
+        service.cancelBooking(tenantId, 'apt-1', { cancel_token: makeCancelToken('apt-1', tenantId) }),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(mockPrisma.appointment.create).not.toHaveBeenCalled();
+      expect(mockPrisma.appointment.update).not.toHaveBeenCalled();
+    });
+
+    it('should not leak whether the tenant exists vs is inactive', async () => {
+      mockPrisma.tenant.findUnique.mockResolvedValue(null);
+      const nonexistent = await service.getAvailableDoctors('ghost-tenant').catch((err) => err);
+
+      mockPrisma.tenant.findUnique.mockResolvedValue({ is_active: false });
+      const inactive = await service.getAvailableDoctors('suspended-tenant').catch((err) => err);
+
+      expect(nonexistent).toBeInstanceOf(NotFoundException);
+      expect(inactive).toBeInstanceOf(NotFoundException);
+      // Identical status and message for both cases.
+      expect(nonexistent.getStatus()).toBe(404);
+      expect(inactive.getStatus()).toBe(404);
+      expect(nonexistent.message).toBe(inactive.message);
+      expect(nonexistent.message).toContain('Invalid or inactive clinic');
+      // Neither the requested tenant id nor the internal state leaks.
+      expect(nonexistent.message).not.toContain('ghost-tenant');
+      expect(inactive.message).not.toContain('suspended-tenant');
+      expect(nonexistent.message).not.toMatch(/exist|inactive tenant|suspended/i);
+    });
+
+    it('should reject a missing or empty tenant_id without any DB lookup', async () => {
+      await expect(service.getAvailableSlots('', 'd1', futureDateStr)).rejects.toThrow(NotFoundException);
+      await expect(service.getAvailableDoctors(undefined as any)).rejects.toThrow(NotFoundException);
+      await expect(service.createBooking('   ', validDto as any)).rejects.toThrow(NotFoundException);
+
+      expect(mockPrisma.tenant.findUnique).not.toHaveBeenCalled();
+      expect(mockPrisma.runWithTenant).not.toHaveBeenCalled();
+    });
+
+    it('should still enforce the cancellation token before the tenant check (SEC-09 intact)', async () => {
+      mockPrisma.tenant.findUnique.mockResolvedValue({ is_active: false });
+
+      // Invalid token on an inactive tenant: token verification runs first
+      // (pure crypto, no DB) and still rejects with 401.
+      await expect(
+        service.cancelBooking(tenantId, 'apt-1', { cancel_token: 'garbage' }),
+      ).rejects.toThrow(UnauthorizedException);
+
+      // Missing token still rejects with 401 regardless of tenant state.
+      await expect(service.cancelBooking(tenantId, 'apt-1', {})).rejects.toThrow(UnauthorizedException);
+      expect(mockPrisma.tenant.findUnique).not.toHaveBeenCalled();
     });
   });
 });

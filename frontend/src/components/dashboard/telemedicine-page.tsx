@@ -173,7 +173,7 @@ export default function TelemedicinePage() {
       setMessages([]);
       fetchSessions();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('telemedicine.end_error', 'Failed to end call'));
+      toast.error(err.response?.data?.message || t('telemedicine.end_error'));
     }
   }, [activeSession, destroyJitsi, fetchSessions, t]);
 
@@ -337,10 +337,10 @@ export default function TelemedicinePage() {
             className="text-2xl font-bold text-slate-900"
             style={{ fontFamily: 'var(--font-heading)' }}
           >
-            {t('telemedicine.title', 'Telemedicine')}
+            {t('telemedicine.title')}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            {t('telemedicine.subtitle', 'Manage virtual consultation sessions')}
+            {t('telemedicine.subtitle')}
           </p>
         </div>
       </div>
@@ -360,14 +360,14 @@ export default function TelemedicinePage() {
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100">
             <h2 className="text-sm font-bold text-slate-800">
-              {t('telemedicine.active_sessions', 'Active Sessions')}
+              {t('telemedicine.active_sessions')}
             </h2>
           </div>
 
           {sessions.length === 0 ? (
             <div className="py-16 text-center text-slate-400">
               <Video className="w-12 h-12 mx-auto mb-3 text-slate-300" />
-              <p className="text-sm">{t('telemedicine.no_sessions', 'No telemedicine sessions found')}</p>
+              <p className="text-sm">{t('telemedicine.no_sessions')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -375,16 +375,16 @@ export default function TelemedicinePage() {
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200">
                     <th className="text-left px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      {t('telemedicine.patient', 'Patient')}
+                      {t('telemedicine.patient')}
                     </th>
                     <th className="text-left px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      {t('telemedicine.appointment_date', 'Appointment Date')}
+                      {t('telemedicine.appointment_date')}
                     </th>
                     <th className="text-left px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      {t('telemedicine.status', 'Status')}
+                      {t('telemedicine.status')}
                     </th>
                     <th className="text-right px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      {t('telemedicine.actions', 'Actions')}
+                      {t('telemedicine.actions')}
                     </th>
                   </tr>
                 </thead>
@@ -430,8 +430,8 @@ export default function TelemedicinePage() {
                           )}`}
                         >
                           {session.status === 'ACTIVE'
-                            ? t('telemedicine.status_active', 'Active')
-                            : t('telemedicine.status_ended', 'Ended')}
+                            ? t('telemedicine.status_active')
+                            : t('telemedicine.status_ended')}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">
@@ -442,14 +442,14 @@ export default function TelemedicinePage() {
                               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 text-sky-700 text-xs font-semibold hover:bg-sky-100 transition-colors border border-sky-200"
                             >
                               <Phone className="w-3.5 h-3.5" />
-                              {t('telemedicine.join', 'Join')}
+                              {t('telemedicine.join')}
                             </button>
                           )}
                           {session.status === 'ACTIVE' && (
                             <button
                                onClick={() => {
-                                 setConfirmTitle(t('telemedicine.end_session', 'End Session'));
-                                 setConfirmMessage(t('telemedicine.confirm_end', 'End this session?'));
+                                 setConfirmTitle(t('telemedicine.end_session'));
+                                 setConfirmMessage(t('telemedicine.confirm_end'));
                                  setConfirmAction(() => async () => {
                                    try {
                                      await apiClient.post(`/telemedicine/${session.id}/end`);
@@ -463,7 +463,7 @@ export default function TelemedicinePage() {
                               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-semibold hover:bg-red-100 transition-colors border border-red-200"
                             >
                               <PhoneOff className="w-3.5 h-3.5" />
-                              {t('telemedicine.end', 'End')}
+                              {t('telemedicine.end')}
                             </button>
                           )}
                           <button
@@ -477,7 +477,7 @@ export default function TelemedicinePage() {
                             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-slate-200 transition-colors border border-slate-200"
                           >
                             <MessageSquare className="w-3.5 h-3.5" />
-                            {t('telemedicine.messages', 'Messages')}
+                            {t('telemedicine.messages')}
                           </button>
                         </div>
                       </td>

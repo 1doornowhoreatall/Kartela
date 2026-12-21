@@ -72,7 +72,7 @@ docker compose -f docker-compose.prod.yml logs --since 5m redis backend | grep -
 
 ## 2. Seeded demo accounts — SEC-04 (known password `Password123!`)
 
-**Finding:** `database/seed.sql` + `backend/scripts/seed-demo-accounts.ts` create 8 accounts, all with password `Password123!` (bcrypt hash `$2b$10$0aYp5HuTQGC62M2mYUVaQOzsthIev9PPreGXtFCGMsMnaU8bp6v1q` is committed in `seed.sql:90`):
+**Finding (historical):** `database/seed.sql` + `backend/scripts/seed-demo-accounts.ts` create 8 accounts, all with password `Password123!` (bcrypt hash `$2b$10$0aYp5HuTQGC62M2mYUVaQOzsthIev9PPreGXtFCGMsMnaU8bp6v1q` is committed in `seed.sql:90`). *Update (cycle 5): `database/seed.sql` was deleted together with the legacy SQL tree; the surviving seeder is `backend/scripts/seed-demo-accounts.ts`, run via root `npm run seed` / `npm run db:seed`.*
 
 `superadmin@kartela.al` (platform/super-admin), `clinic_owner@kartela.al`, `doctor@kartela.al`, `nurse@kartela.al`, `receptionist@kartela.al`, `lab@kartela.al`, `accountant@kartela.al`, `patient@kartela.al`.
 
@@ -134,7 +134,7 @@ Then, per account:
 | `deploy.sh` credential echo | Fixed in Phase 0: credentials are never echoed; it prints a loud warning if seeding ever ran. Verify `/opt/kartela/deploy.sh` contains the `SECURITY (Phase 0)` warning block. |
 | Frontend demo exposure | `NEXT_PUBLIC_ENABLE_DEMO_ACCOUNTS=false` in production `.env` (deploy.sh writes this; confirm). |
 | `backend/scripts/seed-demo-accounts.ts` | Dev-only. Never run it against production (it upserts `ON CONFLICT (email) DO UPDATE password_hash` — running it would **re-impose** `Password123!`). If it was ever run in prod, §2.2 applies to all 8 accounts. |
-| `database/seed.sql` | Same hazard (`DO UPDATE SET password_hash`). Keep it out of any production bootstrap path; it is not referenced by compose. |
+| `database/seed.sql` | Removed in cycle 5 (deleted with the legacy SQL tree). The hazard no longer exists in the repo; if a database was ever seeded from it, §2.2 still applies to those rows. |
 | Future demo tenants | Generate random passwords (`openssl rand -base64 12`), deliver once via a secure channel, never a fixed password. |
 
 ### 2.4 Verification

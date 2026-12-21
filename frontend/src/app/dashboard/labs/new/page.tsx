@@ -32,7 +32,7 @@ export default function NewLabOrderPage() {
         setPatients(pRes.data?.data || pRes.data || []);
         setDoctors((uRes.data?.data || uRes.data || []).filter((u: any) => u.role === 'DOCTOR' || u.role === 'CLINIC_OWNER'));
       } catch {
-        toast.error(t('labs.failed_load_people', 'Failed to load patients or doctors'));
+        toast.error(t('labs.failed_load_people'));
       } finally {
         setLoading(false);
       }

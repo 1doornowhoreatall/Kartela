@@ -1,11 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BillingService } from './billing.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { InvoiceStatus, PaymentMethod } from '@prisma/client';
 import { FISCALIZATION_PROVIDER, FiscalizationProvider } from './providers/fiscalization.provider.js';
 import { NotificationService } from '../notification/notification.service.js';
 import { EmailService } from '../email/email.service.js';
+import { AuditService } from '../audit/audit.service.js';
 
 describe('BillingService', () => {
   let service: BillingService;
@@ -116,6 +117,7 @@ describe('BillingService', () => {
         { provide: FISCALIZATION_PROVIDER, useValue: mockFiscalizationProvider },
         { provide: NotificationService, useValue: { create: jest.fn().mockResolvedValue(undefined) } },
         { provide: EmailService, useValue: { sendInvoiceEmail: jest.fn().mockResolvedValue(undefined) } },
+        { provide: AuditService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
       ],
     }).compile();
 
@@ -463,6 +465,168 @@ describe('BillingService', () => {
 
       expect(mockFiscalizationProvider.fiscalize).not.toHaveBeenCalled();
       expect(tx.$executeRaw).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── Cycle 5: refunds, balances, aging, price list ──────────────────────
+
+  describe('refundInvoice (full-refund MVP)', () => {
+    const paidInvoice = {
+      ...mockInvoice,
+      status: InvoiceStatus.PAID,
+      grand_total: 7500,
+      payments: [{ payment_method: 'CASH', paid_at: new Date() }],
+    };
+
+    it('books a negative payment, moves the invoice to CANCELLED, and audits REFUND_INVOICE', async () => {
+      mockPrisma.client.invoice.findFirst.mockResolvedValue(paidInvoice);
+      const audit = (service as any).audit;
+
+      await service.refundInvoice(tenantId, 'invoice-uuid-1', { reason: 'Patient request' }, userId);
+
+      // Money-out booked with the most recent payment's method.
+      expect(mockPrisma.client.payment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenant_id: tenantId,
+            invoice_id: 'invoice-uuid-1',
+            amount: -7500,
+            payment_method: 'CASH',
+          }),
+        }),
+      );
+      const ref = mockPrisma.client.payment.create.mock.calls[0][0].data.transaction_ref;
+      expect(ref).toMatch(/^REFUND-invoice-/);
+
+      // Terminal state transition, tenant-predicated.
+      expect(mockPrisma.client.invoice.updateMany).toHaveBeenCalledWith({
+        where: { id: 'invoice-uuid-1', tenant_id: tenantId },
+        data: expect.objectContaining({ status: InvoiceStatus.CANCELLED, updated_by: userId }),
+      });
+
+      // Authoritative refund audit entry.
+      expect(audit.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId,
+          userId,
+          action: 'REFUND_INVOICE',
+          targetTable: 'invoices',
+          targetId: 'invoice-uuid-1',
+          oldValue: expect.objectContaining({ status: InvoiceStatus.PAID }),
+          newValue: expect.objectContaining({ refunded: true, refund_amount: 7500, reason: 'Patient request' }),
+        }),
+      );
+    });
+
+    it('throws NotFoundException when the invoice is not in the tenant', async () => {
+      mockPrisma.client.invoice.findFirst.mockResolvedValue(null);
+      await expect(
+        service.refundInvoice(tenantId, 'missing-invoice', {}, userId),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.client.payment.create).not.toHaveBeenCalled();
+    });
+
+    it('throws ConflictException for already cancelled/refunded invoices (re-refund protection)', async () => {
+      mockPrisma.client.invoice.findFirst.mockResolvedValue({ ...paidInvoice, status: InvoiceStatus.CANCELLED });
+      await expect(
+        service.refundInvoice(tenantId, 'invoice-uuid-1', {}, userId),
+      ).rejects.toThrow(ConflictException);
+      expect(mockPrisma.client.payment.create).not.toHaveBeenCalled();
+    });
+
+    it('throws BadRequestException for unpaid invoices', async () => {
+      mockPrisma.client.invoice.findFirst.mockResolvedValue({ ...paidInvoice, status: InvoiceStatus.DRAFT });
+      await expect(
+        service.refundInvoice(tenantId, 'invoice-uuid-1', {}, userId),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.client.payment.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getPatientBalances', () => {
+    it('aggregates outstanding per patient, excludes settled, sorts desc, and is tenant-scoped', async () => {
+      mockPrisma.client.invoice.findMany.mockResolvedValue([
+        { patient_id: 'p1', grand_total: 10000, payments: [{ amount: 4000 }] }, // outstanding 6000
+        { patient_id: 'p1', grand_total: 5000, payments: [] },                   // outstanding 5000 -> p1 = 11000
+        { patient_id: 'p2', grand_total: 3000, payments: [{ amount: 3000 }] },  // settled -> excluded
+        { patient_id: 'p3', grand_total: 2000, payments: [{ amount: 5000 }] },  // overpaid -> floored at 0 -> excluded
+      ]);
+      mockPrisma.client.patient.findMany = jest.fn().mockResolvedValue([
+        { id: 'p1', full_name: 'Patient One' },
+        { id: 'p3', full_name: 'Patient Three' },
+      ]);
+
+      const result = await service.getPatientBalances(tenantId, { page: 1, limit: 20 });
+
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0]).toMatchObject({
+        patient_id: 'p1',
+        patient_name: 'Patient One',
+        outstanding_total: 11000,
+        invoice_count: 2,
+      });
+      expect(result.meta.total).toBe(1);
+
+      // Outstanding math excludes CANCELLED invoices and is tenant-scoped.
+      expect(mockPrisma.client.invoice.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: tenantId,
+            status: { notIn: [InvoiceStatus.CANCELLED] },
+          }),
+        }),
+      );
+    });
+  });
+
+  describe('getAgingReport', () => {
+    it('buckets outstanding invoices by age with correct totals and counts', async () => {
+      const now = Date.now();
+      const day = 86_400_000;
+      mockPrisma.client.invoice.findMany.mockResolvedValue([
+        { id: 'i1', created_at: new Date(now), grand_total: 1000, payments: [] },
+        { id: 'i2', created_at: new Date(now - 10 * day), grand_total: 2000, payments: [{ amount: 500 }] },
+        { id: 'i3', created_at: new Date(now - 45 * day), grand_total: 3000, payments: [] },
+        { id: 'i4', created_at: new Date(now - 75 * day), grand_total: 4000, payments: [] },
+        { id: 'i5', created_at: new Date(now - 120 * day), grand_total: 5000, payments: [] },
+        { id: 'i6', created_at: new Date(now - 5 * day), grand_total: 900, payments: [{ amount: 900 }] },
+      ]);
+
+      const report = await service.getAgingReport(tenantId);
+      const byName = Object.fromEntries(report.buckets.map((b: any) => [b.bucket, b]));
+
+      expect(byName.current).toMatchObject({ total: 1000, count: 1 });
+      expect(byName['1_30']).toMatchObject({ total: 1500, count: 1 });
+      expect(byName['31_60']).toMatchObject({ total: 3000, count: 1 });
+      expect(byName['61_90']).toMatchObject({ total: 4000, count: 1 });
+      expect(byName['90_plus']).toMatchObject({ total: 5000, count: 1 });
+      expect(report.grand_total_outstanding).toBe(14500);
+      expect(report.grand_total_count).toBe(5);
+    });
+  });
+
+  describe('getServicePriceList', () => {
+    beforeEach(() => {
+      mockPrismaClient.billingItem = {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'bi-2', name: 'Z-Item', code: 'Z2', unit_price: '250.50', is_active: true },
+          { id: 'bi-1', name: 'A-Item', code: 'A1', unit_price: '100', is_active: true },
+        ]),
+      };
+    });
+
+    it('returns active billing items with numeric prices, tenant-scoped', async () => {
+      const list = await service.getServicePriceList(tenantId);
+
+      expect(mockPrismaClient.billingItem.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: tenantId, is_active: true },
+          orderBy: { name: 'asc' },
+        }),
+      );
+      expect(list).toHaveLength(2);
+      expect(list[0]).toMatchObject({ id: 'bi-2', name: 'Z-Item', unit_price: 250.5 });
+      expect(list[1]).toMatchObject({ id: 'bi-1', unit_price: 100 });
     });
   });
 });

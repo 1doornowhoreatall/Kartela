@@ -330,6 +330,7 @@ describe('EmrService', () => {
         created_at: new Date(),
       });
       mockPrisma.client.diagnosis.create.mockResolvedValue({ id: 'diag-2' });
+      mockPrisma.client.sOAPNote.updateMany.mockResolvedValue({ count: 1 });
 
       const result = await service.amendSoap(tenantId, soapNoteId, doctorId, {
         reason: 'Wrong ICD-10 code',
@@ -367,7 +368,19 @@ describe('EmrService', () => {
       );
       // History preservation: old diagnosis rows must never be deleted.
       expect(mockPrisma.client.diagnosis.deleteMany).not.toHaveBeenCalled();
-      expect(mockPrisma.client.sOAPNote.updateMany).not.toHaveBeenCalled();
+      // The note itself gets a METADATA-ONLY stamp (never clinical content).
+      expect(mockPrisma.client.sOAPNote.updateMany).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.client.sOAPNote.updateMany).toHaveBeenCalledWith({
+        where: { id: soapNoteId, tenant_id: tenantId },
+        data: {
+          amendment_reason: 'Wrong ICD-10 code',
+          superseded_by: 'amend-1',
+        },
+      });
+      const stampCall = mockPrisma.client.sOAPNote.updateMany.mock.calls[0][0];
+      for (const clinicalField of ['subjective', 'objective', 'assessment', 'plan', 'follow_up_date', 'status', 'signed_by', 'signed_at']) {
+        expect(stampCall.data).not.toHaveProperty(clinicalField);
+      }
       expect(mockAudit.log).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'AMEND_SOAP_NOTE',
@@ -380,11 +393,54 @@ describe('EmrService', () => {
           }),
           newValue: expect.objectContaining({
             amendment_reason: 'Wrong ICD-10 code',
+            superseded_by: 'amend-1',
           }),
         }),
       );
       expect(result.amendment.id).toBe('amend-1');
       expect(result.note).toEqual(mockSignedNote);
+    });
+
+    it('should stamp amendment_reason + superseded_by on a SIGNED note (metadata-only, trigger-permitted without bypass)', async () => {
+      // A SIGNED note can still receive the metadata stamp: the replacement
+      // prevent_signed_soap_note_modification trigger allows UPDATEs that touch
+      // ONLY amendment_reason / superseded_by / updated_at on SIGNED rows.
+      mockPrisma.client.sOAPNote.findFirst.mockResolvedValue(mockSignedNote);
+      mockPrisma.client.sOAPNoteAmendment.create.mockResolvedValue({ id: 'amend-9' });
+      mockPrisma.client.sOAPNote.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.amendSoap(tenantId, soapNoteId, doctorId, {
+        reason: 'Late addendum: lab results received',
+        changes: {},
+      });
+
+      expect(mockPrisma.client.sOAPNote.updateMany).toHaveBeenCalledWith({
+        where: { id: soapNoteId, tenant_id: tenantId },
+        data: {
+          amendment_reason: 'Late addendum: lab results received',
+          superseded_by: 'amend-9',
+        },
+      });
+    });
+
+    it('should stamp amendment metadata on a DRAFT note too', async () => {
+      mockPrisma.client.sOAPNote.findFirst.mockResolvedValue(mockSoapNote);
+      mockPrisma.client.sOAPNoteAmendment.create.mockResolvedValue({ id: 'amend-3' });
+      mockPrisma.client.sOAPNote.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.amendSoap(tenantId, soapNoteId, doctorId, {
+        reason: 'Corrected allergy entry',
+        changes: {},
+      });
+
+      expect(mockPrisma.client.sOAPNote.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            amendment_reason: 'Corrected allergy entry',
+            superseded_by: 'amend-3',
+          }),
+        }),
+      );
     });
 
     it('should create only the amendment record when no diagnoses changed', async () => {

@@ -80,9 +80,9 @@ export default function AdminCreateBlogPage() {
           href="/admin/blog"
           className="flex items-center gap-1 text-sm text-slate-400 hover:text-white transition"
         >
-          <ArrowLeft className="h-4 w-4" /> {t('admin.plans.back', 'Back')}
+          <ArrowLeft className="h-4 w-4" /> {t('admin.plans.back')}
         </Link>
-        <h1 className="text-2xl font-bold text-white">{t('admin.blog.create_post', 'New Blog Post')}</h1>
+        <h1 className="text-2xl font-bold text-white">{t('admin.blog.create_post')}</h1>
       </div>
 
       <form onSubmit={handleSubmit} className="max-w-3xl space-y-6">
@@ -92,14 +92,14 @@ export default function AdminCreateBlogPage() {
               <FileText className="h-5 w-5 text-sky-400" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">{t('admin.blog.post_details', 'Post Details')}</h2>
-              <p className="text-sm text-slate-400">{t('admin.blog.fill_details', 'Fill in the details for the new post')}</p>
+              <h2 className="text-lg font-semibold text-white">{t('admin.blog.post_details')}</h2>
+              <p className="text-sm text-slate-400">{t('admin.blog.fill_details')}</p>
             </div>
           </div>
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-slate-300">
-              {t('admin.blog.post_title', 'Title')} <span className="text-red-400">*</span>
+              {t('admin.blog.post_title')} <span className="text-red-400">*</span>
             </label>
             <input
               type="text"
@@ -115,7 +115,7 @@ export default function AdminCreateBlogPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-slate-300">
-                {t('admin.blog.slug', 'Slug')} <span className="text-red-400">*</span>
+                {t('admin.blog.slug')} <span className="text-red-400">*</span>
               </label>
               <input
                 type="text"
@@ -128,7 +128,7 @@ export default function AdminCreateBlogPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-slate-300">{t('admin.blog.category', 'Category')}</label>
+              <label className="text-sm font-medium text-slate-300">{t('admin.blog.category')}</label>
               <input
                 type="text"
                 name="category"
@@ -141,7 +141,7 @@ export default function AdminCreateBlogPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-slate-300">{t('admin.blog.excerpt', 'Excerpt')}</label>
+            <label className="text-sm font-medium text-slate-300">{t('admin.blog.excerpt')}</label>
             <input
               type="text"
               name="excerpt"
@@ -154,7 +154,7 @@ export default function AdminCreateBlogPage() {
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-slate-300">
-              {t('admin.blog.content', 'Content')} <span className="text-red-400">*</span>
+              {t('admin.blog.content')} <span className="text-red-400">*</span>
             </label>
             <textarea
               name="content"
@@ -168,7 +168,7 @@ export default function AdminCreateBlogPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-slate-300">{t('admin.blog.image_url', 'Image URL')}</label>
+            <label className="text-sm font-medium text-slate-300">{t('admin.blog.image_url')}</label>
             <input
               type="text"
               name="image_url"
@@ -190,7 +190,7 @@ export default function AdminCreateBlogPage() {
                 className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500"
               />
               <label htmlFor="featured" className="text-sm font-medium text-slate-300">
-                {t('admin.blog.featured', 'Featured')}
+                {t('admin.blog.featured')}
               </label>
             </div>
             <div className="flex items-center gap-2">
@@ -203,7 +203,7 @@ export default function AdminCreateBlogPage() {
                 className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-emerald-500 focus:ring-emerald-500"
               />
               <label htmlFor="published" className="text-sm font-medium text-slate-300">
-                {t('admin.blog.published', 'Published')}
+                {t('admin.blog.published')}
               </label>
             </div>
           </div>
@@ -214,7 +214,7 @@ export default function AdminCreateBlogPage() {
             href="/admin/blog"
             className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-700 transition"
           >
-            {t('admin.plans.cancel', 'Cancel')}
+            {t('admin.plans.cancel')}
           </Link>
           <button
             type="submit"
@@ -222,7 +222,7 @@ export default function AdminCreateBlogPage() {
             className="flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-white hover:bg-sky-600 transition disabled:opacity-50"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            {t('admin.blog.create', 'Create Post')}
+            {t('admin.blog.create')}
           </button>
         </div>
       </form>

@@ -90,7 +90,7 @@ export default function PrescriptionAuditModal({ prescriptionId, open, onClose }
         if (!cancelled) setEntries(Array.isArray(data) ? data : []);
       } catch (err: any) {
         if (!cancelled) {
-          setError(err.response?.data?.message || t('prescriptions.audit_failed', 'Dështoi ngarkimi i historikut'));
+          setError(err.response?.data?.message || t('prescriptions.audit_failed'));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -174,14 +174,14 @@ export default function PrescriptionAuditModal({ prescriptionId, open, onClose }
                         {/* Date */}
                         <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                           <Clock className="w-3 h-3" />
-                          <span className="font-medium">{t('prescriptions.date', 'Data')}:</span>
+                          <span className="font-medium">{t('prescriptions.date')}:</span>
                           {formatDateAlbanian(entry.created_at)}
                         </div>
 
                         {/* User */}
                         <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                           <User className="w-3 h-3" />
-                          <span className="font-medium">{t('prescriptions.changed_by', 'Ndryshuar nga')}:</span>
+                          <span className="font-medium">{t('prescriptions.changed_by')}:</span>
                           {userName}
                         </div>
 
@@ -195,13 +195,13 @@ export default function PrescriptionAuditModal({ prescriptionId, open, onClose }
                                   <div className="font-semibold text-slate-700 dark:text-slate-300 mb-1">{key}</div>
                                   <div className="flex flex-col gap-0.5">
                                     <div className="flex items-start gap-1.5">
-                                      <span className="text-slate-400 font-medium w-12 shrink-0">{t('prescriptions.old_value', 'Vjetër')}:</span>
+                                      <span className="text-slate-400 font-medium w-12 shrink-0">{t('prescriptions.old_value')}:</span>
                                       <span className="text-red-600 dark:text-red-400 line-through">
                                         {change?.old !== undefined && change?.old !== null && change?.old !== '' ? String(change.old) : '—'}
                                       </span>
                                     </div>
                                     <div className="flex items-start gap-1.5">
-                                      <span className="text-slate-400 font-medium w-12 shrink-0">{t('prescriptions.new_value', 'E re')}:</span>
+                                      <span className="text-slate-400 font-medium w-12 shrink-0">{t('prescriptions.new_value')}:</span>
                                       <span className="text-emerald-600 dark:text-emerald-400 font-medium">
                                         {change?.new !== undefined && change?.new !== null && change?.new !== '' ? String(change.new) : '—'}
                                       </span>

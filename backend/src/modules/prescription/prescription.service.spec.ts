@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -62,6 +62,9 @@ describe('PrescriptionService (SEC-07: FINALIZED prescriptions are immutable)', 
         },
         prescriptionAudit: {
           create: jest.fn().mockResolvedValue({}),
+        },
+        medication: {
+          findMany: jest.fn().mockResolvedValue([]),
         },
         $transaction: jest.fn().mockResolvedValue([]),
       },
@@ -302,6 +305,142 @@ describe('PrescriptionService (SEC-07: FINALIZED prescriptions are immutable)', 
 
     it('allows bypass via app.bypass_rls maintenance setting', () => {
       expect(sql).toMatch(/current_setting\('app\.bypass_rls', true\) = 'true'/);
+    });
+  });
+
+  describe('medication catalog integration (medication_id)', () => {
+    it('passes a valid medication_id through to the created prescription item', async () => {
+      prisma.client.medication.findMany.mockResolvedValue([{ id: 'med-1' }]);
+      prisma.client.prescription.create.mockImplementation(async (args: any) =>
+        makeRx({ id: 'rx-new', items: args.data.items.create }),
+      );
+
+      await service.createPrescription(
+        't1',
+        'd1',
+        {
+          patient_id: 'p1',
+          items: [
+            {
+              medication_name: 'Amoxicillin',
+              medication_id: 'med-1',
+              dosage: '500mg',
+              frequency: '3x/day',
+              duration_days: 7,
+            },
+          ],
+        } as any,
+      );
+
+      // The catalog reference must be verified tenant-scoped BEFORE anything is written...
+      expect(prisma.client.medication.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: 't1', id: { in: ['med-1'] } },
+        select: { id: true },
+      });
+      // ...and persisted on the item row.
+      const createArgs = prisma.client.prescription.create.mock.calls[0][0];
+      expect(createArgs.data.items.create[0].medication_id).toBe('med-1');
+    });
+
+    it('rejects with 404 when a medication_id does not belong to the tenant', async () => {
+      prisma.client.medication.findMany.mockResolvedValue([]); // not found in tenant t1
+
+      await expect(
+        service.createPrescription(
+          't1',
+          'd1',
+          {
+            patient_id: 'p1',
+            items: [
+              {
+                medication_name: 'Amoxicillin',
+                medication_id: 'foreign-med',
+                dosage: '500mg',
+                frequency: '3x/day',
+                duration_days: 7,
+              },
+            ],
+          } as any,
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      // Nothing written: no prescription row, no signature.
+      expect(prisma.client.prescription.create).not.toHaveBeenCalled();
+      expect(signatureProvider.sign).not.toHaveBeenCalled();
+    });
+
+    it('does not touch the medication table when no item references the catalog', async () => {
+      prisma.client.prescription.create.mockImplementation(async (args: any) =>
+        makeRx({ id: 'rx-new', items: args.data.items.create }),
+      );
+
+      await service.createPrescription(
+        't1',
+        'd1',
+        {
+          patient_id: 'p1',
+          items: [
+            { medication_name: 'Ibuprofen', dosage: '400mg', frequency: '2x/day', duration_days: 5 },
+          ],
+        } as any,
+      );
+
+      expect(prisma.client.medication.findMany).not.toHaveBeenCalled();
+      const createArgs = prisma.client.prescription.create.mock.calls[0][0];
+      expect(createArgs.data.items.create[0].medication_id).toBeNull();
+    });
+
+    it('validates medication_id on update as well (DRAFT items replacement)', async () => {
+      prisma.client.prescription.findFirst.mockResolvedValue(makeRx({ prescription_status: 'DRAFT' }));
+      prisma.client.medication.findMany.mockResolvedValue([]); // foreign/missing catalog entry
+
+      await expect(
+        service.updatePrescription(
+          't1',
+          'rx-1',
+          {
+            items: [
+              {
+                medication_name: 'Amoxicillin',
+                medication_id: 'foreign-med',
+                dosage: '500mg',
+                frequency: '3x/day',
+                duration_days: 7,
+              },
+            ],
+          },
+          'd1',
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      // Rejected before any item rows are deleted or re-created.
+      expect(prisma.client.prescriptionItem.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.client.prescriptionItem.createMany).not.toHaveBeenCalled();
+    });
+
+    it('persists medication_id when replacing DRAFT items with catalog references', async () => {
+      prisma.client.prescription.findFirst.mockResolvedValue(makeRx({ prescription_status: 'DRAFT' }));
+      prisma.client.medication.findMany.mockResolvedValue([{ id: 'med-1' }]);
+
+      await service.updatePrescription(
+        't1',
+        'rx-1',
+        {
+          items: [
+            {
+              medication_name: 'Amoxicillin',
+              medication_id: 'med-1',
+              dosage: '500mg',
+              frequency: '3x/day',
+              duration_days: 7,
+            },
+          ],
+        },
+        'd1',
+      );
+
+      const replaceCall = prisma.client.prescriptionItem.createMany.mock.calls[0][0];
+      expect(replaceCall.data[0].medication_id).toBe('med-1');
     });
   });
 });

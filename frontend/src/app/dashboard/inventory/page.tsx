@@ -390,25 +390,25 @@ export default function InventoryPage() {
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Breadcrumbs */}
-      <Breadcrumbs items={[{ label: t('nav.inventory', 'Inventory'), href: '/dashboard/inventory' }]} />
+      <Breadcrumbs items={[{ label: t('nav.inventory'), href: '/dashboard/inventory' }]} />
 
       {/* Page header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t('nav.inventory', 'Inventory')}</h1>
-          <p className="text-sm text-slate-500 mt-1">{t('inventory.subtitle', 'Manage clinic stock and supplies')}</p>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t('nav.inventory')}</h1>
+          <p className="text-sm text-slate-500 mt-1">{t('inventory.subtitle')}</p>
         </div>
         <div className="flex gap-2">
           {canManage && (
             <Button onClick={openCategoryModal} className="bg-slate-600 hover:bg-slate-500">
               <Package className="w-4 h-4" />
-              {t('inventory.add_category', 'Add Category')}
+              {t('inventory.add_category')}
             </Button>
           )}
           {canManage && (
             <Button onClick={openAddItem}>
               <Plus className="w-4 h-4" />
-              {t('inventory.add_item', 'Add Item')}
+              {t('inventory.add_item')}
             </Button>
           )}
         </div>
@@ -426,10 +426,10 @@ export default function InventoryPage() {
                 : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }`}
           >
-            {tab === 'items' && t('inventory.tab_items', 'Items')}
+            {tab === 'items' && t('inventory.tab_items')}
             {tab === 'low-stock' && (
               <span className="flex items-center gap-1.5">
-                {t('inventory.tab_low_stock', 'Low Stock')}
+                {t('inventory.tab_low_stock')}
                 {lowStockItems.length > 0 && (
                   <span className="inline-flex items-center justify-center w-5 h-5 text-[10px] font-bold bg-red-100 text-red-600 rounded-full">
                     {lowStockItems.length}
@@ -437,7 +437,7 @@ export default function InventoryPage() {
                 )}
               </span>
             )}
-            {tab === 'movements' && t('inventory.tab_movements', 'Movements')}
+            {tab === 'movements' && t('inventory.tab_movements')}
           </button>
         ))}
       </div>
@@ -450,7 +450,7 @@ export default function InventoryPage() {
             <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
-                placeholder={t('inventory.search_placeholder', 'Search items...')}
+                placeholder={t('inventory.search_placeholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9"
@@ -461,7 +461,7 @@ export default function InventoryPage() {
               onChange={(e) => { setCategoryFilter(e.target.value); }}
               className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100"
             >
-              <option value="">{t('inventory.all_categories', 'All Categories')}</option>
+              <option value="">{t('inventory.all_categories')}</option>
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>{cat.name}</option>
               ))}
@@ -477,21 +477,21 @@ export default function InventoryPage() {
             ) : items.length === 0 ? (
               <div className="flex flex-col items-center py-16 text-slate-400">
                 <Package className="w-10 h-10 mb-3" />
-                <p>{t('inventory.no_items', 'No inventory items found')}</p>
+                <p>{t('inventory.no_items')}</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_item', 'Item')}</th>
-                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_category', 'Category')}</th>
-                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_sku', 'SKU')}</th>
-                      <th className="px-4 py-3.5 text-right font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_qty', 'Qty')}</th>
-                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_unit', 'Unit')}</th>
-                      <th className="px-4 py-3.5 text-right font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_sell', 'Sell Price')}</th>
-                      <th className="px-4 py-3.5 text-right font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_cost', 'Cost')}</th>
-                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_expiry', 'Expiry')}</th>
+                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_item')}</th>
+                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_category')}</th>
+                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_sku')}</th>
+                      <th className="px-4 py-3.5 text-right font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_qty')}</th>
+                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_unit')}</th>
+                      <th className="px-4 py-3.5 text-right font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_sell')}</th>
+                      <th className="px-4 py-3.5 text-right font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_cost')}</th>
+                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_expiry')}</th>
                       <th className="px-4 py-3.5"></th>
                     </tr>
                   </thead>
@@ -571,7 +571,7 @@ export default function InventoryPage() {
             {itemsTotalPages > 1 && (
               <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 dark:border-slate-700">
                 <p className="text-xs text-slate-500">
-                  {t('inventory.showing', 'Showing')} {(itemsPage - 1) * itemsLimit + 1}–{Math.min(itemsPage * itemsLimit, itemsTotal)} {t('inventory.of', 'of')} {itemsTotal}
+                  {t('inventory.showing')} {(itemsPage - 1) * itemsLimit + 1}–{Math.min(itemsPage * itemsLimit, itemsTotal)} {t('inventory.of')} {itemsTotal}
                 </p>
                 <div className="flex gap-1">
                   <button
@@ -579,14 +579,14 @@ export default function InventoryPage() {
                     disabled={itemsPage <= 1}
                     className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-600 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
-                    {t('common.prev', 'Prev')}
+                    {t('common.prev')}
                   </button>
                   <button
                     onClick={() => fetchItems(itemsPage + 1)}
                     disabled={itemsPage >= itemsTotalPages}
                     className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-600 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
-                    {t('common.next', 'Next')}
+                    {t('common.next')}
                   </button>
                 </div>
               </div>
@@ -605,18 +605,18 @@ export default function InventoryPage() {
           ) : lowStockItems.length === 0 ? (
             <div className="flex flex-col items-center py-16 text-slate-400">
               <AlertTriangle className="w-10 h-10 mb-3" />
-              <p>{t('inventory.no_low_stock', 'No low-stock alerts')}</p>
+              <p>{t('inventory.no_low_stock')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-                    <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_item', 'Item')}</th>
-                    <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_category', 'Category')}</th>
-                    <th className="px-4 py-3.5 text-right font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_qty', 'Current Qty')}</th>
-                    <th className="px-4 py-3.5 text-right font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_min_stock', 'Min Stock')}</th>
-                    <th className="px-4 py-3.5 text-right font-semibold text-red-600 dark:text-red-400">{t('inventory.th_deficit', 'Deficit')}</th>
+                    <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_item')}</th>
+                    <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_category')}</th>
+                    <th className="px-4 py-3.5 text-right font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_qty')}</th>
+                    <th className="px-4 py-3.5 text-right font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_min_stock')}</th>
+                    <th className="px-4 py-3.5 text-right font-semibold text-red-600 dark:text-red-400">{t('inventory.th_deficit')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
@@ -673,19 +673,19 @@ export default function InventoryPage() {
             ) : movements.length === 0 ? (
               <div className="flex flex-col items-center py-16 text-slate-400">
                 <ArrowDownUp className="w-10 h-10 mb-3" />
-                <p>{t('inventory.no_movements', 'No movements recorded')}</p>
+                <p>{t('inventory.no_movements')}</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
-                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_date', 'Date')}</th>
-                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_item', 'Item')}</th>
-                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_type', 'Type')}</th>
-                      <th className="px-4 py-3.5 text-right font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_qty', 'Qty')}</th>
-                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_reason', 'Reason')}</th>
-                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_user', 'By')}</th>
+                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_date')}</th>
+                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_item')}</th>
+                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_type')}</th>
+                      <th className="px-4 py-3.5 text-right font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_qty')}</th>
+                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_reason')}</th>
+                      <th className="px-4 py-3.5 text-left font-semibold text-slate-600 dark:text-slate-400">{t('inventory.th_user')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
@@ -727,7 +727,7 @@ export default function InventoryPage() {
             {movementsTotalPages > 1 && (
               <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 dark:border-slate-700">
                 <p className="text-xs text-slate-500">
-                  {t('inventory.showing', 'Showing')} {(movementsPage - 1) * movementsLimit + 1}–{Math.min(movementsPage * movementsLimit, movementsTotal)} {t('inventory.of', 'of')} {movementsTotal}
+                  {t('inventory.showing')} {(movementsPage - 1) * movementsLimit + 1}–{Math.min(movementsPage * movementsLimit, movementsTotal)} {t('inventory.of')} {movementsTotal}
                 </p>
                 <div className="flex gap-1">
                   <button
@@ -735,14 +735,14 @@ export default function InventoryPage() {
                     disabled={movementsPage <= 1}
                     className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-600 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
-                    {t('common.prev', 'Prev')}
+                    {t('common.prev')}
                   </button>
                   <button
                     onClick={() => fetchMovements(movementsPage + 1)}
                     disabled={movementsPage >= movementsTotalPages}
                     className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-600 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
-                    {t('common.next', 'Next')}
+                    {t('common.next')}
                   </button>
                 </div>
               </div>
@@ -755,77 +755,77 @@ export default function InventoryPage() {
       <Modal
         isOpen={itemModalOpen}
         onClose={() => setItemModalOpen(false)}
-        title={editItem ? t('inventory.edit_item', 'Edit Item') : t('inventory.add_item', 'Add Item')}
+        title={editItem ? t('inventory.edit_item') : t('inventory.add_item')}
         maxWidth="max-w-xl"
       >
         <div className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.name', 'Name')} *</label>
-            <Input value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} placeholder={t('inventory.name_placeholder', 'Item name')} />
+            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.name')} *</label>
+            <Input value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} placeholder={t('inventory.name_placeholder')} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.category', 'Category')}</label>
+              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.category')}</label>
               <select
                 value={itemForm.categoryId}
                 onChange={(e) => setItemForm({ ...itemForm, categoryId: e.target.value })}
                 className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100"
               >
-                <option value="">— {t('inventory.no_category', 'No Category')} —</option>
+                <option value="">— {t('inventory.no_category')} —</option>
                 {categories.map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.sku', 'SKU')}</label>
+              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.sku')}</label>
               <Input value={itemForm.sku} onChange={(e) => setItemForm({ ...itemForm, sku: e.target.value })} placeholder="SKU-001" />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.description', 'Description')}</label>
+            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.description')}</label>
             <textarea
               value={itemForm.description}
               onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })}
               className="w-full min-h-20 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-100"
-              placeholder={t('inventory.description_placeholder', 'Optional description...')}
+              placeholder={t('inventory.description_placeholder')}
             />
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.unit', 'Unit')}</label>
+              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.unit')}</label>
               <Input value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })} placeholder="box" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.cost_price', 'Cost Price')}</label>
+              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.cost_price')}</label>
               <Input type="number" step="0.01" min="0" value={itemForm.costPrice} onChange={(e) => setItemForm({ ...itemForm, costPrice: e.target.value })} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.sell_price', 'Sell Price')}</label>
+              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.sell_price')}</label>
               <Input type="number" step="0.01" min="0" value={itemForm.sellPrice} onChange={(e) => setItemForm({ ...itemForm, sellPrice: e.target.value })} />
             </div>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.quantity', 'Quantity')}</label>
+              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.quantity')}</label>
               <Input type="number" min="0" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.min_stock', 'Min Stock')}</label>
+              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.min_stock')}</label>
               <Input type="number" min="0" value={itemForm.minStock} onChange={(e) => setItemForm({ ...itemForm, minStock: e.target.value })} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.expiry_date', 'Expiry Date')}</label>
+              <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.expiry_date')}</label>
               <Input type="date" value={itemForm.expiryDate} onChange={(e) => setItemForm({ ...itemForm, expiryDate: e.target.value })} />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.supplier', 'Supplier')}</label>
-            <Input value={itemForm.supplier} onChange={(e) => setItemForm({ ...itemForm, supplier: e.target.value })} placeholder={t('inventory.supplier_placeholder', 'Supplier name')} />
+            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.supplier')}</label>
+            <Input value={itemForm.supplier} onChange={(e) => setItemForm({ ...itemForm, supplier: e.target.value })} placeholder={t('inventory.supplier_placeholder')} />
           </div>
           <div className="flex justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-700">
-            <Button variant="secondary" onClick={() => setItemModalOpen(false)}>{t('common.cancel', 'Cancel')}</Button>
+            <Button variant="secondary" onClick={() => setItemModalOpen(false)}>{t('common.cancel')}</Button>
             <Button onClick={submitItem} disabled={submitting}>
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              {editItem ? t('common.save', 'Save') : t('inventory.create', 'Create')}
+              {editItem ? t('common.save') : t('inventory.create')}
             </Button>
           </div>
         </div>
@@ -835,39 +835,39 @@ export default function InventoryPage() {
       <Modal
         isOpen={movementModalOpen}
         onClose={() => setMovementModalOpen(false)}
-        title={t('inventory.record_movement', 'Record Stock Movement')}
+        title={t('inventory.record_movement')}
         maxWidth="max-w-md"
       >
         <div className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.movement_type', 'Movement Type')} *</label>
+            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.movement_type')} *</label>
             <select
               value={movementForm.type}
               onChange={(e) => setMovementForm({ ...movementForm, type: e.target.value })}
               className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-100"
             >
-              <option value="PURCHASE">{t('inventory.type_PURCHASE', 'Purchase (Stock In)')}</option>
-              <option value="RETURNED">{t('inventory.type_RETURNED', 'Returned (Stock In)')}</option>
-              <option value="ADJUSTMENT">{t('inventory.type_ADJUSTMENT', 'Adjustment (Stock In)')}</option>
-              <option value="USED">{t('inventory.type_USED', 'Used (Stock Out)')}</option>
-              <option value="EXPIRED">{t('inventory.type_EXPIRED', 'Expired (Stock Out)')}</option>
-              <option value="SALE">{t('inventory.type_SALE', 'Sale (Stock Out)')}</option>
+              <option value="PURCHASE">{t('inventory.type_PURCHASE')}</option>
+              <option value="RETURNED">{t('inventory.type_RETURNED')}</option>
+              <option value="ADJUSTMENT">{t('inventory.type_ADJUSTMENT')}</option>
+              <option value="USED">{t('inventory.type_USED')}</option>
+              <option value="EXPIRED">{t('inventory.type_EXPIRED')}</option>
+              <option value="SALE">{t('inventory.type_SALE')}</option>
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.quantity', 'Quantity')} *</label>
+            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.quantity')} *</label>
             <Input type="number" min="1" value={movementForm.quantity} onChange={(e) => setMovementForm({ ...movementForm, quantity: e.target.value })} />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.reason', 'Reason')}</label>
-            <Input value={movementForm.reason} onChange={(e) => setMovementForm({ ...movementForm, reason: e.target.value })} placeholder={t('inventory.reason_placeholder', 'e.g., Monthly restock, Treatment use')} />
+            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.reason')}</label>
+            <Input value={movementForm.reason} onChange={(e) => setMovementForm({ ...movementForm, reason: e.target.value })} placeholder={t('inventory.reason_placeholder')} />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.reference', 'Reference')}</label>
-            <Input value={movementForm.reference} onChange={(e) => setMovementForm({ ...movementForm, reference: e.target.value })} placeholder={t('inventory.reference_placeholder', 'Invoice/Order number')} />
+            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.reference')}</label>
+            <Input value={movementForm.reference} onChange={(e) => setMovementForm({ ...movementForm, reference: e.target.value })} placeholder={t('inventory.reference_placeholder')} />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.notes', 'Notes')}</label>
+            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.notes')}</label>
             <textarea
               value={movementForm.notes}
               onChange={(e) => setMovementForm({ ...movementForm, notes: e.target.value })}
@@ -875,10 +875,10 @@ export default function InventoryPage() {
             />
           </div>
           <div className="flex justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-700">
-            <Button variant="secondary" onClick={() => setMovementModalOpen(false)}>{t('common.cancel', 'Cancel')}</Button>
+            <Button variant="secondary" onClick={() => setMovementModalOpen(false)}>{t('common.cancel')}</Button>
             <Button onClick={submitMovement} disabled={submitting}>
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              {t('inventory.record', 'Record')}
+              {t('inventory.record')}
             </Button>
           </div>
         </div>
@@ -888,7 +888,7 @@ export default function InventoryPage() {
       <Modal
         isOpen={detailModalOpen}
         onClose={() => setDetailModalOpen(false)}
-        title={selectedItem?.name || t('inventory.item_details', 'Item Details')}
+        title={selectedItem?.name || t('inventory.item_details')}
         maxWidth="max-w-2xl"
       >
         {selectedItem && (
@@ -896,49 +896,49 @@ export default function InventoryPage() {
             {/* Info grid */}
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
-                <p className="text-xs font-semibold text-slate-500">{t('inventory.category', 'Category')}</p>
+                <p className="text-xs font-semibold text-slate-500">{t('inventory.category')}</p>
                 <p className="mt-0.5 font-medium text-slate-900 dark:text-white">
                   {selectedItem.category?.name || '—'}
                 </p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-500">{t('inventory.sku', 'SKU')}</p>
+                <p className="text-xs font-semibold text-slate-500">{t('inventory.sku')}</p>
                 <p className="mt-0.5 font-mono text-slate-700 dark:text-slate-300">{selectedItem.sku || '—'}</p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-500">{t('inventory.unit', 'Unit')}</p>
+                <p className="text-xs font-semibold text-slate-500">{t('inventory.unit')}</p>
                 <p className="mt-0.5 text-slate-700 dark:text-slate-300">{selectedItem.unit}</p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-500">{t('inventory.supplier', 'Supplier')}</p>
+                <p className="text-xs font-semibold text-slate-500">{t('inventory.supplier')}</p>
                 <p className="mt-0.5 text-slate-700 dark:text-slate-300">{selectedItem.supplier || '—'}</p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-500">{t('inventory.quantity', 'Current Quantity')}</p>
+                <p className="text-xs font-semibold text-slate-500">{t('inventory.quantity')}</p>
                 <p className={`mt-0.5 font-bold ${selectedItem.quantity <= selectedItem.min_stock ? 'text-red-600' : 'text-emerald-600'}`}>
                   {selectedItem.quantity} {selectedItem.unit}
                 </p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-500">{t('inventory.min_stock', 'Min Stock')}</p>
+                <p className="text-xs font-semibold text-slate-500">{t('inventory.min_stock')}</p>
                 <p className="mt-0.5 text-slate-700 dark:text-slate-300">{selectedItem.min_stock}</p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-500">{t('inventory.cost_price', 'Cost Price')}</p>
+                <p className="text-xs font-semibold text-slate-500">{t('inventory.cost_price')}</p>
                 <p className="mt-0.5 text-slate-700 dark:text-slate-300">{parseFloat(selectedItem.cost_price || 0).toFixed(2)}</p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-500">{t('inventory.sell_price', 'Sell Price')}</p>
+                <p className="text-xs font-semibold text-slate-500">{t('inventory.sell_price')}</p>
                 <p className="mt-0.5 text-slate-700 dark:text-slate-300">{parseFloat(selectedItem.sell_price || 0).toFixed(2)}</p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-500">{t('inventory.expiry_date', 'Expiry Date')}</p>
+                <p className="text-xs font-semibold text-slate-500">{t('inventory.expiry_date')}</p>
                 <p className="mt-0.5 text-slate-700 dark:text-slate-300">
                   {selectedItem.expiry_date ? new Date(selectedItem.expiry_date).toLocaleDateString() : '—'}
                 </p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-500">{t('inventory.description', 'Description')}</p>
+                <p className="text-xs font-semibold text-slate-500">{t('inventory.description')}</p>
                 <p className="mt-0.5 text-slate-700 dark:text-slate-300">{selectedItem.description || '—'}</p>
               </div>
             </div>
@@ -946,7 +946,7 @@ export default function InventoryPage() {
             {/* Recent movements */}
             <div>
               <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3">
-                {t('inventory.recent_movements', 'Recent Movements')}
+                {t('inventory.recent_movements')}
               </h4>
               {selectedItem.movements && selectedItem.movements.length > 0 ? (
                 <div className="space-y-2">
@@ -971,16 +971,16 @@ export default function InventoryPage() {
                   })}
                 </div>
               ) : (
-                <p className="text-xs text-slate-400">{t('inventory.no_movements', 'No movements recorded')}</p>
+                <p className="text-xs text-slate-400">{t('inventory.no_movements')}</p>
               )}
             </div>
 
             {/* Actions */}
             <div className="flex justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-700">
-              <Button variant="secondary" onClick={() => setDetailModalOpen(false)}>{t('common.close', 'Close')}</Button>
+              <Button variant="secondary" onClick={() => setDetailModalOpen(false)}>{t('common.close')}</Button>
               <Button onClick={() => { setDetailModalOpen(false); openMovementModal(selectedItem.id); }}>
                 <RefreshCcw className="w-4 h-4" />
-                {t('inventory.record_movement', 'Record Movement')}
+                {t('inventory.record_movement')}
               </Button>
             </div>
           </div>
@@ -991,20 +991,20 @@ export default function InventoryPage() {
       <Modal
         isOpen={categoryModalOpen}
         onClose={() => setCategoryModalOpen(false)}
-        title={t('inventory.add_category', 'Add Category')}
+        title={t('inventory.add_category')}
         maxWidth="max-w-md"
       >
         <div className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.category_name', 'Category Name')} *</label>
+            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.category_name')} *</label>
             <Input
               value={categoryForm.name}
               onChange={(e) => setCategoryForm({ ...categoryForm, name: e.target.value })}
-              placeholder={t('inventory.category_name_placeholder', 'e.g., Medications, Supplies')}
+              placeholder={t('inventory.category_name_placeholder')}
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.color', 'Color')}</label>
+            <label className="block text-xs font-semibold text-slate-500 mb-1">{t('inventory.color')}</label>
             <div className="flex items-center gap-3">
               <input
                 type="color"
@@ -1020,10 +1020,10 @@ export default function InventoryPage() {
             </div>
           </div>
           <div className="flex justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-700">
-            <Button variant="secondary" onClick={() => setCategoryModalOpen(false)}>{t('common.cancel', 'Cancel')}</Button>
+            <Button variant="secondary" onClick={() => setCategoryModalOpen(false)}>{t('common.cancel')}</Button>
             <Button onClick={submitCategory} disabled={submitting}>
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              {t('inventory.create', 'Create')}
+              {t('inventory.create')}
             </Button>
           </div>
         </div>
@@ -1034,10 +1034,10 @@ export default function InventoryPage() {
         isOpen={Boolean(deleteConfirmItem)}
         onClose={() => setDeleteConfirmItem(null)}
         onConfirm={confirmDeleteItem}
-        title={t('inventory.confirm_delete_title', 'Delete Item')}
-        message={t('inventory.confirm_delete_item', 'Are you sure you want to delete this item? This action cannot be undone.')}
-        confirmLabel={t('common.delete', 'Delete')}
-        cancelLabel={t('common.cancel', 'Cancel')}
+        title={t('inventory.confirm_delete_title')}
+        message={t('inventory.confirm_delete_item')}
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
         destructive
       />
 
@@ -1046,10 +1046,10 @@ export default function InventoryPage() {
         isOpen={Boolean(deleteConfirmCategory)}
         onClose={() => setDeleteConfirmCategory(null)}
         onConfirm={confirmDeleteCategory}
-        title={t('inventory.confirm_delete_category_title', 'Delete Category')}
-        message={t('inventory.confirm_delete_category', 'Are you sure you want to delete this category? Items in this category will become uncategorized.')}
-        confirmLabel={t('common.delete', 'Delete')}
-        cancelLabel={t('common.cancel', 'Cancel')}
+        title={t('inventory.confirm_delete_category_title')}
+        message={t('inventory.confirm_delete_category')}
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
         destructive
       />
     </div>

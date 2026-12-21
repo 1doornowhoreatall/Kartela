@@ -107,11 +107,11 @@ export default function UsersPage() {
       };
       if (editForm.password) payload.password = editForm.password;
       await apiClient.patch(`/users/${editUser.id}`, payload);
-      toast.success(t('users.update_success', 'Staff member updated'));
+      toast.success(t('users.update_success'));
       setIsEditOpen(false);
       fetchUsers();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('users.update_failed', 'Failed to update staff member'));
+      toast.error(err.response?.data?.message || t('users.update_failed'));
     } finally {
       setEditSubmitting(false);
     }
@@ -120,16 +120,16 @@ export default function UsersPage() {
   const handleToggleActive = async (user: any) => {
     try {
       await apiClient.patch(`/users/${user.id}`, { is_active: !user.is_active });
-      toast.success(user.is_active ? t('users.deactivated', 'User deactivated') : t('users.activated', 'User activated'));
+      toast.success(user.is_active ? t('users.deactivated') : t('users.activated'));
       fetchUsers();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || t('users.toggle_failed', 'Failed to update user status'));
+      toast.error(err.response?.data?.message || t('users.toggle_failed'));
     }
   };
 
   const handleDelete = async (id: string) => {
-    setConfirmTitle(t('users.delete_user', 'Delete User'));
-    setConfirmMessage(t('users.delete_confirm', 'Are you sure you want to delete this user?'));
+    setConfirmTitle(t('users.delete_user'));
+    setConfirmMessage(t('users.delete_confirm'));
     setConfirmAction(() => async () => {
       try {
         await apiClient.delete(`/users/${id}`);
@@ -144,17 +144,17 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      <Breadcrumbs items={[{ label: t('users.title', 'Users') }]} />
+      <Breadcrumbs items={[{ label: t('users.title') }]} />
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
             <Users className="w-6 h-6 text-sky-500" />
-            {t('users.title', 'Staff Management')}
+            {t('users.title')}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            {t('users.subtitle', 'Manage clinic staff and their roles')}
+            {t('users.subtitle')}
           </p>
         </div>
         <button
@@ -236,7 +236,7 @@ export default function UsersPage() {
                         <button
                           onClick={() => openEdit(user)}
                           className="p-2 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors"
-                          title={t('users.edit_user', 'Edit user')}
+                          title={t('users.edit_user')}
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
@@ -247,7 +247,7 @@ export default function UsersPage() {
                               ? 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
                               : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'
                           }`}
-                          title={user.is_active ? t('users.deactivate', 'Deactivate') : t('users.activate', 'Activate')}
+                          title={user.is_active ? t('users.deactivate') : t('users.activate')}
                         >
                           {user.is_active ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
                         </button>
@@ -379,7 +379,7 @@ export default function UsersPage() {
           <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-xl shadow-2xl">
             <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
               <h2 className="text-lg font-bold text-slate-900">
-                {t('users.edit_staff', 'Edit Staff Member')}
+                {t('users.edit_staff')}
               </h2>
               <button onClick={() => setIsEditOpen(false)} className="text-slate-400 hover:text-slate-600 transition-colors">
                 <X className="w-5 h-5" />
@@ -388,7 +388,7 @@ export default function UsersPage() {
 
             <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
               <p className="text-sm text-slate-500">
-                {t('users.editing', 'Editing')}: <strong>{editUser.email}</strong>
+                {t('users.editing')}: <strong>{editUser.email}</strong>
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -446,13 +446,13 @@ export default function UsersPage() {
                   className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
                 />
                 <label htmlFor="edit-active" className="text-sm text-slate-700 font-medium">
-                  {t('users.active_account', 'Active account')}
+                  {t('users.active_account')}
                 </label>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-500">
-                  {t('users.new_password', 'New Password (leave blank to keep current)')}
+                  {t('users.new_password')}
                 </label>
                 <input
                   type="password"
@@ -477,7 +477,7 @@ export default function UsersPage() {
                   className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 text-white text-sm font-semibold disabled:opacity-50 transition-all shadow-md"
                 >
                   {editSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {t('users.save_changes', 'Save Changes')}
+                  {t('users.save_changes')}
                 </button>
               </div>
             </form>

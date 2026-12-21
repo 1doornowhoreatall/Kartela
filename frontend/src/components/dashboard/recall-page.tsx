@@ -63,7 +63,7 @@ export default function RecallPage() {
       const res = await apiClient.get('/recall/due');
       setPatients(res.data || []);
     } catch {
-      setError(t('recall.fetch_failed', 'Ndodhi një gabim gjatë marrjes së pacientëve.'));
+      setError(t('recall.fetch_failed'));
       setPatients([]);
     } finally {
       setLoading(false);
@@ -96,7 +96,7 @@ export default function RecallPage() {
 
   async function handleSendReminders() {
     if (selected.size === 0) {
-      setError(t('recall.select_at_least', 'Ju lutemi zgjidhni të paktën një pacient.'));
+      setError(t('recall.select_at_least'));
       return;
     }
 
@@ -115,19 +115,19 @@ export default function RecallPage() {
 
       if (result.sent > 0) {
         toast.success(
-          t('recall.send_success', '{{count}} rikujtesa u dërgua me sukses.', { count: result.sent })
+          t('recall.send_success', { count: result.sent })
         );
       }
       if (result.failed > 0) {
         toast.error(
-          t('recall.send_partial', '{{count} dështuan.', { count: result.failed })
+          t('recall.send_partial', { count: result.failed })
         );
       }
 
       // Clear selection after successful send
       setSelected(new Set());
     } catch (err: any) {
-      const msg = err.response?.data?.message || t('recall.send_failed', 'Dërgimi i rikujtave dështoi.');
+      const msg = err.response?.data?.message || t('recall.send_failed');
       setError(msg);
       toast.error(msg);
     } finally {
@@ -142,21 +142,21 @@ export default function RecallPage() {
   const statCards = [
     {
       key: 'total',
-      label: t('recall.total_due', 'Pacientë për rikujtim'),
+      label: t('recall.total_due'),
       value: patients.length,
       icon: Users,
       tone: 'sky' as const,
     },
     {
       key: 'avg_days',
-      label: t('recall.avg_days', 'Mesatarja e ditëve'),
+      label: t('recall.avg_days'),
       value: avgDaysSince,
       icon: Clock,
       tone: 'amber' as const,
     },
     {
       key: 'selected',
-      label: t('recall.selected', 'Të zgjedhur'),
+      label: t('recall.selected'),
       value: selected.size,
       icon: CheckCircle,
       tone: 'emerald' as const,
@@ -166,9 +166,9 @@ export default function RecallPage() {
   return (
     <PageShell>
       <PageHeader
-        title={t('recall.title', 'Rikujtim Pacientësh')}
-        description={t('recall.subtitle', 'Pacientë që kanë kaluar afatin e kontrollit të fundit dhe duhen kujtuar.')}
-        eyebrow={t('recall.eyebrow', 'Menaxhimi i rikujtave')}
+        title={t('recall.title')}
+        description={t('recall.subtitle')}
+        eyebrow={t('recall.eyebrow')}
         actions={
           <div className="flex items-center gap-2">
             <select
@@ -176,9 +176,9 @@ export default function RecallPage() {
               onChange={(e) => setChannel(e.target.value as 'IN_APP' | 'SMS' | 'BOTH')}
               className="pro-input text-sm"
             >
-              <option value="IN_APP">{t('recall.channel_in_app', 'Njoftim në aplikacion')}</option>
-              <option value="SMS">{t('recall.channel_sms', 'SMS')}</option>
-              <option value="BOTH">{t('recall.channel_both', 'SMS + Njoftim')}</option>
+              <option value="IN_APP">{t('recall.channel_in_app')}</option>
+              <option value="SMS">{t('recall.channel_sms')}</option>
+              <option value="BOTH">{t('recall.channel_both')}</option>
             </select>
             <button
               onClick={handleSendReminders}
@@ -188,12 +188,12 @@ export default function RecallPage() {
               {sending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  {t('recall.sending', 'Duke dërguar...')}
+                  {t('recall.sending')}
                 </>
               ) : (
                 <>
                   <Send className="h-4 w-4" />
-                  {t('recall.send_reminders', 'Dërgo Rikujtaret')}
+                  {t('recall.send_reminders')}
                 </>
               )}
             </button>
@@ -225,20 +225,20 @@ export default function RecallPage() {
 
       {/* Send Result Summary */}
       {sendResult && (
-        <SectionCard title={t('recall.last_result', 'Rezultati i fundit')} icon={CheckCircle}>
+        <SectionCard title={t('recall.last_result')} icon={CheckCircle}>
           <div className="flex flex-wrap gap-4 text-sm">
             <span className="inline-flex items-center gap-1.5 text-slate-600">
               <Users className="h-4 w-4 text-sky-500" />
-              {t('recall.total_processed', 'Total: {{n}}', { n: sendResult.total })}
+              {t('recall.total_processed', { n: sendResult.total })}
             </span>
             <span className="inline-flex items-center gap-1.5 text-emerald-600">
               <CheckCircle className="h-4 w-4" />
-              {t('recall.sent_count', 'Të dërguara: {{n}}', { n: sendResult.sent })}
+              {t('recall.sent_count', { n: sendResult.sent })}
             </span>
             {sendResult.failed > 0 && (
               <span className="inline-flex items-center gap-1.5 text-red-600">
                 <AlertCircle className="h-4 w-4" />
-                {t('recall.failed_count', 'Të dështuara: {{n}}', { n: sendResult.failed })}
+                {t('recall.failed_count', { n: sendResult.failed })}
               </span>
             )}
           </div>
@@ -250,7 +250,7 @@ export default function RecallPage() {
         <div className="border-b border-slate-100 px-5 py-4 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900">
             <BellRing className="h-4 w-4 text-sky-600" />
-            {t('recall.due_list', 'Lista e pacientëve për rikujtim')}
+            {t('recall.due_list')}
           </h2>
           {patients.length > 0 && (
             <button
@@ -258,8 +258,8 @@ export default function RecallPage() {
               className="text-xs font-medium text-sky-600 hover:text-sky-700 transition"
             >
               {selected.size === patients.length
-                ? t('recall.deselect_all', 'Çzgjidh të gjithë')
-                : t('recall.select_all', 'Zgjidh të gjithë')}
+                ? t('recall.deselect_all')
+                : t('recall.select_all')}
             </button>
           )}
         </div>
@@ -271,7 +271,7 @@ export default function RecallPage() {
         ) : patients.length === 0 ? (
           <div className="flex h-40 flex-col items-center justify-center text-sm text-slate-400 gap-2">
             <CalendarCheck className="h-8 w-8 text-slate-300" />
-            {t('recall.no_patients', 'Nuk ka pacientë për rikujtim në këtë moment.')}
+            {t('recall.no_patients')}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -286,11 +286,11 @@ export default function RecallPage() {
                       className="rounded border-slate-300"
                     />
                   </th>
-                  <th className="px-5 py-3">{t('recall.col_patient', 'Pacienti')}</th>
-                  <th className="px-5 py-3">{t('recall.col_doctor', 'Doktori')}</th>
-                  <th className="px-5 py-3">{t('recall.col_last_visit', 'Vizita e fundit')}</th>
-                  <th className="px-5 py-3">{t('recall.col_days', 'Ditë nga vizita')}</th>
-                  <th className="px-5 py-3">{t('recall.col_contact', 'Kontakti')}</th>
+                  <th className="px-5 py-3">{t('recall.col_patient')}</th>
+                  <th className="px-5 py-3">{t('recall.col_doctor')}</th>
+                  <th className="px-5 py-3">{t('recall.col_last_visit')}</th>
+                  <th className="px-5 py-3">{t('recall.col_days')}</th>
+                  <th className="px-5 py-3">{t('recall.col_contact')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -324,7 +324,7 @@ export default function RecallPage() {
                           ? 'bg-amber-100 text-amber-700'
                           : 'bg-sky-100 text-sky-700'
                       }`}>
-                        {patient.days_since_last} {t('recall.days', 'ditë')}
+                        {patient.days_since_last} {t('recall.days')}
                       </span>
                     </td>
                     <td className="px-5 py-3">
@@ -357,7 +357,7 @@ export default function RecallPage() {
         {patients.length > 0 && (
           <div className="border-t border-slate-100 px-5 py-3">
             <p className="text-xs text-slate-500">
-              {t('recall.footer_info', 'Pacientët shfaqen kur kanë kaluar më shumë se {{days}} ditë nga vizita e fundit e përfunduar. Pragu mund të konfigurohet në cilësimet e tenantit.', { days: patients[0]?.recall_threshold || 90 })}
+              {t('recall.footer_info', { days: patients[0]?.recall_threshold || 90 })}
             </p>
           </div>
         )}

@@ -171,10 +171,10 @@ export default function SubscriptionPage() {
  <div>
  <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
  <CreditCard className="w-6 h-6 text-sky-500" />
- {t('subscription.title', 'Subscription')}
+ {t('subscription.title')}
  </h1>
  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
- {t('subscription.subtitle', 'Manage your clinic subscription and billing')}
+ {t('subscription.subtitle')}
  </p>
  </div>
 

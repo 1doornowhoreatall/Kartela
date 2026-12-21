@@ -257,3 +257,20 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **Key integrator correction:** the composite-FK migration draft broke the zero-drift property (Prisma cannot represent composite FKs). Rewritten as simple tenant FK + trigger — same DB-level cross-tenant rejection, no drift. This is why the fresh-DB drift gate is run every cycle.
 
 **Carried forward to cycle 5:** human review of the 97 DIFFERS i18n fallbacks + the ~12 flagged Albanian medical terms, THEN remove inline fallbacks; retire database/schema.sql tree after production converges on Prisma migrations; credential rotation + staged RLS rollout + restore drill (production access); SOAP amendment_reason/superseded_by metadata policy; medication catalog + medication-request workflow; billing refunds / price lists / balances; performance baselining (k6); PrescribeAudit composite-FK candidate (has tenant_id, no composite FK yet).
+
+---
+
+## 11. Cycle 5 Status (2026-12-21, fifth swarm — two agents hit provider quota mid-flight; lead completed their work)
+
+| Workstream | Agent | Result |
+|------------|-------|--------|
+| Medication catalog + prescription integration + prescription_audits FK | med-catalog-agent (died at final typecheck; lead verified) | Done — Medication model + module + migration 20261221700000; prescription medication_id link; safety matching extended |
+| Billing refunds / balances / aging / price list | billing2-agent (first attempt died pre-write; lead finished specs) | Done — refund MVP + balances + aging + price list; no schema change; 24/24 specs |
+| i18n inline-fallback removal | i18n-codemod-agent (died building scanner; lead built it) | Done — codemod stripped 659 fallbacks / 64 files; 2 dynamic lines restored + codemod hardened; build + strict gate green |
+| SOAP amendment metadata (trigger refinement) | soap-meta-agent | Done — metadata-only updates allowed on SIGNED; clinical content still immutable; 4/4 live trigger tests |
+| Retire legacy database/ tree | db-retire-agent | Done — schema.sql/seed.sql/migrations deleted; seed re-pointed to Prisma/TS seeder; docs updated |
+| Public booking tenant validation (SEC-09 completion) | booking-tenant-agent | Done — tenant exists+active check on all public routes; generic 404 (no leak); 45/45 booking tests |
+
+**Integration verification (lead):** backend build clean; **662/662 unit tests** (53 suites); e2e **23/23** (booking e2e mock fixed for the new tenant validation); fresh-DB **18-migration chain zero drift / zero orphans**; RLS isolation **12/12**; immutability triggers **7/7**; SOAP-metadata trigger **4/4 live**; i18n --strict exit 0; frontend production build clean.
+
+**Carried forward to cycle 6:** human review of the ~12 Albanian medical terms + the 21 remaining DIFFERS i18n fallbacks (multi-line/JSX-apostrophe lines needing an AST pass, e.g. ts-morph); credential rotation + staged RLS rollout + restore drill (production access); port demo clinical data to the TS seeder (or confirm the gap is acceptable); medication dispensing/pharmacy workflow + medication history; partial refunds + a dedicated InvoiceStatus.REFUNDED; performance baselining (k6); FHIR R4 interoperability layer; specialty templates (dentistry odontogram first); duplicate-patient detection/merge; telemedicine/imaging metadata-only honesty labeling in UI.

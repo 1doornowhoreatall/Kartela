@@ -15,17 +15,17 @@ export default function NotFound() {
           <PackageSearch className="w-8 h-8 text-slate-400" />
         </div>
         <h1 className="text-xl font-bold text-slate-900 mb-2">
-          {t('errors.not_found', 'Not Found')}
+          {t('errors.not_found')}
         </h1>
         <p className="text-sm text-slate-500 mb-6">
-          {t('errors.page_not_found', 'The page you are looking for does not exist or has been moved.')}
+          {t('errors.page_not_found')}
         </p>
         <Link
           href="/dashboard"
           className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-sm font-semibold transition-colors"
         >
           <Home className="w-4 h-4" />
-          {t('common.dashboard', 'Dashboard')}
+          {t('common.dashboard')}
         </Link>
       </div>
     </div>

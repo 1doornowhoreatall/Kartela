@@ -149,7 +149,7 @@ export default function NewPatientPage() {
         {status.saved && !status.saving && (
           <span className="inline-flex items-center gap-1 text-xs text-emerald-600">
             <CheckCircle className="h-3.5 w-3.5" />
-            {t('common.saved', 'Saved')}
+            {t('common.saved')}
           </span>
         )}
         {status.error && (
@@ -176,7 +176,7 @@ export default function NewPatientPage() {
             {t('patients.register_title')}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {t('patients.register_subtitle', 'Register a new patient in the system')}
+            {t('patients.register_subtitle')}
           </p>
         </div>
 
@@ -225,7 +225,7 @@ export default function NewPatientPage() {
               <button type="submit" disabled={creating}
                 className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition hover:from-sky-600 hover:to-teal-600 disabled:opacity-50">
                 {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : (
-                  <>{t('patients.create_continue', 'Create & Continue')}<ArrowRight className="h-4 w-4" /></>
+                  <>{t('patients.create_continue')}<ArrowRight className="h-4 w-4" /></>
                 )}
               </button>
             </div>
@@ -237,7 +237,7 @@ export default function NewPatientPage() {
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3 flex items-center gap-3">
               <CheckCircle className="h-5 w-5 text-emerald-600" />
               <p className="text-sm font-medium text-emerald-700">
-                {t('patients.created_success', 'Patient created successfully. Fill in additional details below.')}
+                {t('patients.created_success')}
               </p>
             </div>
 
@@ -247,7 +247,7 @@ export default function NewPatientPage() {
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   {t('patients.personal_details')}
                 </h3>
-                {renderSectionSaveButton('personal', t('patients.save_section', 'Save'))}
+                {renderSectionSaveButton('personal', t('patients.save_section'))}
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
@@ -278,7 +278,7 @@ export default function NewPatientPage() {
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   {t('patients.identification_contact')}
                 </h3>
-                {renderSectionSaveButton('identification', t('patients.save_section', 'Save'))}
+                {renderSectionSaveButton('identification', t('patients.save_section'))}
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="space-y-1.5">
@@ -318,7 +318,7 @@ export default function NewPatientPage() {
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   {t('patients.health_insurance')}
                 </h3>
-                {renderSectionSaveButton('insurance', t('patients.save_section', 'Save'))}
+                {renderSectionSaveButton('insurance', t('patients.save_section'))}
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
@@ -341,7 +341,7 @@ export default function NewPatientPage() {
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   {t('patients.emergency_contact')}
                 </h3>
-                {renderSectionSaveButton('emergency', t('patients.save_section', 'Save'))}
+                {renderSectionSaveButton('emergency', t('patients.save_section'))}
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
@@ -367,11 +367,11 @@ export default function NewPatientPage() {
             <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-6">
               <button type="button" onClick={() => router.push('/dashboard/patients')}
                 className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
-                {t('common.cancel', 'Done')}
+                {t('common.cancel')}
               </button>
               <button type="button" onClick={handleFinish}
                 className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-teal-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition hover:from-sky-600 hover:to-teal-600">
-                {t('patients.view_patient', 'View Patient')}<ArrowRight className="h-4 w-4" />
+                {t('patients.view_patient')}<ArrowRight className="h-4 w-4" />
               </button>
             </div>
           </div>
