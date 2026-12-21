@@ -4,14 +4,12 @@
 # Auth cookies use Domain=kartela.al (set in deploy.sh/.env), never a sibling like
 # app.kartela.al; app.kartela.al is kept only as a redirect for old links.
 #
-# TLS: Cloudflare is the public edge and currently uses Full (strict), so the
-# origin must present a certificate Cloudflare trusts. This file uses Caddy's
-# internal CA (`tls internal`) so the origin can be brought up and verified
-# immediately; Cloudflare Full (strict) will return 526 until one of:
-#   a) Cloudflare SSL/TLS mode is set to Full (origin cert not validated), or
-#   b) a Cloudflare Origin Certificate (or other publicly trusted cert) is
-#      installed and the two `tls internal` lines are replaced with
-#      `tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key`.
+# TLS: Cloudflare is the public edge and uses Full (strict), so the origin must
+# present a certificate Cloudflare trusts. Caddy obtains a publicly trusted
+# Let's Encrypt certificate via the HTTP-01 challenge. Cloudflare passes
+# /.well-known/acme-challenge/* through to the origin on port 80 (observed: the
+# challenge path reaches Caddy's 308 redirect instead of Cloudflare's catch-all
+# 301), so no Cloudflare API token / DNS edit is required.
 # Do not use Cloudflare "Flexible": that sends PHI over plaintext to the origin.
 #
 # Security headers are set per app (Next.js for the dashboard, Helmet for the
@@ -20,7 +18,6 @@
 # a restrictive Caddy header would override it).
 
 kartela.al {
-	tls internal
 	encode zstd gzip
 
 	header {
@@ -53,7 +50,6 @@ kartela.al {
 }
 
 api.kartela.al {
-	tls internal
 	encode zstd gzip
 
 	header {
@@ -77,6 +73,5 @@ api.kartela.al {
 }
 
 app.kartela.al {
-	tls internal
 	redir https://kartela.al{uri} permanent
 }
