@@ -66,6 +66,9 @@ if docker volume inspect "$UPLOADS_VOLUME" >/dev/null 2>&1; then
       rm -f "$UPLOADS_BACKUP"
     }
   [ -s "$UPLOADS_BACKUP" ] && echo "Uploads backup OK: $UPLOADS_BACKUP ($(du -h "$UPLOADS_BACKUP" | awk '{print $1}'))"
+  # The tar process runs with the container's default umask; uploads are PHI and
+  # must never be group/world readable.
+  [ -s "$UPLOADS_BACKUP" ] && chmod 600 "$UPLOADS_BACKUP" 2>/dev/null || true
 else
   echo "WARNING: uploads volume '$UPLOADS_VOLUME' not found; uploads were NOT backed up (set UPLOADS_VOLUME if the Compose project name differs)" >&2
 fi

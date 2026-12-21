@@ -19,7 +19,6 @@ MEM_THRESHOLD="${MEM_THRESHOLD:-90}"      # percent
 DISK_THRESHOLD="${DISK_THRESHOLD:-95}"    # percent
 PROJECT_DIR="${PROJECT_DIR:-/opt/kartela}"
 ENV_FILE="${ENV_FILE:-$PROJECT_DIR/.env}"
-HEALTH_URL="${HEALTH_URL:-http://localhost/api/v1/health/live}"
 ALERT_WEBHOOK="${ALERT_WEBHOOK:-}"        # optional webhook URL for alerts
 
 get_env() {
@@ -34,6 +33,10 @@ get_env() {
 if [ -z "$ALERT_WEBHOOK" ] && [ -f "$ENV_FILE" ]; then
   ALERT_WEBHOOK=$(get_env ALERT_WEBHOOK)
 fi
+
+API_DOMAIN="${API_DOMAIN:-$(get_env API_DOMAIN)}"
+API_DOMAIN="${API_DOMAIN:-api.kartela.al}"
+HEALTH_URL="${HEALTH_URL:-https://${API_DOMAIN}/api/v1/health/live}"
 
 ALERTS=""
 
@@ -89,7 +92,7 @@ if command -v docker &>/dev/null; then
 fi
 
 # ── Backend Health Check ──────────────────────────────────────────────────────
-HEALTH=$(curl -s -f -o /dev/null -w "%{http_code}" "$HEALTH_URL" 2>/dev/null || echo "000")
+HEALTH=$(curl -sk --resolve "${API_DOMAIN}:443:127.0.0.1" -f -o /dev/null -w "%{http_code}" "$HEALTH_URL" 2>/dev/null || echo "000")
 if [ "$HEALTH" != "200" ]; then
   ALERTS="${ALERTS}\nBackend health check failed (HTTP ${HEALTH})"
   send_alert "Backend health check failed (HTTP ${HEALTH})" "CRITICAL"

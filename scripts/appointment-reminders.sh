@@ -15,7 +15,6 @@ set -euo pipefail
 
 PROJECT_DIR="${PROJECT_DIR:-/opt/kartela}"
 ENV_FILE="${ENV_FILE:-$PROJECT_DIR/.env}"
-API_URL="${API_URL:-http://localhost/api/v1}"
 
 get_env() {
   local key="$1" value=""
@@ -25,6 +24,13 @@ get_env() {
   fi
   printf '%s' "$value"
 }
+
+API_DOMAIN="${API_DOMAIN:-$(get_env API_DOMAIN)}"
+API_DOMAIN="${API_DOMAIN:-api.kartela.al}"
+API_URL="${API_URL:-https://${API_DOMAIN}/api/v1}"
+# Origin is behind Cloudflare Full/Full strict. Talk to the local Caddy origin
+# directly (internal cert) so cron works even if the public edge is down.
+CURL_OPTS=(--resolve "${API_DOMAIN}:443:127.0.0.1" -k)
 
 if [ -z "${CRON_SECRET:-}" ] && [ -f "$ENV_FILE" ]; then
   CRON_SECRET=$(get_env CRON_SECRET)
@@ -40,7 +46,7 @@ ENDPOINT="${API_URL}/cron/appointment-reminders"
 
 echo "[$(date -Is)] Triggering appointment reminders..."
 
-RESPONSE=$(curl -sS -X POST "${ENDPOINT}" \
+RESPONSE=$(curl -sS "${CURL_OPTS[@]}" -X POST "${ENDPOINT}" \
   -H "Content-Type: application/json" \
   -H "X-Cron-Secret: ${CRON_SECRET}" \
   -d '{}' \
