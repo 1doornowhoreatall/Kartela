@@ -165,7 +165,7 @@ export default function DashboardPage() {
         // Trend data is optional — dashboard still works without it
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || t('dashboard.load_error', 'Failed to load dashboard data.'));
+      setError(err.response?.data?.message || t('dashboard.load_error'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -188,7 +188,7 @@ export default function DashboardPage() {
   });
 
   if (loading) {
-    return <PageLoader label={t('common.loading_statistics', 'Loading dashboard statistics...')} />;
+    return <PageLoader label={t('common.loading_statistics')} />;
   }
 
   const role = dashboardData?.role || user?.role || 'CLINIC_OWNER';
@@ -199,45 +199,45 @@ export default function DashboardPage() {
       case 'CLINIC_OWNER':
       case 'SUPER_ADMIN':
         return [
-          { icon: UserPlus, label: t('dashboard.quick_new_patient', 'New Patient'), href: '/dashboard/patients/new', color: 'bg-emerald-500' },
-          { icon: Calendar, label: t('dashboard.quick_new_appointment', 'New Appointment'), href: '/dashboard/appointments/new', color: 'bg-sky-500' },
-          { icon: Pill, label: t('dashboard.quick_prescribe', 'Prescribe'), href: '/dashboard/prescriptions/new', color: 'bg-violet-500' },
-          { icon: CreditCard, label: t('dashboard.quick_new_invoice', 'New Invoice'), href: '/dashboard/billing', color: 'bg-amber-500' },
+          { icon: UserPlus, label: t('dashboard.quick_new_patient'), href: '/dashboard/patients/new', color: 'bg-emerald-500' },
+          { icon: Calendar, label: t('dashboard.quick_new_appointment'), href: '/dashboard/appointments/new', color: 'bg-sky-500' },
+          { icon: Pill, label: t('dashboard.quick_prescribe'), href: '/dashboard/prescriptions/new', color: 'bg-violet-500' },
+          { icon: CreditCard, label: t('dashboard.quick_new_invoice'), href: '/dashboard/billing', color: 'bg-amber-500' },
         ];
       case 'DOCTOR':
         return [
-          { icon: UserPlus, label: t('dashboard.quick_new_patient', 'New Patient'), href: '/dashboard/patients/new', color: 'bg-emerald-500' },
-          { icon: FileText, label: t('dashboard.quick_new_soap', 'New SOAP Note'), href: '/dashboard/patients', color: 'bg-indigo-500' },
-          { icon: Pill, label: t('dashboard.quick_prescribe', 'New Prescription'), href: '/dashboard/prescriptions/new', color: 'bg-violet-500' },
-          { icon: Video, label: t('dashboard.quick_telemedicine', 'Telemedicine'), href: '/dashboard/telemedicine', color: 'bg-sky-500' },
+          { icon: UserPlus, label: t('dashboard.quick_new_patient'), href: '/dashboard/patients/new', color: 'bg-emerald-500' },
+          { icon: FileText, label: t('dashboard.quick_new_soap'), href: '/dashboard/patients', color: 'bg-indigo-500' },
+          { icon: Pill, label: t('dashboard.quick_prescribe'), href: '/dashboard/prescriptions/new', color: 'bg-violet-500' },
+          { icon: Video, label: t('dashboard.quick_telemedicine'), href: '/dashboard/telemedicine', color: 'bg-sky-500' },
         ];
       case 'NURSE':
         return [
-          { icon: Activity, label: t('dashboard.quick_record_vitals', 'Record Vitals'), href: '/dashboard/patients', color: 'bg-rose-500' },
-          { icon: CheckCircle2, label: t('dashboard.quick_checkin_patient', 'Check-in Patient'), href: '/dashboard/calendar', color: 'bg-teal-500' },
-          { icon: Calendar, label: t('dashboard.quick_appointments', 'View Schedule'), href: '/dashboard/calendar', color: 'bg-sky-500' },
+          { icon: Activity, label: t('dashboard.quick_record_vitals'), href: '/dashboard/patients', color: 'bg-rose-500' },
+          { icon: CheckCircle2, label: t('dashboard.quick_checkin_patient'), href: '/dashboard/calendar', color: 'bg-teal-500' },
+          { icon: Calendar, label: t('dashboard.quick_appointments'), href: '/dashboard/calendar', color: 'bg-sky-500' },
         ];
       case 'RECEPTIONIST':
         return [
-          { icon: Calendar, label: t('dashboard.quick_new_appointment', 'New Appointment'), href: '/dashboard/appointments/new', color: 'bg-sky-500' },
-          { icon: UserPlus, label: t('dashboard.quick_register_patient', 'Register Patient'), href: '/dashboard/patients/new', color: 'bg-emerald-500' },
-          { icon: CreditCard, label: t('dashboard.quick_billing', 'Billing & Payments'), href: '/dashboard/billing', color: 'bg-amber-500' },
+          { icon: Calendar, label: t('dashboard.quick_new_appointment'), href: '/dashboard/appointments/new', color: 'bg-sky-500' },
+          { icon: UserPlus, label: t('dashboard.quick_register_patient'), href: '/dashboard/patients/new', color: 'bg-emerald-500' },
+          { icon: CreditCard, label: t('dashboard.quick_billing'), href: '/dashboard/billing', color: 'bg-amber-500' },
         ];
       case 'LABORATORY_STAFF':
         return [
-          { icon: FlaskConical, label: t('dashboard.quick_pending_labs', 'Pending Labs'), href: '/dashboard/labs', color: 'bg-violet-500' },
-          { icon: FileText, label: t('dashboard.quick_update_results', 'Update Lab Results'), href: '/dashboard/labs', color: 'bg-emerald-500' },
+          { icon: FlaskConical, label: t('dashboard.quick_pending_labs'), href: '/dashboard/labs', color: 'bg-violet-500' },
+          { icon: FileText, label: t('dashboard.quick_update_results'), href: '/dashboard/labs', color: 'bg-emerald-500' },
         ];
       case 'ACCOUNTANT':
         return [
-          { icon: CreditCard, label: t('dashboard.quick_create_invoice', 'Create Invoice'), href: '/dashboard/billing', color: 'bg-amber-500' },
-          { icon: FileText, label: t('dashboard.quick_generate_report', 'Generate Report'), href: '/dashboard/reports', color: 'bg-sky-500' },
+          { icon: CreditCard, label: t('dashboard.quick_create_invoice'), href: '/dashboard/billing', color: 'bg-amber-500' },
+          { icon: FileText, label: t('dashboard.quick_generate_report'), href: '/dashboard/reports', color: 'bg-sky-500' },
         ];
       case 'PATIENT':
         return [
-          { icon: Calendar, label: t('dashboard.quick_book_appointment', 'Book Appointment'), href: '/dashboard/calendar', color: 'bg-sky-500' },
-          { icon: Pill, label: t('dashboard.quick_my_prescriptions', 'My Prescriptions'), href: '/dashboard/prescriptions', color: 'bg-violet-500' },
-          { icon: FlaskConical, label: t('dashboard.quick_my_labs', 'My Lab Results'), href: '/dashboard/labs', color: 'bg-emerald-500' },
+          { icon: Calendar, label: t('dashboard.quick_book_appointment'), href: '/dashboard/calendar', color: 'bg-sky-500' },
+          { icon: Pill, label: t('dashboard.quick_my_prescriptions'), href: '/dashboard/prescriptions', color: 'bg-violet-500' },
+          { icon: FlaskConical, label: t('dashboard.quick_my_labs'), href: '/dashboard/labs', color: 'bg-emerald-500' },
         ];
       default:
         return [];
@@ -251,37 +251,37 @@ export default function DashboardPage() {
       case 'SUPER_ADMIN':
         return [
           {
-            label: t('dashboard.patients_active', 'Active Patients'),
+            label: t('dashboard.patients_active'),
             value: data?.active_patients ?? 0,
             displayValue: (data?.active_patients ?? 0).toLocaleString(),
-            detail: t('dashboard.active_in_clinic', 'Total active records'),
+            detail: t('dashboard.active_in_clinic'),
             icon: Users,
             tone: 'bg-sky-50 text-sky-700 border-sky-200',
             color: '#0284c7',
           },
           {
-            label: t('dashboard.appointments_today', 'Appointments Today'),
+            label: t('dashboard.appointments_today'),
             value: data?.appointments_today ?? 0,
             displayValue: (data?.appointments_today ?? 0).toString(),
-            detail: t('dashboard.completed_count', 'Completed: {{count}}', { count: data?.completed_appointments_today ?? 0 }),
+            detail: t('dashboard.completed_count', { count: data?.completed_appointments_today ?? 0 }),
             icon: CalendarCheck,
             tone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
             color: '#10b981',
           },
           {
-            label: t('dashboard.open_invoices', 'Open Invoices'),
+            label: t('dashboard.open_invoices'),
             value: data?.open_invoices_amount ?? 0,
             displayValue: `Lek ${(data?.open_invoices_amount ?? 0).toLocaleString()}`,
-            detail: t('dashboard.needs_followup', 'Pending collections'),
+            detail: t('dashboard.needs_followup'),
             icon: Receipt,
             tone: 'bg-amber-50 text-amber-700 border-amber-200',
             color: '#f59e0b',
           },
           {
-            label: t('dashboard.pending_labs', 'Pending Labs'),
+            label: t('dashboard.pending_labs'),
             value: data?.pending_labs ?? 0,
             displayValue: (data?.pending_labs ?? 0).toString(),
-            detail: t('dashboard.pending', 'Awaiting test results'),
+            detail: t('dashboard.pending'),
             icon: FlaskConical,
             tone: 'bg-violet-50 text-violet-700 border-violet-200',
             color: '#8b5cf6',
@@ -290,37 +290,37 @@ export default function DashboardPage() {
       case 'DOCTOR':
         return [
           {
-            label: t('dashboard.my_appointments_today', 'My Appointments Today'),
+            label: t('dashboard.my_appointments_today'),
             value: data?.appointments_today ?? 0,
             displayValue: (data?.appointments_today ?? 0).toString(),
-            detail: t('dashboard.completed_count', 'Completed: {{count}}', { count: data?.completed_appointments_today ?? 0 }),
+            detail: t('dashboard.completed_count', { count: data?.completed_appointments_today ?? 0 }),
             icon: CalendarCheck,
             tone: 'bg-sky-50 text-sky-700 border-sky-200',
             color: '#0284c7',
           },
           {
-            label: t('dashboard.my_patients', 'My Patients'),
+            label: t('dashboard.my_patients'),
             value: data?.my_patients ?? 0,
             displayValue: (data?.my_patients ?? 0).toLocaleString(),
-            detail: t('dashboard.patients_treated', 'Unique patients treated'),
+            detail: t('dashboard.patients_treated'),
             icon: Users,
             tone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
             color: '#10b981',
           },
           {
-            label: t('dashboard.pending_soap', 'Pending SOAP Notes'),
+            label: t('dashboard.pending_soap'),
             value: data?.pending_soap_notes ?? 0,
             displayValue: (data?.pending_soap_notes ?? 0).toString(),
-            detail: t('dashboard.notes_needed', 'Needs documentation'),
+            detail: t('dashboard.notes_needed'),
             icon: FileText,
             tone: 'bg-amber-50 text-amber-700 border-amber-200',
             color: '#f59e0b',
           },
           {
-            label: t('dashboard.prescriptions_created', 'Prescriptions Created'),
+            label: t('dashboard.prescriptions_created'),
             value: data?.prescriptions_created ?? 0,
             displayValue: (data?.prescriptions_created ?? 0).toString(),
-            detail: t('dashboard.total_prescribed', 'Total prescriptions issued'),
+            detail: t('dashboard.total_prescribed'),
             icon: Pill,
             tone: 'bg-violet-50 text-violet-700 border-violet-200',
             color: '#8b5cf6',
@@ -329,28 +329,28 @@ export default function DashboardPage() {
       case 'NURSE':
         return [
           {
-            label: t('dashboard.appointments_today', 'Appointments Today'),
+            label: t('dashboard.appointments_today'),
             value: data?.appointments_today ?? 0,
             displayValue: (data?.appointments_today ?? 0).toString(),
-            detail: t('dashboard.completed_count', 'Completed: {{count}}', { count: data?.completed_appointments_today ?? 0 }),
+            detail: t('dashboard.completed_count', { count: data?.completed_appointments_today ?? 0 }),
             icon: CalendarCheck,
             tone: 'bg-sky-50 text-sky-700 border-sky-200',
             color: '#0284c7',
           },
           {
-            label: t('dashboard.vitals_pending', 'Vitals Pending'),
+            label: t('dashboard.vitals_pending'),
             value: data?.vitals_pending ?? 0,
             displayValue: (data?.vitals_pending ?? 0).toString(),
-            detail: t('dashboard.vitals_needed', 'Checked-in without vitals'),
+            detail: t('dashboard.vitals_needed'),
             icon: Activity,
             tone: 'bg-rose-50 text-rose-700 border-rose-200',
             color: '#f43f5e',
           },
           {
-            label: t('dashboard.active_queue', 'Queue Length'),
+            label: t('dashboard.active_queue'),
             value: data?.patient_queue?.length ?? 0,
             displayValue: (data?.patient_queue?.length ?? 0).toString(),
-            detail: t('dashboard.patients_waiting', 'Waiting for triage/consult'),
+            detail: t('dashboard.patients_waiting'),
             icon: Users,
             tone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
             color: '#10b981',
@@ -359,28 +359,28 @@ export default function DashboardPage() {
       case 'RECEPTIONIST':
         return [
           {
-            label: t('dashboard.appointments_today', 'Appointments Today'),
+            label: t('dashboard.appointments_today'),
             value: data?.appointments_today ?? 0,
             displayValue: (data?.appointments_today ?? 0).toString(),
-            detail: t('dashboard.completed_count', 'Completed: {{count}}', { count: data?.completed_appointments_today ?? 0 }),
+            detail: t('dashboard.completed_count', { count: data?.completed_appointments_today ?? 0 }),
             icon: CalendarCheck,
             tone: 'bg-sky-50 text-sky-700 border-sky-200',
             color: '#0284c7',
           },
           {
-            label: t('dashboard.checkins_today', 'Checked-in Today'),
+            label: t('dashboard.checkins_today'),
             value: data?.check_ins ?? 0,
             displayValue: (data?.check_ins ?? 0).toString(),
-            detail: t('dashboard.awaiting_care', 'Awaiting doctor'),
+            detail: t('dashboard.awaiting_care'),
             icon: CheckCircle2,
             tone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
             color: '#10b981',
           },
           {
-            label: t('dashboard.upcoming_schedule', 'Upcoming Schedule'),
+            label: t('dashboard.upcoming_schedule'),
             value: data?.upcoming_appointments_count ?? 0,
             displayValue: (data?.upcoming_appointments_count ?? 0).toString(),
-            detail: t('dashboard.future_bookings', 'Future appointments booked'),
+            detail: t('dashboard.future_bookings'),
             icon: Calendar,
             tone: 'bg-violet-50 text-violet-700 border-violet-200',
             color: '#8b5cf6',
@@ -389,28 +389,28 @@ export default function DashboardPage() {
       case 'LABORATORY_STAFF':
         return [
           {
-            label: t('dashboard.pending_lab_orders', 'Pending Lab Orders'),
+            label: t('dashboard.pending_lab_orders'),
             value: data?.pending_labs ?? 0,
             displayValue: (data?.pending_labs ?? 0).toString(),
-            detail: t('dashboard.ordered_and_collected', 'Ordered or Sample collected'),
+            detail: t('dashboard.ordered_and_collected'),
             icon: FlaskConical,
             tone: 'bg-sky-50 text-sky-700 border-sky-200',
             color: '#0284c7',
           },
           {
-            label: t('dashboard.processing_labs', 'Processing Labs'),
+            label: t('dashboard.processing_labs'),
             value: data?.processing_labs ?? 0,
             displayValue: (data?.processing_labs ?? 0).toString(),
-            detail: t('dashboard.running_tests', 'Currently analyzing'),
+            detail: t('dashboard.running_tests'),
             icon: Activity,
             tone: 'bg-amber-50 text-amber-700 border-amber-200',
             color: '#f59e0b',
           },
           {
-            label: t('dashboard.completed_today', 'Completed Today'),
+            label: t('dashboard.completed_today'),
             value: data?.completed_today ?? 0,
             displayValue: (data?.completed_today ?? 0).toString(),
-            detail: t('dashboard.results_released', 'Released to clinic/patient'),
+            detail: t('dashboard.results_released'),
             icon: CheckCircle2,
             tone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
             color: '#10b981',
@@ -419,37 +419,37 @@ export default function DashboardPage() {
       case 'ACCOUNTANT':
         return [
           {
-            label: t('dashboard.outstanding_balance', 'Outstanding Balance'),
+            label: t('dashboard.outstanding_balance'),
             value: data?.open_invoices_amount ?? 0,
             displayValue: `Lek ${(data?.open_invoices_amount ?? 0).toLocaleString()}`,
-            detail: t('dashboard.needs_collection', 'Invoiced amount pending'),
+            detail: t('dashboard.needs_collection'),
             icon: Receipt,
             tone: 'bg-amber-50 text-amber-700 border-amber-200',
             color: '#f59e0b',
           },
           {
-            label: t('dashboard.paid_today', 'Payments Received Today'),
+            label: t('dashboard.paid_today'),
             value: data?.paid_today_amount ?? 0,
             displayValue: `Lek ${(data?.paid_today_amount ?? 0).toLocaleString()}`,
-            detail: t('dashboard.cashflow_today', 'Total receipts today'),
+            detail: t('dashboard.cashflow_today'),
             icon: CreditCard,
             tone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
             color: '#10b981',
           },
           {
-            label: t('dashboard.monthly_revenue', 'Monthly Revenue'),
+            label: t('dashboard.monthly_revenue'),
             value: data?.monthly_revenue ?? 0,
             displayValue: `Lek ${(data?.monthly_revenue ?? 0).toLocaleString()}`,
-            detail: t('dashboard.revenue_this_month', 'Month-to-date total'),
+            detail: t('dashboard.revenue_this_month'),
             icon: TrendingUp,
             tone: 'bg-sky-50 text-sky-700 border-sky-200',
             color: '#0284c7',
           },
           {
-            label: t('dashboard.overdue_invoices', 'Overdue Invoices'),
+            label: t('dashboard.overdue_invoices'),
             value: data?.overdue_invoices_count ?? 0,
             displayValue: (data?.overdue_invoices_count ?? 0).toString(),
-            detail: t('dashboard.past_due_date', 'Invoices past due date'),
+            detail: t('dashboard.past_due_date'),
             icon: AlertCircle,
             tone: 'bg-rose-50 text-rose-700 border-rose-200',
             color: '#f43f5e',
@@ -458,28 +458,28 @@ export default function DashboardPage() {
       case 'PATIENT':
         return [
           {
-            label: t('dashboard.upcoming_appointments', 'Upcoming Appointments'),
+            label: t('dashboard.upcoming_appointments'),
             value: data?.upcoming_appointments_count ?? 0,
             displayValue: (data?.upcoming_appointments_count ?? 0).toString(),
-            detail: t('dashboard.scheduled_visits', 'My upcoming clinic visits'),
+            detail: t('dashboard.scheduled_visits'),
             icon: CalendarCheck,
             tone: 'bg-sky-50 text-sky-700 border-sky-200',
             color: '#0284c7',
           },
           {
-            label: t('dashboard.my_active_prescriptions', 'Active Prescriptions'),
+            label: t('dashboard.my_active_prescriptions'),
             value: data?.active_prescriptions_count ?? 0,
             displayValue: (data?.active_prescriptions_count ?? 0).toString(),
-            detail: t('dashboard.medication_plans', 'Current medications'),
+            detail: t('dashboard.medication_plans'),
             icon: Pill,
             tone: 'bg-violet-50 text-violet-700 border-violet-200',
             color: '#8b5cf6',
           },
           {
-            label: t('dashboard.completed_labs', 'My Lab Results'),
+            label: t('dashboard.completed_labs'),
             value: data?.completed_labs_count ?? 0,
             displayValue: (data?.completed_labs_count ?? 0).toString(),
-            detail: t('dashboard.my_tests', 'Completed laboratory reports'),
+            detail: t('dashboard.my_tests'),
             icon: FlaskConical,
             tone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
             color: '#10b981',
@@ -503,7 +503,7 @@ export default function DashboardPage() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
-            {t('dashboard.welcome', 'Welcome')}, {honorific}{displayName || t('dashboard.team_member', 'Team member')}
+            {t('dashboard.welcome')}, {honorific}{displayName || t('dashboard.team_member')}
           </h1>
           <p className="mt-1 text-sm capitalize text-slate-500 dark:text-slate-400">{today}</p>
         </div>
@@ -515,7 +515,7 @@ export default function DashboardPage() {
             className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:border-sky-300 hover:text-sky-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-sky-600"
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-            {refreshing ? t('common.refreshing', 'Refreshing...') : t('common.refresh', 'Refresh')}
+            {refreshing ? t('common.refreshing') : t('common.refresh')}
           </button>
         </div>
       </div>
@@ -530,7 +530,7 @@ export default function DashboardPage() {
             onClick={() => loadDashboardData('refresh')}
             className="inline-flex min-h-10 items-center justify-center rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700"
           >
-            {t('common.retry', 'Retry')}
+            {t('common.retry')}
           </button>
         </div>
       )}
@@ -540,8 +540,8 @@ export default function DashboardPage() {
         <section className="rounded-[1.5rem] border border-slate-200/70 bg-white/95 p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
           <div className="mb-5 flex items-center justify-between gap-4">
             <div>
-              <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">{t('dashboard.quick_actions', 'Quick Actions')}</h2>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.quick_actions_desc', 'High-frequency tasks for your current role.')}</p>
+              <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">{t('dashboard.quick_actions')}</h2>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.quick_actions_desc')}</p>
             </div>
             <span className={`hidden rounded-full border px-3 py-1 text-xs font-bold sm:inline-flex ${roleTone.badge}`}>{roleTitle}</span>
           </div>
@@ -600,17 +600,17 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between border-b border-slate-200/70 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/40">
                 <div>
                   <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">
-                    {t('dashboard.appointments_list', "Today's Appointments")}
+                    {t('dashboard.appointments_list')}
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    {t('dashboard.clinic_queue_subtitle', 'Patients scheduled for today')}
+                    {t('dashboard.clinic_queue_subtitle')}
                   </p>
                 </div>
                 <button
                   onClick={() => router.push('/dashboard/calendar')}
                   className="inline-flex min-h-10 items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-3 text-xs font-bold text-sky-700 transition hover:bg-sky-100 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200"
                 >
-                  {t('dashboard.view_all', 'View Calendar')} <ArrowRight className="h-3 w-3" />
+                  {t('dashboard.view_all')} <ArrowRight className="h-3 w-3" />
                 </button>
               </div>
 
@@ -619,10 +619,10 @@ export default function DashboardPage() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-slate-50/80 dark:bg-slate-950/60">
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.time', 'Time')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.patient', 'Patient')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.reason', 'Reason')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.status_lbl', 'Status')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.time')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.patient')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.reason')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.status_lbl')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -652,7 +652,7 @@ export default function DashboardPage() {
                                 <span className="font-medium text-slate-900 dark:text-white">{appt.patient?.full_name}</span>
                               </div>
                             </td>
-                            <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{appt.reason || t('dashboard.default_reason', 'Routine Checkup')}</td>
+                            <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{appt.reason || t('dashboard.default_reason')}</td>
                             <td className="px-6 py-4">
                               <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${STATUS_STYLES[appt.status] || STATUS_STYLES.BOOKED}`}>
                                 {String(t(`status.${appt.status}`, { defaultValue: appt.status }))}
@@ -668,8 +668,8 @@ export default function DashboardPage() {
                     <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-400">
                       <CalendarCheck className="h-6 w-6" />
                     </div>
-                    <p className="text-sm font-medium text-slate-900 dark:text-white">{t('dashboard.no_appointments', 'No appointments scheduled')}</p>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.no_appointments_desc', 'There are no appointments today.')}</p>
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">{t('dashboard.no_appointments')}</p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.no_appointments_desc')}</p>
                   </div>
                 )}
               </div>
@@ -682,10 +682,10 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between border-b border-slate-200/70 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/40">
                 <div>
                   <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">
-                    {t('dashboard.patient_queue', 'Triage & Patient Queue')}
+                    {t('dashboard.patient_queue')}
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    {t('dashboard.nurse_queue_subtitle', 'Checked-in patients waiting for care')}
+                    {t('dashboard.nurse_queue_subtitle')}
                   </p>
                 </div>
               </div>
@@ -695,11 +695,11 @@ export default function DashboardPage() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-slate-50/80 dark:bg-slate-950/60">
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.time', 'Time')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.patient', 'Patient')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.doctor', 'Assigned Doctor')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.status_lbl', 'Status')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.action', 'Action')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.time')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.patient')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.doctor')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.status_lbl')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.action')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -727,7 +727,7 @@ export default function DashboardPage() {
                                 onClick={() => router.push(`/dashboard/patients/${patientId}`)}
                                 className="inline-flex min-h-9 items-center rounded-full bg-sky-50 px-3 text-xs font-bold text-sky-700 hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-200"
                               >
-                                {t('dashboard.triage', 'Record Vitals')}
+                                {t('dashboard.triage')}
                               </button>
                             </td>
                           </tr>
@@ -738,8 +738,8 @@ export default function DashboardPage() {
                 ) : (
                   <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
                     <CheckCircle2 className="h-10 w-10 text-emerald-400 mb-3" />
-                    <p className="text-sm font-medium text-slate-900 dark:text-white">{t('dashboard.queue_empty', 'Queue is empty')}</p>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.queue_empty_desc', 'All checked-in patients have been seen.')}</p>
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">{t('dashboard.queue_empty')}</p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.queue_empty_desc')}</p>
                   </div>
                 )}
               </div>
@@ -752,10 +752,10 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between border-b border-slate-200/70 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/40">
                 <div>
                   <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">
-                    {t('dashboard.lab_orders_queue', 'Pending Lab Orders')}
+                    {t('dashboard.lab_orders_queue')}
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    {t('dashboard.lab_queue_subtitle', 'Samples waiting to be processed')}
+                    {t('dashboard.lab_queue_subtitle')}
                   </p>
                 </div>
               </div>
@@ -765,11 +765,11 @@ export default function DashboardPage() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-slate-50/80 dark:bg-slate-950/60">
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.date', 'Ordered Date')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.patient', 'Patient')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.ordered_by', 'Doctor')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.status_lbl', 'Status')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.action', 'Action')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.date')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.patient')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.ordered_by')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.status_lbl')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.action')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -788,7 +788,7 @@ export default function DashboardPage() {
                               onClick={() => router.push(`/dashboard/labs`)}
                               className="inline-flex min-h-9 items-center rounded-full bg-sky-50 px-3 text-xs font-bold text-sky-700 hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-200"
                             >
-                              {t('dashboard.update_results', 'Upload Results')}
+                              {t('dashboard.update_results')}
                             </button>
                           </td>
                         </tr>
@@ -798,8 +798,8 @@ export default function DashboardPage() {
                 ) : (
                   <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
                     <CheckCircle2 className="h-10 w-10 text-emerald-400 mb-3" />
-                    <p className="text-sm font-medium text-slate-900 dark:text-white">{t('dashboard.no_labs', 'No lab orders')}</p>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.no_labs_desc', 'There are no pending lab tests.')}</p>
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">{t('dashboard.no_labs')}</p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.no_labs_desc')}</p>
                   </div>
                 )}
               </div>
@@ -812,10 +812,10 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between border-b border-slate-200/70 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/40">
                 <div>
                   <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">
-                    {t('dashboard.recent_invoices', 'Recent Invoices')}
+                    {t('dashboard.recent_invoices')}
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    {t('dashboard.accountant_invoices_subtitle', 'Latest financial statements generated')}
+                    {t('dashboard.accountant_invoices_subtitle')}
                   </p>
                 </div>
               </div>
@@ -825,10 +825,10 @@ export default function DashboardPage() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-slate-50/80 dark:bg-slate-950/60">
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.date', 'Issued Date')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.patient', 'Patient')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.amount', 'Amount')}</th>
-                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.status_lbl', 'Status')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.date')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.patient')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.amount')}</th>
+                        <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">{t('dashboard.status_lbl')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -855,7 +855,7 @@ export default function DashboardPage() {
                 ) : (
                   <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
                     <Receipt className="h-10 w-10 text-slate-300 mb-3" />
-                    <p className="text-sm font-medium text-slate-900 dark:text-white">{t('dashboard.no_invoices', 'No invoices created')}</p>
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">{t('dashboard.no_invoices')}</p>
                   </div>
                 )}
               </div>
@@ -868,7 +868,7 @@ export default function DashboardPage() {
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
                   <Calendar className="h-5 w-5 text-sky-500" />
-                  {t('dashboard.my_upcoming_appointments', 'My Upcoming Appointments')}
+                  {t('dashboard.my_upcoming_appointments')}
                 </h3>
                 <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl bg-slate-50 dark:bg-slate-900 overflow-hidden">
                   {dashboardData?.my_upcoming_appointments?.length > 0 ? (
@@ -887,7 +887,7 @@ export default function DashboardPage() {
                       </div>
                     ))
                   ) : (
-                    <p className="p-4 text-xs text-slate-500 dark:text-slate-400 text-center">{t('dashboard.no_upcoming_appts', 'No upcoming appointments scheduled')}</p>
+                    <p className="p-4 text-xs text-slate-500 dark:text-slate-400 text-center">{t('dashboard.no_upcoming_appts')}</p>
                   )}
                 </div>
               </div>
@@ -895,7 +895,7 @@ export default function DashboardPage() {
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
                   <Pill className="h-5 w-5 text-violet-500" />
-                  {t('dashboard.my_prescriptions', 'My Prescriptions')}
+                  {t('dashboard.my_prescriptions')}
                 </h3>
                 <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl bg-slate-50 dark:bg-slate-900 overflow-hidden">
                   {dashboardData?.my_prescriptions?.length > 0 ? (
@@ -911,13 +911,13 @@ export default function DashboardPage() {
                             onClick={() => router.push(`/dashboard/prescriptions`)}
                             className="mt-1 inline-flex min-h-9 items-center rounded-full bg-violet-50 px-3 text-xs font-bold text-violet-700 hover:bg-violet-100 dark:bg-violet-500/10 dark:text-violet-200"
                           >
-                            {t('dashboard.view_prescription', 'View Prescription')} &rarr;
+                            {t('dashboard.view_prescription')} &rarr;
                           </button>
                         </div>
                       </div>
                     ))
                   ) : (
-                    <p className="p-4 text-xs text-slate-500 dark:text-slate-400 text-center">{t('dashboard.no_prescriptions', 'No active prescription records')}</p>
+                    <p className="p-4 text-xs text-slate-500 dark:text-slate-400 text-center">{t('dashboard.no_prescriptions')}</p>
                   )}
                 </div>
               </div>
@@ -925,7 +925,7 @@ export default function DashboardPage() {
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
                   <FlaskConical className="h-5 w-5 text-emerald-500" />
-                  {t('dashboard.my_lab_results', 'My Lab Results')}
+                  {t('dashboard.my_lab_results')}
                 </h3>
                 <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl bg-slate-50 dark:bg-slate-900 overflow-hidden">
                   {dashboardData?.my_lab_results?.length > 0 ? (
@@ -944,7 +944,7 @@ export default function DashboardPage() {
                       </div>
                     ))
                   ) : (
-                    <p className="p-4 text-xs text-slate-500 dark:text-slate-400 text-center">{t('dashboard.no_labs_results', 'No lab test history available')}</p>
+                    <p className="p-4 text-xs text-slate-500 dark:text-slate-400 text-center">{t('dashboard.no_labs_results')}</p>
                   )}
                 </div>
               </div>
@@ -958,8 +958,8 @@ export default function DashboardPage() {
             <section className="overflow-hidden rounded-[1.5rem] border border-slate-200/70 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-center justify-between border-b border-slate-200/70 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/40">
                 <div>
-                  <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">{t('dashboard.priority_queue', 'Priority Queue')}</h2>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.priority_queue_desc', 'Important items that need attention.')}</p>
+                  <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">{t('dashboard.priority_queue')}</h2>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.priority_queue_desc')}</p>
                 </div>
                 <span className={`rounded-full border px-3 py-1 text-xs font-black ${priorityItems.length ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200' : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200'}`}>
                   {priorityItems.length}
@@ -993,8 +993,8 @@ export default function DashboardPage() {
                 ) : (
                   <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
                     <CheckCircle2 className="mb-3 h-9 w-9 text-emerald-400" />
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">{t('dashboard.priority_empty', 'No urgent items')}</p>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.priority_empty_desc', 'Your current queue is clear.')}</p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">{t('dashboard.priority_empty')}</p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('dashboard.priority_empty_desc')}</p>
                   </div>
                 )}
               </div>
@@ -1002,12 +1002,12 @@ export default function DashboardPage() {
 
             <section className="rounded-[1.5rem] border border-slate-200/70 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-center justify-between border-b border-slate-200/70 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/40">
-                <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">{t('dashboard.recent_activity', 'Recent Activity')}</h2>
+                <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">{t('dashboard.recent_activity')}</h2>
                 <button
                   onClick={() => router.push('/dashboard/audit')}
                   className="inline-flex min-h-9 items-center rounded-full border border-sky-200 bg-sky-50 px-3 text-xs font-bold text-sky-700 hover:bg-sky-100 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200"
                 >
-                  {t('dashboard.view_all', 'View All')}
+                  {t('dashboard.view_all')}
                 </button>
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1033,7 +1033,7 @@ export default function DashboardPage() {
                 ) : (
                   <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
                     <Activity className="h-8 w-8 text-slate-300 mb-3" />
-                    <p className="text-sm text-slate-500 dark:text-slate-400">{t('dashboard.no_activity', 'No recent logs.')}</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{t('dashboard.no_activity')}</p>
                   </div>
                 )}
               </div>
@@ -1042,9 +1042,9 @@ export default function DashboardPage() {
         ) : (
           <section className="flex flex-col items-center justify-center rounded-[1.5rem] border border-slate-200/70 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <Stethoscope className="h-12 w-12 text-sky-500/80 mb-3 animate-pulse" />
-            <h3 className="font-bold text-slate-800 text-lg">{t('dashboard.patient_help_title', 'Your Health Record')}</h3>
+            <h3 className="font-bold text-slate-800 text-lg">{t('dashboard.patient_help_title')}</h3>
             <p className="text-slate-500 dark:text-slate-400 text-xs mt-2 max-w-xs">
-              {t('dashboard.patient_help_desc', 'Use this portal to review your appointments, prescriptions, and lab tests. For emergencies, please call emergency services directly.')}
+              {t('dashboard.patient_help_desc')}
             </p>
           </section>
         )}
@@ -1055,8 +1055,8 @@ export default function DashboardPage() {
         <section className="rounded-[1.5rem] border border-slate-200/70 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">{t('dashboard.analytics_overview', 'Performance Analytics')}</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('dashboard.analytics_subtitle', 'Visual breakdown of metrics and activities')}</p>
+              <h2 className="text-sm font-black uppercase tracking-[0.14em] text-slate-900 dark:text-white">{t('dashboard.analytics_overview')}</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t('dashboard.analytics_subtitle')}</p>
             </div>
           </div>
           <div className="min-h-[420px]">
@@ -1070,16 +1070,16 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {trendData.appointments && trendData.appointments.length > 0 && (
             <TrendChart
-              title={t('dashboard.appointments_trend', 'Appointments Trend')}
-              subtitle={t('dashboard.last_30_days', 'Last 30 days')}
+              title={t('dashboard.appointments_trend')}
+              subtitle={t('dashboard.last_30_days')}
               data={trendData.appointments}
               color="#0ea5e9"
             />
           )}
           {trendData.revenue && trendData.revenue.length > 0 && (
             <TrendChart
-              title={t('dashboard.revenue_trend', 'Revenue Trend')}
-              subtitle={t('dashboard.last_30_days', 'Last 30 days')}
+              title={t('dashboard.revenue_trend')}
+              subtitle={t('dashboard.last_30_days')}
               data={trendData.revenue}
               color="#10b981"
               formatValue={(v) => `Lek ${v.toLocaleString()}`}
@@ -1087,8 +1087,8 @@ export default function DashboardPage() {
           )}
           {trendData.new_patients && trendData.new_patients.length > 0 && (
             <TrendChart
-              title={t('dashboard.new_patients_trend', 'New Patients')}
-              subtitle={t('dashboard.last_30_days', 'Last 30 days')}
+              title={t('dashboard.new_patients_trend')}
+              subtitle={t('dashboard.last_30_days')}
               data={trendData.new_patients}
               color="#8b5cf6"
             />

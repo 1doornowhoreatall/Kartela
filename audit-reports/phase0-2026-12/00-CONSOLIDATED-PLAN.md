@@ -274,3 +274,22 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **Integration verification (lead):** backend build clean; **662/662 unit tests** (53 suites); e2e **23/23** (booking e2e mock fixed for the new tenant validation); fresh-DB **18-migration chain zero drift / zero orphans**; RLS isolation **12/12**; immutability triggers **7/7**; SOAP-metadata trigger **4/4 live**; i18n --strict exit 0; frontend production build clean.
 
 **Carried forward to cycle 6:** human review of the ~12 Albanian medical terms + the 21 remaining DIFFERS i18n fallbacks (multi-line/JSX-apostrophe lines needing an AST pass, e.g. ts-morph); credential rotation + staged RLS rollout + restore drill (production access); port demo clinical data to the TS seeder (or confirm the gap is acceptable); medication dispensing/pharmacy workflow + medication history; partial refunds + a dedicated InvoiceStatus.REFUNDED; performance baselining (k6); FHIR R4 interoperability layer; specialty templates (dentistry odontogram first); duplicate-patient detection/merge; telemedicine/imaging metadata-only honesty labeling in UI.
+
+---
+
+## 12. Cycle 6 Status (2026-12-21, sixth swarm — provider quota failures throughout; lead completed FHIR + refunds + perf + honesty labeling directly)
+
+| Workstream | Agent | Result |
+|------------|-------|--------|
+| FHIR R4 read-only layer | lead (fhir + fhir2 agents died pre-implementation) | Done — 8 resources (Patient/Practitioner/Organization/Appointment/Encounter/Condition/AllergyIntolerance/Observation), pure mappers, CapabilityStatement, raw FHIR via @RawResponse(); 21 mapper + 8 service tests |
+| Partial refunds (billing) | lead (agent died pre-write) | Done — optional amount, capped by prior refunds, no schema change; billing 28/28 |
+| i18n AST fallback cleanup | i18n-ast-agent | Done — ts-morph codemod removed 139 more fallbacks (141 -> 2 dynamic kept); build + strict green |
+| Demo clinical seeder | seeder2-agent | Done — seed-demo-clinical.ts wired into npm run seed; verified vs throwaway PG16 (idempotent) |
+| Performance baseline | lead (perf agent died post-recon) | Done — k6 + Node smoke scripts + runner; health baseline 15,639 req, p99 8.0 ms; docs/PERFORMANCE_BASELINE.md |
+| Honesty labeling | lead | Done — /integrations/status telemedicine metadata-only label |
+
+**Integration verification (lead):** backend build clean; **695/695 unit tests** (55 suites); e2e **23/23**; fresh-DB **18-migration chain zero drift**; frontend production build clean; i18n --strict exit 0; fallback checker exit 0 (2 dynamic kept).
+
+**Provider note:** the subagent provider hit quota/PI_AI_ERROR failures on most cycle-6 launches (fhir, fhir2, seeder, perf, refunds agents all died mid-task). The lead completed the orphaned workstreams directly; seeder2 and i18n-ast completed independently.
+
+**Carried forward to cycle 7:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); medication dispensing/pharmacy workflow + medication history; a dedicated InvoiceStatus.REFUNDED (schema cycle); FHIR write operations + remaining resources (MedicationRequest, ServiceRequest, DiagnosticReport, DocumentReference); authenticated perf baseline (needs working seeded login — k6 path); specialty templates (dentistry odontogram first); duplicate-patient detection/merge; composite tenant FKs for PrescriptionAudit; retire database/ references in remaining docs.

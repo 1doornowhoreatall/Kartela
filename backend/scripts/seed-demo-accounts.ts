@@ -10,6 +10,7 @@ import { Pool } from 'pg';
 import * as bcrypt from 'bcrypt';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
+import { seedClinicalData, printCounts } from './seed-demo-clinical';
 
 const TENANT_ID = 'c11eb4cd-9f76-4d2a-8d1c-dfdf42b0a123';
 const DEMO_PASSWORD = 'Password123!';
@@ -174,6 +175,11 @@ async function main() {
   }
 
   console.log(`\nAll demo accounts use password: ${DEMO_PASSWORD}`);
+
+  // Seed synthetic clinical data for the demo tenant (must run after tenant + users exist).
+  const clinicalCounts = await seedClinicalData(prisma);
+  printCounts(clinicalCounts);
+
   await prisma.$disconnect();
   await pool.end();
 }

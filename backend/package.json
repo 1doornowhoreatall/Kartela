@@ -20,6 +20,7 @@
     "prisma:migrate": "prisma migrate dev --schema=../prisma/schema.prisma",
     "prisma:studio": "prisma studio --schema=../prisma/schema.prisma",
     "seed": "ts-node --project tsconfig.seed.json scripts/seed-demo-accounts.ts",
+    "seed:clinical": "ts-node --project tsconfig.seed.json scripts/seed-demo-clinical.ts",
     "seed:prod": "node dist/scripts/seed-demo-accounts.js",
     "install-dev": "npm install"
   },

@@ -3,6 +3,27 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 6)
+
+### Interoperability
+- **FHIR R4 read-only layer:** new `fhir` module — `GET /fhir/metadata` (CapabilityStatement), `GET /fhir/:ResourceType` (searchset Bundle), `GET /fhir/:ResourceType/:id` (read). Implements Patient, Practitioner, Organization, Appointment, Encounter, Condition, AllergyIntolerance, and Observation (LOINC-coded vital signs) via pure, unit-tested mappers. Tenant-scoped + staff-role-guarded; emits raw `application/fhir+json` through a new backward-compatible `@RawResponse()` opt-out of the response envelope. Read-only; write operations and the remaining resources (MedicationRequest, ServiceRequest, DiagnosticReport, DocumentReference) are documented follow-ups.
+
+### Billing
+- **Partial refunds:** `POST /billing/invoices/:id/refund` now accepts an optional `amount`. Partial refunds book a negative payment and leave the invoice PAID (outstanding drops automatically); full refunds keep the CANCELLED terminal state. The refundable balance is capped by prior refunds so an invoice can never be over-refunded. No schema change.
+
+### Internationalization
+- **AST-based fallback removal (completion of cycle 5):** a ts-morph codemod (`scripts/codemod-strip-fallbacks-ast.mjs`) removed the remaining **139 static inline fallbacks** (mostly multi-line / JSX-apostrophe lines the line-based pass couldn't parse safely). Inline-fallback calls are now **2** (both dynamic `defaultValue` expressions, deliberately kept). Frontend build + `check-i18n --strict` green.
+
+### Demo data & performance
+- **Clinical demo seeder:** `backend/scripts/seed-demo-clinical.ts` (wired into `npm run seed`) populates a realistic synthetic clinic — 10 patients, 14 appointments, SOAP notes (3 signed), diagnoses, prescriptions (2 finalized), lab orders/results (validated), vitals, allergies, invoices/payments — idempotently and tenant-scoped. Verified against a throwaway PostgreSQL 16.
+- **Performance baseline:** `tests/perf/baseline.js` (k6) + `tests/perf/smoke-load.mjs` (dependency-free) + `scripts/perf-baseline.sh` (local throwaway stack). First measured baseline (health endpoint, 3 VUs): **15,639 requests, p50/p95/p99 = 1.6 / 3.7 / 8.0 ms**. `docs/PERFORMANCE_BASELINE.md` documents methodology + re-run.
+
+### Honesty labeling
+- `GET /integrations/status` now reports **telemedicine** explicitly as metadata-only (session + room-token records; no video/media provider connected).
+
+### Verification (cycle 6)
+- Backend build clean; **695/695 unit tests** (55 suites); e2e **23/23**; fresh-DB **18-migration chain zero drift**; frontend production build clean; i18n `--strict` exit 0; fallback checker exit 0 (2 dynamic kept).
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 5)
 
 ### Clinical / product

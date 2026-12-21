@@ -16,6 +16,7 @@ import { LabModule } from './modules/lab/lab.module.js';
 import { TenantModule } from './modules/tenant/tenant.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
+import { FhirModule } from './modules/fhir/fhir.module.js';
 import { IntegrationsModule } from './modules/integrations/integrations.module.js';
 import { SubscriptionModule } from './modules/subscription/subscription.module.js';
 import { WebhookModule } from './modules/webhook/webhook.module.js';
@@ -75,6 +76,7 @@ import configuration from './config/configuration.js';
     TenantModule,
     HealthModule,
     ReportsModule,
+    FhirModule,
     IntegrationsModule,
     SubscriptionModule,
     WebhookModule,

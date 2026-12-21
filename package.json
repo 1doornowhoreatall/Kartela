@@ -16,6 +16,7 @@
     "prisma:migrate": "npm run prisma:migrate --prefix backend",
     "db:seed": "npm run seed --prefix backend",
     "seed": "npm run seed --prefix backend",
+    "seed:clinical": "npm run seed:clinical --prefix backend",
     "deploy": "bash deploy.sh",
     "ci:backend": "npm ci --prefix backend && ln -sfn backend/node_modules node_modules && npm run prisma:generate --prefix backend && npm run build --prefix backend",
     "ci:frontend": "npm ci --prefix frontend && npm run build --prefix frontend",
