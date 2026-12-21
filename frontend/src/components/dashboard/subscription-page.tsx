@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import apiClient from '@/lib/api-client';
 import { toast } from '@/store/use-toast-store';
+import Link from 'next/link';
 import { CreditCard, CheckCircle, AlertCircle, Loader2, Calendar, Users, HardDrive, Sparkles, Zap, Crown, Building, FileText, TrendingUp } from 'lucide-react';
 
 const FEATURE_ICONS: Record<string, any> = {
@@ -173,9 +174,18 @@ export default function SubscriptionPage() {
  <CreditCard className="w-6 h-6 text-sky-500" />
  {t('subscription.title')}
  </h1>
- <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
- {t('subscription.subtitle')}
- </p>
+  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+  {t('subscription.subtitle')}
+  </p>
+  <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs leading-relaxed text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+    <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+    <span>
+      {t('subscription.self_serve_note')}{' '}
+      <Link href="/contact?inquiry=sales" className="font-semibold underline underline-offset-2">
+        {t('landing.nav_contact')}
+      </Link>
+    </span>
+  </div>
  </div>
 
  {/* Current Subscription */}
@@ -240,19 +250,17 @@ export default function SubscriptionPage() {
  </div>
  </div>
 
- {subscription.status === 'TRIAL' && (
- <div className="mt-6 pt-4 border-t border-slate-100 ">
- <button
- onClick={handlePayment}
- disabled={processing}
- className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-sky-500 to-teal-500 hover:from-indigo-500 hover:to-emerald-500 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-500 transition-all disabled:opacity-50"
- >
- {processing && <Loader2 className="w-4 h-4 animate-spin" />}
- <CreditCard className="w-4 h-4" />
- {t('subscription.pay_now')}
- </button>
- </div>
- )}
+  {subscription.status === 'TRIAL' && (
+  <div className="mt-6 pt-4 border-t border-slate-100 ">
+  <Link
+  href="/contact?inquiry=sales"
+  className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-sky-500 to-teal-500 hover:from-indigo-500 hover:to-emerald-500 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-500 transition-all"
+  >
+  <CreditCard className="w-4 h-4" />
+  {t('subscription.pay_now')}
+  </Link>
+  </div>
+  )}
  </div>
  )}
 
@@ -324,13 +332,13 @@ export default function SubscriptionPage() {
  interval === 'yearly' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'
  }`}
  >
- {t('subscription.yearly')} <span className="text-xs text-emerald-500 font-bold">-20%</span>
+  {t('subscription.yearly')} <span className="text-xs text-emerald-500 font-bold">{t('subscription.yearly_save')}</span>
  </button>
  </div>
  </div>
 
  {/* Plans Grid */}
- <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
  {plans.map((plan) => {
  const isCurrent = subscription?.plan_id === plan.id;
  const price = interval === 'yearly' ? plan.price_yearly : plan.price_monthly;
@@ -398,22 +406,14 @@ export default function SubscriptionPage() {
  })}
  </div>
 
- {!isCurrent && (
- <button
- onClick={() => handleSubscribe(plan.id)}
- disabled={processing}
- className="w-full py-2.5 rounded-xl border border-indigo-500 text-sky-600 text-sm font-semibold hover:bg-sky-500 transition-colors disabled:opacity-50"
- >
- {processing && selectedPlan === plan.id ? (
- <span className="flex items-center justify-center gap-2">
- <Loader2 className="w-4 h-4 animate-spin" />
- {t('subscription.processing')}
- </span>
- ) : (
- t('subscription.subscribe')
- )}
- </button>
- )}
+  {!isCurrent && (
+  <Link
+  href={`/contact?inquiry=sales&plan=${encodeURIComponent(plan.name.toLowerCase())}`}
+  className="block w-full text-center py-2.5 rounded-xl border border-indigo-500 text-sky-600 text-sm font-semibold hover:bg-sky-500 hover:text-white transition-colors"
+  >
+  {t('subscription.subscribe')}
+  </Link>
+  )}
  </div>
  );
  })}

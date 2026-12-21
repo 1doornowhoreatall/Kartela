@@ -6,6 +6,7 @@ import { AdminService } from './admin.service.js';
 import { PlatformAdminGuard } from './guards/platform-admin.guard.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ConfigService } from '@nestjs/config';
+import { ContactModule } from '../contact/contact.module.js';
 
 const adminSecret = process.env.ADMIN_JWT_SECRET;
 if (!adminSecret) {
@@ -14,6 +15,7 @@ if (!adminSecret) {
 
 @Module({
   imports: [
+    ContactModule,
     JwtModule.register({
       secret: adminSecret,
       signOptions: { expiresIn: '30m' },

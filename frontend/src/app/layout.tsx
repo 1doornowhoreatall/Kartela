@@ -9,70 +9,61 @@ const BASE_URL = 'https://kartela.al';
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
 
-  // ── Primary Meta ──────────────────────────────────────────────────────
   title: {
-    template: '%s | Kartela EMR — Platforma Mjekësore Shqiptare',
-    default: 'Kartela EMR — Platforma Kombëtare Shëndetësore e Shqipërisë',
+    template: '%s | Kartela EMR',
+    default: 'Kartela EMR — Clinic software for Albania',
   },
   description:
-    'Platforma SaaS e Regjistrave Elektronike Mjekësore për klinikat shqiptare. Menaxhoni pacientët, shënimet SOAP, recetat, faturimin dhe pajtueshmërinë me Fiskalizimin — të gjitha në një zgjidhje të sigurt cloud.',
+    'Patient records, appointments, prescriptions and billing for Albanian clinics. Free plan available. Honest pricing and a clear roadmap — no fake certifications or 14-day trial.',
   keywords: [
     'EMR Shqipëri', 'regjistra mjekësore elektronike', 'software klinike',
-    'menaxhim pacientësh', 'recetë elektronike Shqipëri', 'Fiskalizimi',
-    'faturim klinike', 'SaaS shëndetësi', 'platformë mjekësore',
-    'klinika Tiranë', 'GDPR shëndetësi', 'telemedicinë Shqipëri',
-    'regjistra elektronike mjekësore', 'EMR software Albania',
+    'menaxhim pacientësh', 'receta elektronike', 'faturim klinike',
+    'menaxhim klinike', 'EMR software Albania', 'clinic software Albania',
     'electronic health records Albania', 'practice management Albania',
   ],
   authors: [{ name: 'Kartela.al', url: BASE_URL }],
   creator: 'Kartela.al',
   publisher: 'Kartela.al',
 
-  // ── Geo Tags ──────────────────────────────────────────────────────────
   alternates: {
     canonical: BASE_URL,
     languages: {
       'sq': BASE_URL,
       'sq-AL': BASE_URL,
-      'en': `${BASE_URL}/en`,
+      'x-default': BASE_URL,
     },
   },
   category: 'healthcare',
   classification: 'Healthcare Software',
 
-  // ── Open Graph ────────────────────────────────────────────────────────
   openGraph: {
     type: 'website',
     locale: 'sq_AL',
     alternateLocale: ['en_US'],
     url: BASE_URL,
     siteName: 'Kartela EMR',
-    title: 'Kartela EMR — Platforma Kombëtare Shëndetësore e Shqipërisë',
+    title: 'Kartela EMR — Clinic software for Albania',
     description:
-      'Platforma SaaS e Regjistrave Elektronike Mjekësore për klinikat shqiptare — me Fiskalizim të integruar.',
+      'Patient records, appointments, prescriptions and billing for Albanian clinics. Free plan available; paid plans activated after onboarding.',
     images: [
       {
         url: '/assets/kartela-logo.png',
         width: 512,
         height: 512,
-        alt: 'Logoja e Kartela EMR — Platformë Mjekësore Shqiptare',
+        alt: 'Kartela EMR logo',
       },
     ],
     countryName: 'Albania',
   },
 
-  // ── Twitter Card ──────────────────────────────────────────────────────
   twitter: {
     card: 'summary_large_image',
-    site: '@kartela_al',
-    creator: '@kartela_al',
-    title: 'Kartela EMR — Regjistra Mjekësore Elektronike për Shqipërinë',
+    title: 'Kartela EMR — Clinic software for Albania',
     description:
-      'Platforma SaaS për klinikat shqiptare me Fiskalizim të integruar. Provë 14-ditore falas.',
+      'Patient records, appointments, prescriptions and billing for Albanian clinics. Free plan, no card required.',
     images: ['/assets/kartela-logo.png'],
   },
 
-  // ── Robots ────────────────────────────────────────────────────────────
   robots: {
     index: true,
     follow: true,
@@ -85,21 +76,17 @@ export const metadata: Metadata = {
     },
   },
 
-  // ── Icons ─────────────────────────────────────────────────────────────
   icons: {
     icon: '/assets/kartela-logo.png',
     apple: '/assets/kartela-logo.png',
   },
 
-  // ── PWA Manifest ──────────────────────────────────────────────────────
   manifest: '/manifest.json',
 
-  // ── Verification ──────────────────────────────────────────────────────
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
   },
 
-  // ── Other ─────────────────────────────────────────────────────────────
   applicationName: 'Kartela EMR',
   generator: 'Kartela.al',
   referrer: 'origin-when-cross-origin',
@@ -141,16 +128,12 @@ export default async function RootLayout({
   return (
     <html lang={detectedLang} suppressHydrationWarning>
       <head>
-        {/* Geo tags */}
+        {/* Geo tag: country only. We do not publish an office address. */}
         <meta name="geo.region" content="AL" />
-        <meta name="geo.placename" content="Tiranë" />
-        <meta name="geo.position" content="41.3275;19.8187" />
-        <meta name="ICBM" content="41.3275, 19.8187" />
 
         {/* Language alternates */}
         <link rel="alternate" hrefLang="sq" href={BASE_URL} />
         <link rel="alternate" hrefLang="sq-AL" href={BASE_URL} />
-        <link rel="alternate" hrefLang="en" href={`${BASE_URL}/en`} />
         <link rel="alternate" hrefLang="x-default" href={BASE_URL} />
 
         {/* Structured data */}

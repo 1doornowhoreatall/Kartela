@@ -35,13 +35,14 @@ export class SubscriptionService {
     return this.prisma.client.subscription.findFirst({
       where: { tenant_id: tenantId },
       include: { plan: true, payments: { orderBy: { created_at: 'desc' } } },
+      orderBy: { created_at: 'desc' },
     });
   }
 
   async findTenantUsage(tenantId: string) {
     const subscription = await this.findTenantSubscription(tenantId);
     const plan = subscription?.plan || await this.prisma.client.plan.findFirst({
-      where: { name: 'PRO', is_active: true },
+      where: { name: 'FREE', is_active: true },
     });
 
     const [users, patients, documents, storage, appointments, invoices] = await Promise.all([
@@ -82,7 +83,7 @@ export class SubscriptionService {
         max_patients: plan.max_patients,
         max_storage_mb: plan.max_storage_mb,
       } : null,
-      subscription_status: subscription?.status || 'PRO',
+      subscription_status: subscription?.status || 'ACTIVE',
       usage: {
         users,
         patients,

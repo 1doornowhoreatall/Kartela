@@ -121,6 +121,9 @@ services:
       SMTP_USER: ${SMTP_USER:?SMTP_USER must be set}
       SMTP_PASS: ${SMTP_PASS:?SMTP_PASS must be set}
       SMTP_FROM: ${SMTP_FROM:-noreply@kartela.al}
+      # Set to false only when SMTP is not configured: new clinics are then
+      # auto-verified so free-plan signup still works. Keep true when mail works.
+      EMAIL_VERIFICATION_REQUIRED: ${EMAIL_VERIFICATION_REQUIRED:-true}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       DPT_ENDPOINT: ${DPT_ENDPOINT:-}
       DPT_CERT_PATH: ${DPT_CERT_PATH:-}

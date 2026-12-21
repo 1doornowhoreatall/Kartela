@@ -12,6 +12,7 @@ import { CreatePlanDto, UpdatePlanDto } from './dto/plan-admin.dto.js';
 import { PlatformAdminGuard } from './guards/platform-admin.guard.js';
 import { PlatformAdminRoute } from '../../common/decorators/platform-admin-route.decorator.js';
 import { CsrfGuard } from './guards/csrf.guard.js';
+import { ContactService } from '../contact/contact.service.js';
 
 @Controller('admin')
 // Protected handlers carry @UseGuards(PlatformAdminGuard) individually. Keeping
@@ -27,6 +28,7 @@ export class AdminController {
   constructor(
     private readonly adminService: AdminService,
     private readonly configService: ConfigService,
+    private readonly contactService: ContactService,
   ) {
     this.isProduction = this.configService.get<string>('nodeEnv') === 'production';
     this.adminCookieDomain =
@@ -170,5 +172,24 @@ export class AdminController {
   async deletePlan(@Param('id', new ParseUUIDPipe()) id: string, @Req() req: Request) {
     const ctx = this.getAdminContext(req);
     return this.adminService.deletePlan(id, ctx.adminId, ctx.ip, ctx.userAgent);
+  }
+
+  // ── Contact-form inbox ────────────────────────────────────────────────────
+  @Get('contact-messages')
+  @UseGuards(PlatformAdminGuard)
+  async findContactMessages(@Query('status') status?: string) {
+    return this.contactService.findAll(status);
+  }
+
+  @Patch('contact-messages/:id/read')
+  @UseGuards(PlatformAdminGuard)
+  async markContactMessageRead(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.contactService.markRead(id);
+  }
+
+  @Patch('contact-messages/:id/archive')
+  @UseGuards(PlatformAdminGuard)
+  async archiveContactMessage(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.contactService.archive(id);
   }
 }

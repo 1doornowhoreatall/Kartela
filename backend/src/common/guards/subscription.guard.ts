@@ -53,6 +53,20 @@ export class SubscriptionGuard implements CanActivate {
 
       const features = (plan.features as Record<string, boolean>) || {};
       if (!features[requiredFeature]) {
+        // "Please upgrade" is a lie when no active plan offers the feature
+        // (e.g. telemedicine/AI are switched off for all plans). Tell the truth.
+        const activePlans = await tx.plan.findMany({
+          where: { is_active: true },
+          select: { features: true },
+        });
+        const offeredAnywhere = activePlans.some(
+          (p) => ((p.features as Record<string, boolean>) || {})[requiredFeature],
+        );
+        if (!offeredAnywhere) {
+          throw new ForbiddenException(
+            `The ${requiredFeature} feature is not available yet. It is not included in any current plan.`,
+          );
+        }
         throw new ForbiddenException(`Your plan does not include the ${requiredFeature} feature. Please upgrade.`);
       }
 

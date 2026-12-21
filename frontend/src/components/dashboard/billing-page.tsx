@@ -12,7 +12,6 @@ import {
   Plus,
   Trash2,
   CheckCircle,
-  ExternalLink,
   Loader2,
   User,
   Activity,
@@ -50,7 +49,6 @@ const discountPercent = parseFloat(discountStr) || 0;
  const [fiscalSuccess, setFiscalSuccess] = useState(false);
  const [nslfCode, setNslfCode] = useState('');
  const [nivfCode, setNivfCode] = useState('');
- const [verificationUrl, setVerificationUrl] = useState('');
  const [invoiceNum, setInvoiceNum] = useState('');
  const [invoiceTotal, setInvoiceTotal] = useState(0);
  const [fiscalInvoiceId, setFiscalInvoiceId] = useState('');
@@ -227,7 +225,6 @@ const discountPercent = parseFloat(discountStr) || 0;
  setFiscalSuccess(true);
  setNslfCode(fiscalRes.data.fiscal_code); // NSLF
  setNivfCode(fiscalRes.data.nivf); // NIVF
- setVerificationUrl(fiscalRes.data.verification_url);
  setInvoiceNum(fiscalRes.data.invoice_number);
  setInvoiceTotal(fiscalRes.data.grand_total);
  setFiscalInvoiceId(draftInvoiceId);
@@ -246,7 +243,7 @@ const discountPercent = parseFloat(discountStr) || 0;
  setDiscountStr('0');
 
  } catch (err: any) {
- setErrorMsg(err.response?.data?.message || 'Fiscalization transaction failed.');
+   setErrorMsg(err.response?.data?.message || 'Could not record the payment. Please try again.');
  } finally {
  setFiscalizing(false);
  }
@@ -269,9 +266,13 @@ const discountPercent = parseFloat(discountStr) || 0;
  <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 uppercase tracking-tight">
  {t('nav.billing')}
  </h1>
- <p className="text-xs text-slate-500 dark:text-slate-400">
- {t('billing_desk.page_subtitle')}
- </p>
+  <p className="text-xs text-slate-500 dark:text-slate-400">
+  {t('billing_desk.page_subtitle')}
+  </p>
+  <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs leading-relaxed text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+    <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+    <span>{t('billing_desk.fiscal_not_live')}</span>
+  </div>
  </div>
 
  {errorMsg && (
@@ -290,8 +291,8 @@ const discountPercent = parseFloat(discountStr) || 0;
  <div className="flex items-center gap-2.5">
  <CheckCircle className="w-6 h-6 text-emerald-500" />
  <div>
- <h3 className="font-bold text-sm uppercase tracking-wide">{t('billing_desk.fiscal_success')}</h3>
- <p className="text-xs text-slate-400 mt-0.5">{t('billing_desk.invoice_declared')}</p>
+  <h3 className="font-bold text-sm uppercase tracking-wide">{t('billing_desk.fiscal_success')}</h3>
+  <p className="text-xs text-slate-500 mt-0.5">{t('billing_desk.invoice_declared')}</p>
  </div>
  </div>
  <button
@@ -323,28 +324,13 @@ const discountPercent = parseFloat(discountStr) || 0;
  </div>
  </div>
 
- <div className="pt-2 space-y-2 text-xs border-t border-emerald-500/15">
- <div>
- <p className="text-slate-400 dark:text-slate-500 font-semibold">{t('billing_desk.nslf')} (NSLF / Issuer UUID):</p>
- <p className="font-mono text-[10px] bg-slate-900 dark:bg-black p-2 rounded-lg text-slate-400 select-all overflow-x-auto">{nslfCode}</p>
- </div>
- <div>
- <p className="text-slate-400 dark:text-slate-500 font-semibold">NIVF (Invoice Hash):</p>
- <p className="font-mono text-[10px] bg-slate-900 dark:bg-black p-2 rounded-lg text-slate-400 select-all overflow-x-auto">{nivfCode}</p>
- </div>
- <div>
- <p className="text-slate-400 dark:text-slate-500 font-semibold">{t('billing_desk.verify_url')} (DPT Verification Portal):</p>
- <a
- href={verificationUrl}
- target="_blank"
- rel="noreferrer"
- className="inline-flex items-center gap-1 text-sky-500 hover:text-sky-400 hover:underline font-mono text-[10px] break-all mt-1"
- >
- {verificationUrl}
- <ExternalLink className="w-3 h-3 flex-shrink-0" />
- </a>
- </div>
- </div>
+  <div className="pt-2 space-y-2 text-xs border-t border-emerald-500/15">
+  <div>
+  <p className="text-slate-500 dark:text-slate-500 font-semibold">{t('billing_desk.internal_ref')}</p>
+  <p className="font-mono text-[10px] bg-slate-100 dark:bg-black p-2 rounded-lg text-slate-600 dark:text-slate-400 select-all overflow-x-auto">{nslfCode}</p>
+  </div>
+  <p className="text-[10px] text-slate-400">{t('billing_desk.internal_ref_note')}</p>
+  </div>
  </div>
  )}
 
@@ -644,7 +630,7 @@ const discountPercent = parseFloat(discountStr) || 0;
 
   {inv.fiscal_code && (
    <div className="text-[9px] font-mono text-slate-400 dark:text-slate-500 break-all select-all pt-1 bg-slate-900/5 dark:bg-white/5 p-1.5 rounded-lg">
-   NSLF: {inv.fiscal_code.slice(0, 18)}...
+   {t('billing_desk.internal_ref')}: {inv.fiscal_code.slice(0, 18)}...
    </div>
   )}
 

@@ -40,6 +40,7 @@ import { IntakeModule } from './modules/intake/intake.module.js';
 import { PaymentPlanModule } from './modules/payment-plan/payment-plan.module.js';
 import { ConsentModule } from './modules/consent/consent.module.js';
 import { MedicationModule } from './modules/medication/medication.module.js';
+import { ContactModule } from './modules/contact/contact.module.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/rbac.guard.js';
 import { TenantHeaderGuard } from './common/guards/tenant-header.guard.js';
@@ -99,6 +100,7 @@ import configuration from './config/configuration.js';
     PaymentPlanModule,
     ConsentModule,
     MedicationModule,
+    ContactModule,
   ],
   providers: [
     EnvValidationService,

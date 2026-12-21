@@ -156,11 +156,14 @@ export class AdminService {
       return { plan_name: plan?.name || 'Unknown', count: pd._count.id };
     });
 
+    // Only report checks we actually perform. The previous list also hardcoded
+    // "Backend: healthy" and "Health Check: healthy" without checking anything,
+    // which made the overview claim "All Systems Operational" when only the DB
+    // probe had run. API being reachable is implied by this response; the only
+    // active probe is the database query.
     const healthItems = [
       { name: 'API', icon: 'api', status: systemHealth.api === 'healthy' ? 'healthy' : 'degraded' },
       { name: 'Database', icon: 'database', status: systemHealth.database === 'healthy' ? 'healthy' : 'degraded' },
-      { name: 'Backend', icon: 'server', status: 'healthy' },
-      { name: 'Health Check', icon: 'activity', status: 'healthy' },
     ];
 
     const allHealthy = healthItems.every((h) => h.status === 'healthy');

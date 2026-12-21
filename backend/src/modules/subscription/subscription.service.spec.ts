@@ -129,6 +129,7 @@ describe('SubscriptionService', () => {
       expect(mockPrismaClient.subscription.findFirst).toHaveBeenCalledWith({
         where: { tenant_id: tenantId },
         include: { plan: true, payments: { orderBy: { created_at: 'desc' } } },
+        orderBy: { created_at: 'desc' },
       });
     });
   });

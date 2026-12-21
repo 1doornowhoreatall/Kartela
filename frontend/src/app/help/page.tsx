@@ -28,7 +28,20 @@ export default function HelpPage() {
   useEffect(() => {
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/help`)
       .then(res => res.json())
-      .then(data => setArticles(data.data || data || []))
+      .then(data => {
+        // Backend groups published articles by category. Accept both the
+        // grouped object and a plain array so the page never calls reduce() on
+        // a non-array (the previous "articles.reduce is not a function" crash).
+        const payload = data?.data ?? data;
+        const raw = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload?.data)
+            ? payload.data
+            : payload && typeof payload === 'object'
+              ? Object.values(payload).flat()
+              : [];
+        setArticles(Array.isArray(raw) ? raw : []);
+      })
       .catch(() => setArticles([]))
       .finally(() => setLoading(false));
   }, []);

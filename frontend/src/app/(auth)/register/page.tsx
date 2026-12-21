@@ -19,11 +19,12 @@ import {
   X,
   Stethoscope,
   Clock,
-  CreditCard,
+  Mail,
 } from 'lucide-react';
 import apiClient from '@/lib/api-client';
 import { Logo } from '@/components/brand/logo';
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
+import { useSessionStore } from '@/store/use-session-store';
 import '@/lib/i18n';
 
 interface Plan {
@@ -74,6 +75,7 @@ const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
 export default function RegisterPage() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const setUser = useSessionStore((state) => state.setUser);
   const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
   const [step, setStep] = useState<'plan' | 'account' | 'verify'>('plan');
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -112,7 +114,8 @@ export default function RegisterPage() {
     password: '',
     accept_terms: false,
   });
-  const [, setRegistrationResult] = useState<any>(null);
+  const [registrationResult, setRegistrationResult] = useState<any>(null);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     setPlansLoading(true);
@@ -172,7 +175,17 @@ export default function RegisterPage() {
         plan_id: selectedPlan?.id,
         interval,
       });
-      setRegistrationResult(res.data);
+      const data = res.data;
+      setRegistrationResult(data);
+
+      // When the server has email delivery disabled it auto-verifies the
+      // clinic and the session cookies are already set; go straight in.
+      if (data?.email_verification_required === false) {
+        if (data.user) setUser(data.user);
+        router.push('/dashboard');
+        return;
+      }
+
       setStep('verify');
     } catch (err: any) {
       const msg = err.response?.data?.message;
@@ -184,10 +197,12 @@ export default function RegisterPage() {
 
   const handleResend = async () => {
     setLoading(true);
+    setNotice('');
     try {
       await apiClient.post('/auth/resend-verification', { email: form.email });
+      setNotice(t('register.verify_resent'));
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to resend');
+      setError(err.response?.data?.message || t('register.verify_resend_failed'));
     } finally {
       setLoading(false);
     }
@@ -219,8 +234,8 @@ export default function RegisterPage() {
           <div className="mt-8 grid grid-cols-3 gap-3">
             {[
               { label: 'Electronic Health Records', value: 'EMR', icon: Stethoscope },
-              { label: 'Patient Portal', value: '24/7 Access', icon: Users },
-              { label: 'Clinic Management', value: 'All-in-One', icon: Building2 },
+              { label: 'Patient Portal', value: 'Online access', icon: Users },
+              { label: 'Clinic Management', value: 'One workspace', icon: Building2 },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -263,6 +278,7 @@ export default function RegisterPage() {
                       {t('register.select_plan')}
                     </h1>
                   </div>
+                  {plans.length > 1 && (
                   <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
                     <button
                       type="button"
@@ -287,6 +303,7 @@ export default function RegisterPage() {
                       {t('register.yearly')}
                     </button>
                   </div>
+                  )}
                 </div>
 
                 {plansLoading && (
@@ -389,7 +406,7 @@ export default function RegisterPage() {
                                 : t('register.per_month')}
                             </div>
                             <div className="hidden rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-white opacity-0 transition group-hover:opacity-100 sm:block">
-                              Select plan
+                              {t('register.continue')}
                             </div>
                           </div>
                         </div>
@@ -399,6 +416,17 @@ export default function RegisterPage() {
                 </div>
 
                 {!plansLoading && plans.length > 0 && (
+                  <>
+                  <p className="mt-6 text-center text-sm leading-relaxed text-slate-500">
+                    {t('register.paid_note')}{' '}
+                    <Link href="/#pricing" className="font-medium text-sky-600 hover:text-sky-700">
+                      {t('landing.nav_pricing')}
+                    </Link>
+                    {' · '}
+                    <Link href="/contact?inquiry=sales" className="font-medium text-sky-600 hover:text-sky-700">
+                      {t('landing.nav_contact')}
+                    </Link>
+                  </p>
                   <p className="mt-6 text-center text-sm text-slate-500">
                     {t('register.have_account')}{' '}
                     <Link
@@ -408,6 +436,7 @@ export default function RegisterPage() {
                       {t('auth.submit')}
                     </Link>
                   </p>
+                  </>
                 )}
               </div>
             )}
@@ -647,28 +676,50 @@ export default function RegisterPage() {
                   {t('auth.verify_email')}
                 </h1>
                 <p className="mt-2 text-sm leading-relaxed text-slate-500">
-                  {t('auth.verify_email_desc')}
+                  {registrationResult?.email_delivery_status === 'failed'
+                    ? t('register.verify_email_failed')
+                    : t('auth.verify_email_desc')}
                 </p>
 
                 <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-slate-200 bg-slate-50 p-5">
                   <div className="flex items-center justify-center gap-2 text-sm font-medium text-slate-700">
-                    <CreditCard className="h-4 w-4 text-sky-500" />
+                    <Mail className="h-4 w-4 text-sky-500" />
                     {form.email}
                   </div>
-                  <p className="mt-2 text-xs text-slate-500">{t('register.payment_success')}</p>
+                  <p className="mt-2 text-xs text-slate-500">
+                    {registrationResult?.email_delivery_status === 'failed'
+                      ? t('register.verify_email_not_sent')
+                      : t('register.verify_email_sent_to', { email: form.email })}
+                  </p>
                 </div>
 
-                <button
-                  onClick={handleResend}
-                  disabled={loading}
-                  className="mt-6 text-sm font-medium text-sky-600 transition hover:text-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {loading ? (
-                    <Loader2 className="mx-auto h-4 w-4 animate-spin" />
-                  ) : (
-                    t('auth.resend_verification')
-                  )}
-                </button>
+                {notice && (
+                  <p className="mt-4 text-sm font-medium text-emerald-600">{notice}</p>
+                )}
+                {error && (
+                  <p className="mt-4 text-sm font-medium text-red-600">{error}</p>
+                )}
+
+                {registrationResult?.email_delivery_status === 'failed' ? (
+                  <Link
+                    href="/contact?inquiry=support"
+                    className="mt-6 inline-flex text-sm font-medium text-sky-600 transition hover:text-sky-700"
+                  >
+                    {t('auth.contact_support')}
+                  </Link>
+                ) : (
+                  <button
+                    onClick={handleResend}
+                    disabled={loading}
+                    className="mt-6 text-sm font-medium text-sky-600 transition hover:text-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {loading ? (
+                      <Loader2 className="mx-auto h-4 w-4 animate-spin" />
+                    ) : (
+                      t('auth.resend_verification')
+                    )}
+                  </button>
+                )}
 
                 <div className="mt-8">
                   <Link

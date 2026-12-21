@@ -68,6 +68,10 @@ export class AuthService {
     const verificationToken = crypto.randomBytes(32).toString('hex');
     const verificationTokenExpires = new Date();
     verificationTokenExpires.setHours(verificationTokenExpires.getHours() + 24); // 24 hour expiry
+    const verificationRequired = this.configService.get<boolean>(
+      'emailVerification.required',
+      true,
+    );
 
     const result = await this.prisma.runWithoutRls(async (tx) => {
       const tenant = await tx.tenant.create({
@@ -76,8 +80,10 @@ export class AuthService {
           fiscal_code: dto.fiscal_code,
           email: dto.email,
           subscription_plan: 'FREE',
-          verification_token: verificationToken,
-          verification_token_expires: verificationTokenExpires,
+          email_verified: !verificationRequired,
+          email_verified_at: verificationRequired ? null : new Date(),
+          verification_token: verificationRequired ? verificationToken : null,
+          verification_token_expires: verificationRequired ? verificationTokenExpires : null,
           terms_accepted: dto.accept_terms || false,
           terms_accepted_at: dto.accept_terms ? new Date() : null,
         },
@@ -142,14 +148,17 @@ export class AuthService {
       result.user.tenant_id,
     );
 
-    let email_delivery_status = 'sent';
-    try {
-      await this.emailService.sendVerificationEmail(dto.email, verificationToken);
-      // Fire welcome email (non-blocking)
-      void this.emailService.sendWelcomeEmail(dto.email, dto.clinic_name);
-    } catch (err: any) {
-      this.logger.error(`Failed to send verification email to ${dto.email}: ${err.message}`);
-      email_delivery_status = 'failed';
+    let email_delivery_status = 'skipped';
+    if (verificationRequired) {
+      email_delivery_status = 'sent';
+      try {
+        await this.emailService.sendVerificationEmail(dto.email, verificationToken);
+        // Fire welcome email (non-blocking)
+        void this.emailService.sendWelcomeEmail(dto.email, dto.clinic_name);
+      } catch (err: any) {
+        this.logger.error(`Failed to send verification email to ${dto.email}: ${err.message}`);
+        email_delivery_status = 'failed';
+      }
     }
 
     return {
@@ -157,7 +166,7 @@ export class AuthService {
       clinic_name: result.tenant.name,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
-      email_verification_required: true,
+      email_verification_required: verificationRequired,
       email_delivery_status,
       subscription: result.subscription,
       user: {

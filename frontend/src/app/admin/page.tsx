@@ -66,7 +66,9 @@ export default function AdminDashboardPage() {
           <span className="text-xs text-slate-400">
             {stats?.systemHealth?.overall === 'operational'
               ? t('admin.dashboard.all_systems_operational')
-              : t('admin.dashboard.some_systems_degraded')}
+              : stats?.systemHealth?.overall
+                ? t('admin.dashboard.some_systems_degraded')
+                : t('admin.dashboard.status_unavailable')}
           </span>
         </div>
       </div>
@@ -152,14 +154,15 @@ export default function AdminDashboardPage() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             {(stats?.systemHealth?.items || [
-              { name: 'API', icon: 'zap', status: 'healthy' },
-              { name: 'Database', icon: 'database', status: 'healthy' },
-              { name: 'Backend', icon: 'server', status: 'healthy' },
-              { name: 'Health Check', icon: 'activity', status: 'healthy' },
+              { name: 'API', icon: 'zap', status: 'unknown' },
+              { name: 'Database', icon: 'database', status: 'unknown' },
+              { name: 'Backend', icon: 'server', status: 'unknown' },
+              { name: 'Health Check', icon: 'activity', status: 'unknown' },
             ]).map((item: any) => {
               const icons: Record<string, any> = { zap: Zap, database: Database, server: Server, activity: Activity };
               const Icon = icons[item.icon] || Activity;
               const isHealthy = item.status === 'healthy';
+              const isUnknown = !stats || item.status === 'unknown';
               return (
                 <div key={item.name} className="rounded-lg bg-slate-800/50 p-4">
                   <div className="flex items-center gap-2 mb-2">
@@ -167,10 +170,12 @@ export default function AdminDashboardPage() {
                     <span className="text-xs text-slate-400">{item.name}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className={`text-sm font-bold ${isHealthy ? 'text-emerald-400' : 'text-amber-400'}`}>
-                      {isHealthy ? t('admin.dashboard.operational') : t('admin.dashboard.degraded')}
+                    <span className={`text-sm font-bold ${isUnknown ? 'text-slate-400' : isHealthy ? 'text-emerald-400' : 'text-amber-400'}`}>
+                      {isUnknown ? t('admin.dashboard.unknown') : isHealthy ? t('admin.dashboard.operational') : t('admin.dashboard.degraded')}
                     </span>
-                    {isHealthy ? (
+                    {isUnknown ? (
+                      <AlertTriangle className="h-4 w-4 text-slate-500" />
+                    ) : isHealthy ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                     ) : (
                       <AlertTriangle className="h-4 w-4 text-amber-400" />

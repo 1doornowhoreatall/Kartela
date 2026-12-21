@@ -34,9 +34,18 @@ export default () => ({
   },
 
   rateLimit: {
-    generalMax: parseInt(process.env.RATE_LIMIT_GENERAL_MAX || '200', 10),
+    // A dashboard page fans out to ~8-12 API calls. 200/15min logged active
+    // users out after a few pages. 1000 is ~66 requests/min per client IP.
+    generalMax: parseInt(process.env.RATE_LIMIT_GENERAL_MAX || '1000', 10),
     authMax: parseInt(process.env.RATE_LIMIT_AUTH_MAX || '15', 10),
     windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000', 10),
+  },
+
+  emailVerification: {
+    // When SMTP is not configured, self-registration cannot complete the email
+    // verification step. Set EMAIL_VERIFICATION_REQUIRED=false only for
+    // deployments that accept auto-verified signups (documented in the report).
+    required: process.env.EMAIL_VERIFICATION_REQUIRED !== 'false',
   },
 
   providers: {

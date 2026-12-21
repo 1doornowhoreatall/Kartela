@@ -209,7 +209,7 @@ export default function DashboardPage() {
           { icon: UserPlus, label: t('dashboard.quick_new_patient'), href: '/dashboard/patients/new', color: 'bg-emerald-500' },
           { icon: FileText, label: t('dashboard.quick_new_soap'), href: '/dashboard/patients', color: 'bg-indigo-500' },
           { icon: Pill, label: t('dashboard.quick_prescribe'), href: '/dashboard/prescriptions/new', color: 'bg-violet-500' },
-          { icon: Video, label: t('dashboard.quick_telemedicine'), href: '/dashboard/telemedicine', color: 'bg-sky-500' },
+          { icon: FlaskConical, label: t('dashboard.quick_pending_labs'), href: '/dashboard/labs', color: 'bg-sky-500' },
         ];
       case 'NURSE':
         return [

@@ -108,6 +108,21 @@ async function bootstrap() {
   const rateLimitGeneralMax = configService.get<number>('rateLimit.generalMax', 200);
   const rateLimitAuthMax = configService.get<number>('rateLimit.authMax', 15);
 
+  // Cloudflare -> Caddy -> Express. Caddy does not trust Cloudflare, so it
+  // overwrites X-Forwarded-For with Cloudflare's edge IP. Every clinic in the
+  // same Cloudflare colo then shares one rate-limit bucket (and audit logs show
+  // the edge IP). CF-Connecting-IP carries the real client address; mirror it
+  // into XFF so trust proxy (1) resolves req.ip to the actual browser.
+  // Origin port 80/443 is only reachable from Cloudflare ranges (UFW), so this
+  // header cannot be spoofed by the public.
+  app.use((req: any, _res: any, next: any) => {
+    const cfIp = req.headers['cf-connecting-ip'];
+    if (typeof cfIp === 'string' && cfIp.trim()) {
+      req.headers['x-forwarded-for'] = cfIp.trim();
+    }
+    next();
+  });
+
   // General API Rate Limiting
   app.use(
     rateLimit({

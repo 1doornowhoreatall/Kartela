@@ -102,9 +102,12 @@ SMTP_PORT=587
 SMTP_USER=CHANGE_ME_SMTP_USER
 SMTP_PASS=CHANGE_ME_SMTP_PASS
 SMTP_FROM=noreply@kartela.al
+# false while SMTP is a placeholder: free-plan signups are auto-verified.
+# Set to true once real SMTP credentials are configured.
+EMAIL_VERIFICATION_REQUIRED=false
 
 # Rate Limiting
-RATE_LIMIT_GENERAL_MAX=200
+RATE_LIMIT_GENERAL_MAX=1000
 RATE_LIMIT_AUTH_MAX=15
 RATE_LIMIT_WINDOW_MS=900000
 

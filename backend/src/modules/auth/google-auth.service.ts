@@ -111,7 +111,7 @@ export class GoogleAuthService {
         });
 
         const plan = await tx.plan.findFirst({
-          where: { name: 'PRO' },
+          where: { name: 'FREE' },
         });
         if (plan) {
           const now = new Date();

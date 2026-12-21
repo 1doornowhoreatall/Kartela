@@ -1335,6 +1335,25 @@ model HelpArticle {
   @@map("help_articles")
 }
 
+// Public contact-form inbox. Read by platform admins only; no RLS on this
+// global table (the public POST is unauthenticated and admin access is gated by
+// PlatformAdminGuard). Deliberately stores no patient data fields.
+model ContactMessage {
+  id           String    @id @default(uuid())
+  first_name   String
+  last_name    String
+  email        String
+  organization String?
+  inquiry_type String    @default("general")
+  message      String
+  status       String    @default("NEW") // NEW | READ | ARCHIVED
+  created_at   DateTime  @default(now())
+  read_at      DateTime?
+
+  @@index([status, created_at])
+  @@map("contact_messages")
+}
+
 model AppointmentStatusHistory {
   id             String   @id @default(uuid())
   tenant_id      String

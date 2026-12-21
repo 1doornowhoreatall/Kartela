@@ -3,6 +3,7 @@ import { AdminController } from './admin.controller.js';
 import { AdminService } from './admin.service.js';
 import { ConfigService } from '@nestjs/config';
 import { PlatformAdminGuard } from './guards/platform-admin.guard.js';
+import { ContactService } from '../contact/contact.service.js';
 
 describe('AdminController', () => {
   let controller: AdminController;
@@ -37,6 +38,7 @@ describe('AdminController', () => {
       controllers: [AdminController],
       providers: [
         { provide: AdminService, useValue: adminService },
+        { provide: ContactService, useValue: { findAll: jest.fn(), markRead: jest.fn(), archive: jest.fn() } },
         {
           provide: ConfigService,
           useValue: {

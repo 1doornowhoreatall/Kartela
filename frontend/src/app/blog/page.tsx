@@ -30,7 +30,18 @@ export default function BlogPage() {
   useEffect(() => {
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/blog`)
       .then(res => res.json())
-      .then(data => setPosts(data.data || data || []))
+      .then(data => {
+        // Backend returns {success, data:{data:[...], meta}}. Unwrap the
+        // paginated envelope so an empty blog renders the empty state instead of
+        // crashing with "posts.find is not a function".
+        const payload = data?.data ?? data;
+        const list = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload?.data)
+            ? payload.data
+            : [];
+        setPosts(list);
+      })
       .catch(() => setPosts([]))
       .finally(() => setLoading(false));
   }, []);
