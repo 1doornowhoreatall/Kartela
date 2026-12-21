@@ -1644,6 +1644,17 @@
       "reply_hint": "Reply directly to the email address below.",
       "failed_load": "Failed to load contact messages",
       "failed_action": "Action failed"
+    },
+    "nav": {
+      "overview": "Overview",
+      "clinics": "Clinics",
+      "users": "Users",
+      "subscriptions": "Subscriptions",
+      "plans": "Plans",
+      "blog": "Blog",
+      "help": "Help",
+      "messages": "Messages",
+      "audit": "Audit"
     }
   },
   "appointments": {

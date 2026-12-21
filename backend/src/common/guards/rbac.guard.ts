@@ -44,6 +44,12 @@ export class RolesGuard implements CanActivate {
     // Platform admins bypass role checks
     if (user.is_platform_admin) return true;
 
+    // A tenant SUPER_ADMIN is the clinic-wide superuser: the dashboard nav
+    // already exposes every staff screen to this role, so treat it as a
+    // wildcard instead of returning 403 on the subset of controllers whose
+    // @Roles list omitted it. It remains scoped to its own tenant by RLS.
+    if (user.role === UserRole.SUPER_ADMIN) return true;
+
     return requiredRoles.includes(user.role);
   }
 }

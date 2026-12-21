@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import { useSessionStore } from '@/store/use-session-store';
 
 interface Appointment {
   id: string;
@@ -149,6 +150,7 @@ function DroppableDayCell({
 /* ------------------------------------------------------------------ */
 export default function CalendarPage() {
   const { t, i18n } = useTranslation();
+  const sessionUser = useSessionStore((state) => state.user);
   const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
 
   const [loading, setLoading] = useState(true);
@@ -216,17 +218,22 @@ export default function CalendarPage() {
       const patientsRes = await apiClient.get('/patients');
       setPatients(patientsRes.data?.data || patientsRes.data || []);
 
-      const usersRes = await apiClient.get('/users');
-      const filteredDocs = (usersRes.data?.data || usersRes.data || []).filter(
-        (u: any) => u.role === 'DOCTOR' || u.role === 'CLINIC_OWNER'
-      );
-      setDoctors(filteredDocs);
+      // Patients cannot list staff; their appointments already carry doctor names.
+      if (sessionUser?.role !== 'PATIENT') {
+        const usersRes = await apiClient.get('/users');
+        const filteredDocs = (usersRes.data?.data || usersRes.data || []).filter(
+          (u: any) => u.role === 'DOCTOR' || u.role === 'CLINIC_OWNER'
+        );
+        setDoctors(filteredDocs);
+      } else {
+        setDoctors([]);
+      }
     } catch (err: any) {
       setError(err.response?.data?.message || t('calendar.failed_load_scheduling'));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, sessionUser?.role]);
 
   useEffect(() => {
     fetchCalendarData();

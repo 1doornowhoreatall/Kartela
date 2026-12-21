@@ -1,0 +1,2529 @@
+[
+  {
+    "persona": "visitor",
+    "route": "/",
+    "status": "FLAG",
+    "finalUrl": "/",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "401 /api/v1/auth/me",
+      "401 /api/v1/auth/refresh"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/about",
+    "status": "OK",
+    "finalUrl": "/about",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/contact",
+    "status": "OK",
+    "finalUrl": "/contact",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/contact?plan=basic",
+    "status": "OK",
+    "finalUrl": "/contact?plan=basic",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/booking",
+    "status": "OK",
+    "finalUrl": "/booking",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/blog",
+    "status": "OK",
+    "finalUrl": "/blog",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/help",
+    "status": "OK",
+    "finalUrl": "/help",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/terms",
+    "status": "OK",
+    "finalUrl": "/terms",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/privacy",
+    "status": "OK",
+    "finalUrl": "/privacy",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/gdpr",
+    "status": "OK",
+    "finalUrl": "/gdpr",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/login",
+    "status": "OK",
+    "finalUrl": "/login",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/register",
+    "status": "OK",
+    "finalUrl": "/register",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/forgot-password",
+    "status": "OK",
+    "finalUrl": "/forgot-password",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/reset-password",
+    "status": "OK",
+    "finalUrl": "/reset-password",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/verify-email",
+    "status": "OK",
+    "finalUrl": "/verify-email",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/admin/login",
+    "status": "FLAG",
+    "finalUrl": "/admin/login",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "401 /api/v1/admin/auth/me"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/nonexistent-page-for-audit",
+    "status": "FLAG",
+    "finalUrl": "/nonexistent-page-for-audit",
+    "docStatus": 404,
+    "errText": "404",
+    "bad": [
+      "404 https://kartela.al/nonexistent-page-for-audit"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/sitemap.xml",
+    "status": "OK",
+    "finalUrl": "/sitemap.xml",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "visitor",
+    "route": "/robots.txt",
+    "status": "OK",
+    "finalUrl": "/robots.txt",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard",
+    "status": "OK",
+    "finalUrl": "/dashboard",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/patients",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b/soap",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b/soap",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/patients/new",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/appointments/new",
+    "status": "OK",
+    "finalUrl": "/dashboard/appointments/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/calendar",
+    "status": "OK",
+    "finalUrl": "/dashboard/calendar",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/availability",
+    "status": "OK",
+    "finalUrl": "/dashboard/availability",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/waiting-room",
+    "status": "OK",
+    "finalUrl": "/dashboard/waiting-room",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/prescriptions",
+    "status": "OK",
+    "finalUrl": "/dashboard/prescriptions",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/prescriptions/new",
+    "status": "OK",
+    "finalUrl": "/dashboard/prescriptions/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/telemedicine",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/telemedicine",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/telemedicine"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/labs",
+    "status": "OK",
+    "finalUrl": "/dashboard/labs",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/labs/new",
+    "status": "OK",
+    "finalUrl": "/dashboard/labs/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/labs/4e355b7b-deec-4498-8a46-91913239e3f5",
+    "status": "OK",
+    "finalUrl": "/dashboard/labs/4e355b7b-deec-4498-8a46-91913239e3f5",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/imaging",
+    "status": "OK",
+    "finalUrl": "/dashboard/imaging",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/recall",
+    "status": "OK",
+    "finalUrl": "/dashboard/recall",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/recurring",
+    "status": "OK",
+    "finalUrl": "/dashboard/recurring",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/intake",
+    "status": "OK",
+    "finalUrl": "/dashboard/intake",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/payment-plans",
+    "status": "OK",
+    "finalUrl": "/dashboard/payment-plans",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/billing",
+    "status": "OK",
+    "finalUrl": "/dashboard/billing",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/inventory",
+    "status": "OK",
+    "finalUrl": "/dashboard/inventory",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/reports",
+    "status": "OK",
+    "finalUrl": "/dashboard/reports",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/analytics",
+    "status": "OK",
+    "finalUrl": "/dashboard/analytics",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/users",
+    "status": "OK",
+    "finalUrl": "/dashboard/users",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/users/new",
+    "status": "OK",
+    "finalUrl": "/dashboard/users/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/settings",
+    "status": "OK",
+    "finalUrl": "/dashboard/settings",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/notifications",
+    "status": "OK",
+    "finalUrl": "/dashboard/notifications",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/settings/branding",
+    "status": "OK",
+    "finalUrl": "/dashboard/settings/branding",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/sms",
+    "status": "OK",
+    "finalUrl": "/dashboard/sms",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/audit",
+    "status": "OK",
+    "finalUrl": "/dashboard/audit",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/subscription",
+    "status": "OK",
+    "finalUrl": "/dashboard/subscription",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/patient-portal",
+    "status": "OK",
+    "finalUrl": "/dashboard/patient-portal",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "owner",
+    "route": "/dashboard/onboarding",
+    "status": "OK",
+    "finalUrl": "/dashboard/onboarding",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard",
+    "status": "OK",
+    "finalUrl": "/dashboard",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/patients",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b/soap",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b/soap",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/calendar",
+    "status": "OK",
+    "finalUrl": "/dashboard/calendar",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/availability",
+    "status": "OK",
+    "finalUrl": "/dashboard/availability",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/waiting-room",
+    "status": "OK",
+    "finalUrl": "/dashboard/waiting-room",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/prescriptions",
+    "status": "OK",
+    "finalUrl": "/dashboard/prescriptions",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/prescriptions/new",
+    "status": "OK",
+    "finalUrl": "/dashboard/prescriptions/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/telemedicine",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/telemedicine",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/telemedicine"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/labs",
+    "status": "OK",
+    "finalUrl": "/dashboard/labs",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/labs/4e355b7b-deec-4498-8a46-91913239e3f5",
+    "status": "OK",
+    "finalUrl": "/dashboard/labs/4e355b7b-deec-4498-8a46-91913239e3f5",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/imaging",
+    "status": "OK",
+    "finalUrl": "/dashboard/imaging",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/recall",
+    "status": "OK",
+    "finalUrl": "/dashboard/recall",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/recurring",
+    "status": "OK",
+    "finalUrl": "/dashboard/recurring",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/intake",
+    "status": "OK",
+    "finalUrl": "/dashboard/intake",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/billing",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/billing",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/billing/invoices"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/inventory",
+    "status": "OK",
+    "finalUrl": "/dashboard/inventory",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/reports",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/reports",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/reports/clinic"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/settings",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/settings",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/integrations/status"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/notifications",
+    "status": "OK",
+    "finalUrl": "/dashboard/notifications",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/users",
+    "status": "OK",
+    "finalUrl": "/dashboard/users",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "doctor",
+    "route": "/dashboard/subscription",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/subscription",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/subscription",
+      "403 /api/v1/subscription/usage"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard",
+    "status": "FLAG",
+    "finalUrl": "/dashboard",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/reports/analytics/trends?days=30"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/patients",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b/soap",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b/soap",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/calendar",
+    "status": "OK",
+    "finalUrl": "/dashboard/calendar",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/availability",
+    "status": "OK",
+    "finalUrl": "/dashboard/availability",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/waiting-room",
+    "status": "OK",
+    "finalUrl": "/dashboard/waiting-room",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/prescriptions",
+    "status": "OK",
+    "finalUrl": "/dashboard/prescriptions",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/telemedicine",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/telemedicine",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/telemedicine"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/labs",
+    "status": "OK",
+    "finalUrl": "/dashboard/labs",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/labs/4e355b7b-deec-4498-8a46-91913239e3f5",
+    "status": "OK",
+    "finalUrl": "/dashboard/labs/4e355b7b-deec-4498-8a46-91913239e3f5",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/imaging",
+    "status": "OK",
+    "finalUrl": "/dashboard/imaging",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/intake",
+    "status": "OK",
+    "finalUrl": "/dashboard/intake",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/inventory",
+    "status": "OK",
+    "finalUrl": "/dashboard/inventory",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/settings",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/settings",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/integrations/status"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/billing",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/billing",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/billing/invoices"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "nurse",
+    "route": "/dashboard/reports",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/reports",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/reports/clinic"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard",
+    "status": "FLAG",
+    "finalUrl": "/dashboard",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/reports/analytics/trends?days=30"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard/patients",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard/calendar",
+    "status": "OK",
+    "finalUrl": "/dashboard/calendar",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard/waiting-room",
+    "status": "OK",
+    "finalUrl": "/dashboard/waiting-room",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard/recall",
+    "status": "OK",
+    "finalUrl": "/dashboard/recall",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard/recurring",
+    "status": "OK",
+    "finalUrl": "/dashboard/recurring",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard/intake",
+    "status": "OK",
+    "finalUrl": "/dashboard/intake",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard/billing",
+    "status": "OK",
+    "finalUrl": "/dashboard/billing",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard/settings",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/settings",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/integrations/status"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard/notifications",
+    "status": "OK",
+    "finalUrl": "/dashboard/notifications",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard/sms",
+    "status": "OK",
+    "finalUrl": "/dashboard/sms",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard/labs",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/labs",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/labs/orders"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "reception",
+    "route": "/dashboard/users",
+    "status": "OK",
+    "finalUrl": "/dashboard/users",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "accountant",
+    "route": "/dashboard",
+    "status": "FLAG",
+    "finalUrl": "/dashboard",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "accountant",
+    "route": "/dashboard/patients",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/patients",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "accountant",
+    "route": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications",
+      "403 /api/v1/documents?patient_id=c89c92c6-382c-4385-9006-a88f61a4a08b"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "accountant",
+    "route": "/dashboard/payment-plans",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/payment-plans",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "accountant",
+    "route": "/dashboard/billing",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/billing",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "accountant",
+    "route": "/dashboard/inventory",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/inventory",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "accountant",
+    "route": "/dashboard/reports",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/reports",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "accountant",
+    "route": "/dashboard/analytics",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/analytics",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "accountant",
+    "route": "/dashboard/settings",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/settings",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/integrations/status"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "accountant",
+    "route": "/dashboard/notifications",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/notifications",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "accountant",
+    "route": "/dashboard/subscription",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/subscription",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/subscription"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "accountant",
+    "route": "/dashboard/labs",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/labs",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/labs/orders"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "lab",
+    "route": "/dashboard",
+    "status": "FLAG",
+    "finalUrl": "/dashboard",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications",
+      "403 /api/v1/reports/analytics/trends?days=30"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "lab",
+    "route": "/dashboard/patients",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/patients",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/patients"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "lab",
+    "route": "/dashboard/labs",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/labs",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/patients",
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "lab",
+    "route": "/dashboard/labs/4e355b7b-deec-4498-8a46-91913239e3f5",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/labs/4e355b7b-deec-4498-8a46-91913239e3f5",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "lab",
+    "route": "/dashboard/imaging",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/imaging",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/patients"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "lab",
+    "route": "/dashboard/settings",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/settings",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications",
+      "403 /api/v1/integrations/status"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "lab",
+    "route": "/dashboard/billing",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/billing",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/patients",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "patient",
+    "route": "/dashboard",
+    "status": "FLAG",
+    "finalUrl": "/dashboard",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/reports/analytics/trends?days=30"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "patient",
+    "route": "/dashboard/calendar",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/calendar",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/users"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "patient",
+    "route": "/dashboard/prescriptions",
+    "status": "OK",
+    "finalUrl": "/dashboard/prescriptions",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "patient",
+    "route": "/dashboard/patient-portal",
+    "status": "OK",
+    "finalUrl": "/dashboard/patient-portal",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "patient",
+    "route": "/dashboard/labs",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/labs",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/users"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "patient",
+    "route": "/dashboard/billing",
+    "status": "OK",
+    "finalUrl": "/dashboard/billing",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "patient",
+    "route": "/dashboard/settings",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/settings",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/integrations/status"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "patient",
+    "route": "/dashboard/notifications",
+    "status": "OK",
+    "finalUrl": "/dashboard/notifications",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "patient",
+    "route": "/dashboard/patients",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "patient",
+    "route": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "patient",
+    "route": "/dashboard/users",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/users",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/users"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard",
+    "status": "FLAG",
+    "finalUrl": "/dashboard",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/patients",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/patients",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/patients"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/patients/c89c92c6-382c-4385-9006-a88f61a4a08b"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b/soap",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b/soap",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/patients/new",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/patients/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/appointments/new",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/appointments/new",
+    "docStatus": 200,
+    "errText": "Failed to",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications",
+      "403 /api/v1/patients"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/calendar",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/calendar",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/appointments",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/availability",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/availability",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/waiting-room",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/waiting-room",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications",
+      "403 /api/v1/queue?date=2026-12-21"
+    ],
+    "pageErrors": [],
+    "consoleErrors": [
+      "Failed to load queue: AxiosError: Request failed with status code 403\n    at a0 (https://kartela.al/_next/static/chunks/41wzh002-z9_5.js:1:24941)\n    at XMLHttpRequest.u (https://kartela.al/_next/static/chunks/41wzh002-z9_5.js:1:34179)\n    at b3.request (https://kartela.al/_next/static/chunks/41wzh0",
+      "Failed to load stats: AxiosError: Request failed with status code 403\n    at a0 (https://kartela.al/_next/static/chunks/41wzh002-z9_5.js:1:24941)\n    at XMLHttpRequest.u (https://kartela.al/_next/static/chunks/41wzh002-z9_5.js:1:34179)\n    at b3.request (https://kartela.al/_next/static/chunks/41wzh0"
+    ]
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/prescriptions",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/prescriptions",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/patients?limit=100",
+      "403 /api/v1/prescriptions",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/prescriptions/new",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/prescriptions/new",
+    "docStatus": 200,
+    "errText": "Failed to",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/patients?limit=100"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/telemedicine",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/telemedicine",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/telemedicine"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/labs",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/labs",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/labs/orders",
+      "403 /api/v1/patients",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/labs/new",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/labs/new",
+    "docStatus": 200,
+    "errText": "Failed to",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/patients"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/labs/4e355b7b-deec-4498-8a46-91913239e3f5",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/labs/4e355b7b-deec-4498-8a46-91913239e3f5",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications",
+      "403 /api/v1/labs/orders/4e355b7b-deec-4498-8a46-91913239e3f5"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/imaging",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/imaging",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/imaging?page=1&limit=15",
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/recall",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/recall",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/recurring",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/recurring",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/intake",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/intake",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/payment-plans",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/payment-plans",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/billing",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/billing",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/patients"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/inventory",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/inventory",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/inventory/categories",
+      "403 /api/v1/inventory/items?page=1&limit=20",
+      "403 /api/v1/notifications"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/reports",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/reports",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/reports/clinic"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/analytics",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/analytics",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/reports/clinic?range=30d"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/users",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/users",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/users/new",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/users/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/settings",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/settings",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications",
+      "403 /api/v1/tenant"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/notifications",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/notifications",
+    "docStatus": 200,
+    "errText": "Failed to",
+    "bad": [
+      "403 /api/v1/notifications/preferences",
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/settings/branding",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/settings/branding",
+    "docStatus": 200,
+    "errText": "Failed to",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/tenant"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/sms",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/sms",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/sms/stats"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/audit",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/audit",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/subscription",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/subscription",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/patient-portal",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/patient-portal",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/appointments?from=2026-12-21&limit=3"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/onboarding",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/onboarding",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/monitoring",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/monitoring",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/notifications"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/billing",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/billing",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count",
+      "403 /api/v1/patients"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "superadmin",
+    "route": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "docStatus": 200,
+    "errText": "Forbidden",
+    "bad": [
+      "403 /api/v1/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+      "403 /api/v1/notifications",
+      "403 /api/v1/notifications/count"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard",
+    "status": "OK",
+    "finalUrl": "/dashboard",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard/patients",
+    "status": "OK",
+    "finalUrl": "/dashboard/patients",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "404 /api/v1/patients/c89c92c6-382c-4385-9006-a88f61a4a08b",
+      "404 /api/v1/patients/c89c92c6-382c-4385-9006-a88f61a4a08b/timeline"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard/calendar",
+    "status": "OK",
+    "finalUrl": "/dashboard/calendar",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard/prescriptions",
+    "status": "OK",
+    "finalUrl": "/dashboard/prescriptions",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard/labs",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/labs",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/labs/orders"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard/labs/new",
+    "status": "OK",
+    "finalUrl": "/dashboard/labs/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard/imaging",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/imaging",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/imaging?page=1&limit=15"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard/billing",
+    "status": "FLAG",
+    "finalUrl": "/dashboard/billing",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [
+      "403 /api/v1/billing/invoices"
+    ],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard/subscription",
+    "status": "OK",
+    "finalUrl": "/dashboard/subscription",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard/reports",
+    "status": "OK",
+    "finalUrl": "/dashboard/reports",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard/analytics",
+    "status": "OK",
+    "finalUrl": "/dashboard/analytics",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard/users",
+    "status": "OK",
+    "finalUrl": "/dashboard/users",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "freeowner",
+    "route": "/dashboard/settings",
+    "status": "OK",
+    "finalUrl": "/dashboard/settings",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin",
+    "status": "OK",
+    "finalUrl": "/admin",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/tenants",
+    "status": "OK",
+    "finalUrl": "/admin/tenants",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/tenants/new",
+    "status": "OK",
+    "finalUrl": "/admin/tenants/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/tenants/f2c7efcf-50fb-4b4b-b132-7437e8a03563/edit",
+    "status": "OK",
+    "finalUrl": "/admin/tenants/f2c7efcf-50fb-4b4b-b132-7437e8a03563/edit",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/users",
+    "status": "OK",
+    "finalUrl": "/admin/users",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/users/new",
+    "status": "OK",
+    "finalUrl": "/admin/users/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/users/50057555-3086-4c1f-8820-3c1f84a2c4b2/edit",
+    "status": "OK",
+    "finalUrl": "/admin/users/50057555-3086-4c1f-8820-3c1f84a2c4b2/edit",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/subscriptions",
+    "status": "OK",
+    "finalUrl": "/admin/subscriptions",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/plans",
+    "status": "OK",
+    "finalUrl": "/admin/plans",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/plans/new",
+    "status": "OK",
+    "finalUrl": "/admin/plans/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/plans/00000000-0000-4000-8000-000000000001/edit",
+    "status": "OK",
+    "finalUrl": "/admin/plans/00000000-0000-4000-8000-000000000001/edit",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/blog",
+    "status": "FLAG",
+    "finalUrl": "/admin/blog",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": [
+      "TypeError: q.map is not a function\n    at https://kartela.al/_next/static/chunks/121-74wbs03u9.js:1:4315\n    at fz (https://kartela.al/_next/static/chunks/1_u-2gdd5cbtm.js:31:63584)\n    at g5 (https://kartela.al/_next/static/chunks/1_u-2gdd5cbtm.js:31:84138)\n    at ho (https://kartela.al/_next/stati"
+    ]
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/blog/new",
+    "status": "OK",
+    "finalUrl": "/admin/blog/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/help",
+    "status": "FLAG",
+    "finalUrl": "/admin/help",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": [
+      "TypeError: p.map is not a function\n    at https://kartela.al/_next/static/chunks/29rkf6eqlwyep.js:1:3892\n    at fz (https://kartela.al/_next/static/chunks/1_u-2gdd5cbtm.js:31:63584)\n    at g5 (https://kartela.al/_next/static/chunks/1_u-2gdd5cbtm.js:31:84138)\n    at ho (https://kartela.al/_next/stati"
+    ]
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/help/new",
+    "status": "OK",
+    "finalUrl": "/admin/help/new",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/messages",
+    "status": "OK",
+    "finalUrl": "/admin/messages",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/audit",
+    "status": "OK",
+    "finalUrl": "/admin/audit",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  },
+  {
+    "persona": "admin",
+    "route": "/admin/login",
+    "status": "REDIRECT",
+    "finalUrl": "/admin",
+    "docStatus": 200,
+    "errText": "",
+    "bad": [],
+    "pageErrors": [],
+    "consoleErrors": []
+  }
+]

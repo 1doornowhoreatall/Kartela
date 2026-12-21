@@ -34,7 +34,8 @@ export default function AdminBlogPage() {
     setLoading(true);
     try {
       const res = await adminApiClient.get('/admin/blog');
-      setPosts(res.data || []);
+      const payload = res.data;
+      setPosts(Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : []);
     } catch {
       setPosts([]);
       toast.error(t('admin.blog.failed_load'));

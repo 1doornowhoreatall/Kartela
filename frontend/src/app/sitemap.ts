@@ -15,7 +15,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${baseUrl}/terms`, changeFreq: 'yearly' as const, priority: 0.3 },
     { url: `${baseUrl}/privacy`, changeFreq: 'yearly' as const, priority: 0.3 },
     { url: `${baseUrl}/gdpr`, changeFreq: 'yearly' as const, priority: 0.3 },
-    { url: `${baseUrl}/booking`, changeFreq: 'monthly' as const, priority: 0.6 },
   ];
 
   return staticPages.map(({ url, changeFreq, priority }) => ({

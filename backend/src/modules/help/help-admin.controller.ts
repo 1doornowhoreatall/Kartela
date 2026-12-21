@@ -4,9 +4,10 @@ import { PlatformAdminRoute } from '../../common/decorators/platform-admin-route
 import { HelpService } from './help.service.js';
 import { CreateHelpArticleDto } from './dto/create-help-article.dto.js';
 import { UpdateHelpArticleDto } from './dto/update-help-article.dto.js';
+import { CsrfGuard } from '../admin/guards/csrf.guard.js';
 
 @Controller('admin/help')
-@UseGuards(PlatformAdminGuard)
+@UseGuards(PlatformAdminGuard, CsrfGuard)
 @PlatformAdminRoute()
 export class HelpAdminController {
   constructor(private readonly helpService: HelpService) {}

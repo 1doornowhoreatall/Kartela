@@ -8,18 +8,20 @@ import apiClient from '@/lib/api-client';
 import { toast } from '@/store/use-toast-store';
 import { AlertCircle, Loader2, FlaskConical, Plus, X, Trash2, Eye } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import { useSessionStore } from '@/store/use-session-store';
 
 const STATUS_STYLES: Record<string, string> = {
- ORDERED: 'bg-sky-500 text-sky-600',
- SAMPLE_COLLECTED: 'bg-amber-500 text-amber-600',
- PROCESSING: 'bg-orange-500 text-orange-600',
- COMPLETED: 'bg-emerald-500 text-emerald-600',
- CANCELLED: 'bg-red-50 text-red-600',
+ ORDERED: 'bg-sky-50 text-sky-700 border border-sky-200',
+ SAMPLE_COLLECTED: 'bg-amber-50 text-amber-700 border border-amber-200',
+ PROCESSING: 'bg-orange-50 text-orange-700 border border-orange-200',
+ COMPLETED: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+ CANCELLED: 'bg-red-50 text-red-700 border border-red-200',
 };
 
 export default function LabsPage() {
  const router = useRouter();
  const { t, i18n } = useTranslation();
+ const sessionRole = useSessionStore((state) => state.user?.role);
  const lang = i18n.language?.startsWith('sq') ? 'sq' : 'en';
  const [orders, setOrders] = useState<any[]>([]);
  const [patients, setPatients] = useState<any[]>([]);
@@ -62,8 +64,9 @@ export default function LabsPage() {
 
  useEffect(() => {
  loadOrders();
- loadPatientsAndDoctors();
- }, [lang]);
+ // Patients can only see their own orders and cannot create or delete them.
+ if (sessionRole !== 'PATIENT') loadPatientsAndDoctors();
+ }, [lang, sessionRole]);
 
  const handleAddTest = () => {
  setTests([...tests, '']);
@@ -136,6 +139,7 @@ export default function LabsPage() {
  {t('labs.subtitle')}
  </p>
  </div>
+  {sessionRole !== 'PATIENT' && (
   <Link
   href="/dashboard/labs/new"
   className="flex items-center gap-2 bg-gradient-to-r from-sky-500 to-teal-500 text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-indigo-500 hover:shadow-indigo-500 transition-all duration-300"
@@ -143,6 +147,7 @@ export default function LabsPage() {
   <Plus className="w-4 h-4" />
   {t('labs.new_order')}
   </Link>
+  )}
  </div>
 
  {error && (
@@ -196,20 +201,22 @@ export default function LabsPage() {
            </td>
            <td className="px-5 py-4">
              <div className="flex items-center gap-1">
-               <button
-                 onClick={(e) => { e.stopPropagation(); router.push(`/dashboard/labs/${order.id}`); }}
+                 <button
+                  onClick={(e) => { e.stopPropagation(); router.push(`/dashboard/labs/${order.id}`); }}
                  className="p-1.5 rounded-lg hover:bg-sky-50 text-sky-500 hover:text-sky-600 transition-colors"
                  title="View Results"
                >
-                 <Eye className="w-4 h-4" />
-               </button>
-               <button
+                  <Eye className="w-4 h-4" />
+                </button>
+                {sessionRole !== 'PATIENT' && (
+                <button
                  onClick={(e) => { e.stopPropagation(); setDeleteConfirm(order.id); }}
                  className="p-1.5 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 transition-colors"
                  title={t('labs.delete_order_title')}
                >
-                 <Trash2 className="w-4 h-4" />
-               </button>
+                  <Trash2 className="w-4 h-4" />
+                </button>
+                )}
              </div>
            </td>
          </tr>

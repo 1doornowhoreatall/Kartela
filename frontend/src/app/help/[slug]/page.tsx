@@ -25,7 +25,11 @@ export default function HelpArticlePage() {
   useEffect(() => {
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/help/${slug}`)
       .then(res => { if (!res.ok) throw new Error('Not found'); return res.json(); })
-      .then(data => setArticle(data.data || data))
+      .then(data => {
+        // {success, data:{data: article}}
+        const payload = data?.data ?? data;
+        setArticle(payload?.data ?? payload);
+      })
       .catch(() => setError('Article not found'))
       .finally(() => setLoading(false));
   }, [slug]);

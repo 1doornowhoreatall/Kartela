@@ -28,7 +28,11 @@ export default function BlogPostPage() {
   useEffect(() => {
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/blog/${slug}`)
       .then(res => { if (!res.ok) throw new Error('Not found'); return res.json(); })
-      .then(data => setPost(data.data || data))
+      .then(data => {
+        // {success, data:{data: post}}
+        const payload = data?.data ?? data;
+        setPost(payload?.data ?? payload);
+      })
       .catch(() => setError('Post not found'))
       .finally(() => setLoading(false));
   }, [slug]);

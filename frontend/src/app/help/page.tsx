@@ -33,13 +33,14 @@ export default function HelpPage() {
         // grouped object and a plain array so the page never calls reduce() on
         // a non-array (the previous "articles.reduce is not a function" crash).
         const payload = data?.data ?? data;
-        const raw = Array.isArray(payload)
-          ? payload
-          : Array.isArray(payload?.data)
-            ? payload.data
-            : payload && typeof payload === 'object'
-              ? Object.values(payload).flat()
-              : [];
+        // API shape: {success, data:{data:{"Getting started":[article,...]}}}.
+        // Flatten the category map in either wrapper position.
+        const contained = payload?.data ?? payload;
+        const raw = Array.isArray(contained)
+          ? contained
+          : contained && typeof contained === 'object'
+            ? Object.values(contained).flat()
+            : [];
         setArticles(Array.isArray(raw) ? raw : []);
       })
       .catch(() => setArticles([]))
@@ -117,7 +118,9 @@ export default function HelpPage() {
                     <div className="flex items-center gap-3">
                       <BookOpen className="h-5 w-5 text-sky-500" />
                       <h3 className="font-semibold text-slate-900">{category}</h3>
-                      <span className="text-xs text-slate-400">({arts.length} articles)</span>
+                      <span className="text-xs text-slate-400">
+                        ({arts.length} {arts.length === 1 ? 'article' : 'articles'})
+                      </span>
                     </div>
                     <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${openCategory === category ? 'rotate-180' : ''}`} />
                   </button>

@@ -33,7 +33,8 @@ export default function AdminHelpPage() {
     setLoading(true);
     try {
       const res = await adminApiClient.get('/admin/help');
-      setArticles(res.data || []);
+      const payload = res.data;
+      setArticles(Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : []);
     } catch {
       setArticles([]);
       toast.error(t('admin.help.failed_load'));

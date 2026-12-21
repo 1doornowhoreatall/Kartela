@@ -20,13 +20,13 @@ export class SubscriptionController {
   }
 
   @Get()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.SUPER_ADMIN)
   async findTenantSubscription(@CurrentUser('tenant_id') tenantId: string) {
     return this.subscriptionService.findTenantSubscription(tenantId);
   }
 
   @Get('usage')
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.ACCOUNTANT, UserRole.SUPER_ADMIN)
   async findTenantUsage(@CurrentUser('tenant_id') tenantId: string) {
     return this.subscriptionService.findTenantUsage(tenantId);
   }

@@ -15,15 +15,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const { isAuthenticated, isLoading, hydrate, clearSession, admin } = useAdminSessionStore();
 
   const NAV = [
-    { label: t('admin.dashboard.platform_overview'), href: '/admin', icon: LayoutDashboard },
-    { label: t('admin.tenants.clinics'), href: '/admin/tenants', icon: Building2 },
-    { label: t('admin.users.users'), href: '/admin/users', icon: Users },
-    { label: t('admin.subscriptions.subscriptions'), href: '/admin/subscriptions', icon: CreditCard },
-    { label: t('admin.plans.subscription_plans'), href: '/admin/plans', icon: Layers },
-    { label: t('admin.blog.title'), href: '/admin/blog', icon: FileText },
-    { label: t('admin.help.title'), href: '/admin/help', icon: HelpCircle },
-    { label: t('admin.messages.title'), href: '/admin/messages', icon: Mail },
-    { label: t('admin.audit.audit_logs'), href: '/admin/audit', icon: ScrollText },
+    { label: t('admin.nav.overview'), href: '/admin', icon: LayoutDashboard },
+    { label: t('admin.nav.clinics'), href: '/admin/tenants', icon: Building2 },
+    { label: t('admin.nav.users'), href: '/admin/users', icon: Users },
+    { label: t('admin.nav.subscriptions'), href: '/admin/subscriptions', icon: CreditCard },
+    { label: t('admin.nav.plans'), href: '/admin/plans', icon: Layers },
+    { label: t('admin.nav.blog'), href: '/admin/blog', icon: FileText },
+    { label: t('admin.nav.help'), href: '/admin/help', icon: HelpCircle },
+    { label: t('admin.nav.messages'), href: '/admin/messages', icon: Mail },
+    { label: t('admin.nav.audit'), href: '/admin/audit', icon: ScrollText },
   ];
 
   useEffect(() => {
@@ -62,14 +62,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between">
-            <div className="flex items-center gap-6">
-              <Link href="/admin" className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-6">
+              <Link href="/admin" className="flex flex-shrink-0 items-center gap-2">
                 <div className="h-8 w-8 rounded-lg bg-sky-500/20 flex items-center justify-center">
                   <Shield className="h-4 w-4 text-sky-400" />
                 </div>
                 <span className="font-bold text-white">{t('admin.dashboard.platform_admin')}</span>
               </Link>
-              <nav className="hidden md:flex items-center gap-1">
+              <nav className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto lg:flex">
                 {NAV.map((item) => {
                   const Icon = item.icon;
                   const active = item.href === '/admin'
@@ -79,7 +79,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                      className={`flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-medium transition ${
                         active
                           ? 'bg-slate-800 text-white'
                           : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
@@ -94,7 +94,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
             <div className="flex items-center gap-4">
               {admin && (
-                <span className="hidden sm:inline text-sm text-slate-400">
+                <span className="hidden 2xl:inline text-sm text-slate-400">
                   {admin.first_name} {admin.last_name}
                 </span>
               )}
@@ -118,7 +118,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </header>
 
       {/* Mobile nav */}
-      <div className="md:hidden border-b border-slate-800 bg-slate-900 overflow-x-auto">
+      <div className="border-b border-slate-800 bg-slate-900 overflow-x-auto lg:hidden">
         <div className="flex items-center gap-1 px-4 py-2">
           {NAV.map((item) => {
             const Icon = item.icon;

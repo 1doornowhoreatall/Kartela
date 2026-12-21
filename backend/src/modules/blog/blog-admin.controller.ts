@@ -4,9 +4,10 @@ import { CreateBlogPostDto } from './dto/create-blog-post.dto.js';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto.js';
 import { PlatformAdminGuard } from '../admin/guards/platform-admin.guard.js';
 import { PlatformAdminRoute } from '../../common/decorators/platform-admin-route.decorator.js';
+import { CsrfGuard } from '../admin/guards/csrf.guard.js';
 
 @Controller('admin/blog')
-@UseGuards(PlatformAdminGuard)
+@UseGuards(PlatformAdminGuard, CsrfGuard)
 @PlatformAdminRoute()
 export class BlogAdminController {
   constructor(private readonly blogService: BlogService) {}

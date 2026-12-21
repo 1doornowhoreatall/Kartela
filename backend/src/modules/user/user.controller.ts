@@ -24,7 +24,7 @@ export class UserController {
   }
 
   @Get()
-  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST)
+  @Roles(UserRole.CLINIC_OWNER, UserRole.SUPER_ADMIN, UserRole.DOCTOR, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.LABORATORY_STAFF)
   async findAll(
     @CurrentUser('tenant_id') tenantId: string,
     @Query() pagination?: PaginationDto,

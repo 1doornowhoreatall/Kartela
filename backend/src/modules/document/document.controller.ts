@@ -80,7 +80,7 @@ export class DocumentController {
   }
 
   @Get()
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF, UserRole.SUPER_ADMIN, UserRole.PATIENT)
   async findByPatient(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -90,7 +90,7 @@ export class DocumentController {
   }
 
   @Get(':id')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF, UserRole.SUPER_ADMIN, UserRole.PATIENT)
   async findOne(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,
@@ -100,7 +100,7 @@ export class DocumentController {
   }
 
   @Get(':id/download')
-  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.PATIENT)
+  @Roles(UserRole.DOCTOR, UserRole.CLINIC_OWNER, UserRole.NURSE, UserRole.RECEPTIONIST, UserRole.ACCOUNTANT, UserRole.LABORATORY_STAFF, UserRole.SUPER_ADMIN, UserRole.PATIENT)
   async download(
     @CurrentUser('tenant_id') tenantId: string,
     @CurrentUser() user: any,

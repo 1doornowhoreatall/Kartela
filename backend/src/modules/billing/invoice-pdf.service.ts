@@ -266,6 +266,15 @@ export class InvoicePdfService {
     if (doc.y > 705) doc.addPage();
 
     const y = doc.y;
+    const live = (process.env.FISCALIZATION_PROVIDER || 'stub') !== 'stub';
+    if (!live) {
+      doc.roundedRect(48, y, 497, 62, 10).fill('#fffbeb').stroke('#fde68a');
+      doc.font('Helvetica-Bold').fontSize(9).fillColor('#92400e').text('INTERNAL REFERENCE — NOT A FISCAL INVOICE', 66, y + 14);
+      doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(`Reference: ${invoice.fiscal_code || '-'}`, 66, y + 31, { width: 460 });
+      doc.fillColor('#92400e').text('DPT fiscalization is not connected. This document is not valid for tax purposes.', 66, y + 45, { width: 460 });
+      doc.y = y + 80;
+      return;
+    }
     doc.roundedRect(48, y, 497, 62, 10).fill('#ecfdf5').stroke('#bbf7d0');
     doc.font('Helvetica-Bold').fontSize(9).fillColor('#047857').text('Fiskalizimi', 66, y + 14);
     doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(`Kodi fiskal: ${invoice.fiscal_code || '-'}`, 66, y + 31, { width: 460 });

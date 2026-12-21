@@ -292,29 +292,39 @@ export class ThermalReceiptService {
         doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
         y += 4;
 
-        const tenantFiscal = tenant.fiscal_code || '';
-        if (tenantFiscal) {
-          doc.font('Helvetica-Bold').fontSize(6).fillColor('#000000').text(`NSLF: ${tenantFiscal}`, MARGIN, y);
+        const live = (process.env.FISCALIZATION_PROVIDER || 'stub') !== 'stub';
+        if (!live) {
+          doc.font('Helvetica-Bold').fontSize(6).fillColor('#92400e').text('INTERNAL REFERENCE — NOT A FISCAL RECEIPT', MARGIN, y, { width: CONTENT_WIDTH });
           y += 8;
-        }
-
-        if (invoice.fiscal_code) {
-          doc.font('Helvetica').fontSize(6).fillColor('#000000').text(`NIVF: ${invoice.fiscal_code}`, MARGIN, y);
+          if (invoice.fiscal_code) {
+            doc.font('Helvetica').fontSize(6).fillColor('#000000').text(`Ref: ${invoice.fiscal_code}`, MARGIN, y, { width: CONTENT_WIDTH });
+            y += 8;
+          }
+          doc.font('Helvetica').fontSize(5).fillColor('#92400e').text('DPT fiscalization is not connected. Not valid for tax purposes.', MARGIN, y, { width: CONTENT_WIDTH });
           y += 8;
-        }
+        } else {
+          const tenantFiscal = tenant.fiscal_code || '';
+          if (tenantFiscal) {
+            doc.font('Helvetica-Bold').fontSize(6).fillColor('#000000').text(`NSLF: ${tenantFiscal}`, MARGIN, y);
+            y += 8;
+          }
 
-        // Embed pre-generated QR code for fiscal verification URL — centered & larger
-        if (invoice.fiscal_url) {
-          doc.font('Helvetica').fontSize(6).fillColor('#2563eb').text(`Verifikimi: ${invoice.fiscal_url}`, MARGIN, y, {
-            width: CONTENT_WIDTH,
-          });
-          y += 8;
+          if (invoice.fiscal_code) {
+            doc.font('Helvetica').fontSize(6).fillColor('#000000').text(`NIVF: ${invoice.fiscal_code}`, MARGIN, y);
+            y += 8;
+          }
 
-          if (qrDataUrl) {
-            // Center the QR code
-            const qrX = (PAGE_WIDTH - qrSize) / 2;
-            doc.image(qrDataUrl, qrX, y, { fit: [qrSize, qrSize] });
-            y += qrSize + 6;
+          if (invoice.fiscal_url) {
+            doc.font('Helvetica').fontSize(6).fillColor('#2563eb').text(`Verifikimi: ${invoice.fiscal_url}`, MARGIN, y, {
+              width: CONTENT_WIDTH,
+            });
+            y += 8;
+
+            if (qrDataUrl) {
+              const qrX = (PAGE_WIDTH - qrSize) / 2;
+              doc.image(qrDataUrl, qrX, y, { fit: [qrSize, qrSize] });
+              y += qrSize + 6;
+            }
           }
         }
 

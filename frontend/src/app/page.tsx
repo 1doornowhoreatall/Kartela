@@ -172,8 +172,9 @@ export default function LandingPage() {
               ))}
             </nav>
 
-            <div className="hidden items-center gap-3 md:flex">
+            <div className="hidden items-center gap-1.5 lg:flex">
               <LanguageSwitch currentLang={currentLang} onChange={(lang) => i18n.changeLanguage(lang)} />
+              <span className="mx-2 h-6 w-px bg-slate-200" aria-hidden="true" />
               {isAuthenticated ? (
                 <button
                   type="button"
@@ -184,7 +185,10 @@ export default function LandingPage() {
                 </button>
               ) : (
                 <>
-                  <Link href="/login" className="text-sm font-medium text-slate-600 hover:text-sky-600">
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-sky-600"
+                  >
                     {t('landing.sign_in')}
                   </Link>
                   <Link
@@ -199,7 +203,7 @@ export default function LandingPage() {
 
             <button
               type="button"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 md:hidden"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 lg:hidden"
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={mobileMenuOpen}
               onClick={() => setMobileMenuOpen((open) => !open)}
@@ -210,7 +214,7 @@ export default function LandingPage() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="border-t border-slate-200 bg-white px-4 py-4 md:hidden">
+          <div className="border-t border-slate-200 bg-white px-4 py-4 lg:hidden">
             <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
               {navLinks.map((link) => (
                 <Link

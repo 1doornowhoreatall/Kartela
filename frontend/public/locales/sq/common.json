@@ -1644,6 +1644,17 @@
       "reply_hint": "Përgjigju drejtpërdrejt në adresën email më poshtë.",
       "failed_load": "Nuk u ngarkuan mesazhet",
       "failed_action": "Veprimi dështoi"
+    },
+    "nav": {
+      "overview": "Përmbledhje",
+      "clinics": "Klinikat",
+      "users": "Përdoruesit",
+      "subscriptions": "Abonimet",
+      "plans": "Planet",
+      "blog": "Blog",
+      "help": "Ndihmë",
+      "messages": "Mesazhet",
+      "audit": "Auditimi"
     }
   },
   "appointments": {
