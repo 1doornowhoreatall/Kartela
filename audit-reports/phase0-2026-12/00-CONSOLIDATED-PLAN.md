@@ -321,3 +321,18 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **Integration verification (lead):** backend build clean; **734/734 unit tests** (58 suites); fresh-DB **19-migration chain zero drift**; billing 52/52, medication history 7/7, duplicate 21/21.
 
 **Carried forward to cycle 9:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); medication dispensing/pharmacy workflow (Dispensing/MedicationAdministration model); patient merge/write operation (needs a merge/staging schema + re-pointing ~15 relations); FHIR write operations; specialty templates (dentistry odontogram first); composite tenant FKs for PrescriptionAudit; retire database/ references in remaining docs; per-endpoint k6 breakdown + release-gate thresholding.
+
+---
+
+## 15. Cycle 9 Status (2026-12-21, ninth swarm — 2 agents completed, ratelimit agent finished its long run, lead fixed the seed gap + finalized docs)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Medication dispensing/pharmacy workflow + PrescriptionAudit FK | med-dispensing-agent | Done — MedicationAdministration model + migration 20261222000000 (RLS enabled+FORCE), 3 endpoints, DISPENSE_MEDICATION audit; medication 38/38; fresh-DB zero drift |
+| Retire legacy database/ doc references + README drift | docs-cleanup-agent | Done — no actionable legacy SQL instructions remain; README quickstart corrected (db:seed, env path, root npm install) |
+| Demo seed plan catalog (SubscriptionGuard 403 fix) | lead | Done — seeder upserts all 5 plans w/ all features; fixes the 403 on every @RequireFeature route for the demo tenant; verified at runtime |
+| Perf baseline finalization (per-endpoint, p99, 2 bug fixes) | ratelimit-perf-agent (finished) | Done — env-configurable rate limits (defaults unchanged), k6 installed, cookie-shape + subscription-seed bugs fixed, per-endpoint baseline committed (c8aa5ed) |
+
+**Integration verification (lead):** backend build clean; **748/748 unit tests** (59 suites); fresh-DB **20-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; medication_administrations RLS enabled+forced; seeder plan catalog verified at runtime.
+
+**Carried forward to cycle 10:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); patient merge/write operation (merge/staging schema + re-point ~15 relations + @@unique(national_id) handling); FHIR write operations; specialty templates (dentistry odontogram first); PRODUCTION_READINESS.md legacy schema citations (historical); docs/folder_structure.md stale facts (Next.js 15 -> 16.2.9, backend/prisma -> root prisma); release-gate thresholding on the k6 baseline.

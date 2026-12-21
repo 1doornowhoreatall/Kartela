@@ -3,6 +3,22 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 9)
+
+### Clinical
+- **Medication dispensing / pharmacy workflow:** new `MedicationAdministration` model (a dispensing record: patient, optional prescription/item link, medication_name, quantity, dispenser, status, notes) + migration `20261222000000` with **RLS enabled + FORCE** and the standard tenant-isolation policy. Endpoints: `POST /medications/administrations` (dispense), `GET /medications/administrations/:patientId` (per-patient dispensing history, PATIENT-self scoped), `GET /medications/administrations` (tenant-scoped paginated list). Audit action `DISPENSE_MEDICATION`. Completes the medication module arc (catalog → history → dispensing).
+- **PrescriptionAudit tenant FK:** the bundled schema hardening adds the missing `prescription_audits.tenant_id -> tenants(id)` FK.
+
+### Demo / Dev environment
+- **Demo seed now creates the plan catalog:** the seeder upserts all five plans (FREE/BASIC/PRO/PREMIUM/ENTERPRISE) with all features enabled + tiered limits. **Fixes a real bug:** `SubscriptionGuard` resolves a tenant's plan by name and checks `plan.features`, but the demo seed created no `Plan` rows — so every `@RequireFeature` route (billing, lab, imaging, ai_assist, telemedicine) returned **403** for the seeded demo tenant. Verified at runtime: plans created, demo tenant references PRO. (Prices intentionally left at 0 — pricing is a business decision, not demo data.)
+
+### Docs
+- **README quickstart drift corrected:** `db:seed` description (it is the Prisma/TS seeder, not psql), env template path (`backend/.env.example`), and the missing root `npm install` step. A full-repo audit confirmed no actionable legacy `database/` SQL instructions remain in docs/ or README (remaining mentions are intentional historical/deprecation notes).
+
+### Verification (cycle 9)
+- Backend build clean; **748/748 unit tests** (59 suites); fresh-DB **20-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; `medication_administrations` RLS enabled+forced confirmed; seeder plan catalog verified at runtime.
+- (Cycle-8 performance work finalized separately: env-configurable rate limits with unchanged defaults + per-endpoint k6 baseline — see `docs/PERFORMANCE_BASELINE.md`, commit c8aa5ed.)
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 8)
 
 ### Billing

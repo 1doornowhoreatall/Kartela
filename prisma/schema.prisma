@@ -105,16 +105,16 @@ enum PaymentStatus {
 }
 
 model PlatformAdmin {
-  id                   String    @id @default(uuid())
-  email                String    @unique
-  password_hash        String
-  first_name           String
-  last_name            String
-  is_active            Boolean   @default(true)
-  failed_login_attempts Int      @default(0)
-  lockout_until        DateTime?
-  created_at           DateTime  @default(now())
-  updated_at           DateTime  @updatedAt
+  id                    String    @id @default(uuid())
+  email                 String    @unique
+  password_hash         String
+  first_name            String
+  last_name             String
+  is_active             Boolean   @default(true)
+  failed_login_attempts Int       @default(0)
+  lockout_until         DateTime?
+  created_at            DateTime  @default(now())
+  updated_at            DateTime  @updatedAt
 
   @@map("platform_admins")
 }
@@ -141,71 +141,72 @@ model Plan {
 }
 
 model Tenant {
-  id                String             @id @default(uuid())
-  name              String
-  fiscal_code       String?            @unique // NIPT for business registration in Albania
-  email             String             @unique
-  phone             String?
-  address           String?
-  is_active         Boolean            @default(true)
-  subscription_plan SubscriptionPlan   @default(PRO)
-  email_verified    Boolean            @default(false)
-  email_verified_at DateTime?
-  verification_token String?
+  id                         String           @id @default(uuid())
+  name                       String
+  fiscal_code                String?          @unique // NIPT for business registration in Albania
+  email                      String           @unique
+  phone                      String?
+  address                    String?
+  is_active                  Boolean          @default(true)
+  subscription_plan          SubscriptionPlan @default(PRO)
+  email_verified             Boolean          @default(false)
+  email_verified_at          DateTime?
+  verification_token         String?
   verification_token_expires DateTime?
-  terms_accepted    Boolean            @default(false)
-  terms_accepted_at DateTime?
-  created_at        DateTime           @default(now())
-  updated_at        DateTime           @updatedAt
+  terms_accepted             Boolean          @default(false)
+  terms_accepted_at          DateTime?
+  created_at                 DateTime         @default(now())
+  updated_at                 DateTime         @updatedAt
 
   // Branding / PDF customization
-  logo_url          String?
-  clinic_stamp_url  String?
-  primary_color     String             @default("#2563eb")
-  secondary_color   String             @default("#ffffff")
-  pdf_header_text   String?
-  pdf_footer_text   String?
+  logo_url         String?
+  clinic_stamp_url String?
+  primary_color    String  @default("#2563eb")
+  secondary_color  String  @default("#ffffff")
+  pdf_header_text  String?
+  pdf_footer_text  String?
 
-  users             User[]
-  patients          Patient[]
-  allergies         Allergy[]
-  medical_infos     MedicalInfo[]
-  appointments      Appointment[]
+  users                      User[]
+  patients                   Patient[]
+  allergies                  Allergy[]
+  medical_infos              MedicalInfo[]
+  appointments               Appointment[]
   appointment_status_history AppointmentStatusHistory[]
-  vital_signs       VitalSign[]
-  soap_notes        SOAPNote[]
-  diagnoses         Diagnosis[]
-  soap_note_amendments SOAPNoteAmendment[]
-  prescriptions     Prescription[]
-  prescription_audits PrescriptionAudit[]
-  medications       Medication[]
-  lab_orders        LabOrder[]
-  lab_results       LabResult[]
-  imaging_orders    ImagingOrder[]
-  invoices          Invoice[]
-  payments          Payment[]
-  documents         Document[]
-  tele_sessions     TelemedicineSession[]
-  tele_messages     TelemedicineMessage[]
-  audit_logs        AuditLog[]
-  subscriptions     Subscription[]
-  subscription_payments SubscriptionPayment[]
-  notifications     Notification[]
-  notification_preferences NotificationPreference[]
-  sms_logs          SmsLog[]
-  inventory_categories InventoryCategory[]
-  inventory_items   InventoryItem[]
-  inventory_movements InventoryMovement[]
-  doctor_availabilities DoctorAvailability[] @relation("TenantAvailabilities")
-  doctor_time_offs      DoctorTimeOff[]    @relation("TenantTimeOffs")
-  doctor_breaks        DoctorBreak[]      @relation("TenantBreaks")
-  recurring_appointments RecurringAppointment[]
-  intake_forms         PatientIntakeForm[]
-  payment_plans        InvoicePaymentPlan[]
-  recall_logs          RecallLog[]
-  consent_signatures  ConsentSignature[]
-  billing_items        BillingItem[]
-  invoice_share_logs  InvoiceShareLog[]
+  vital_signs                VitalSign[]
+  soap_notes                 SOAPNote[]
+  diagnoses                  Diagnosis[]
+  soap_note_amendments       SOAPNoteAmendment[]
+  prescriptions              Prescription[]
+  prescription_audits        PrescriptionAudit[]
+  medications                Medication[]
+  medication_administrations MedicationAdministration[]
+  lab_orders                 LabOrder[]
+  lab_results                LabResult[]
+  imaging_orders             ImagingOrder[]
+  invoices                   Invoice[]
+  payments                   Payment[]
+  documents                  Document[]
+  tele_sessions              TelemedicineSession[]
+  tele_messages              TelemedicineMessage[]
+  audit_logs                 AuditLog[]
+  subscriptions              Subscription[]
+  subscription_payments      SubscriptionPayment[]
+  notifications              Notification[]
+  notification_preferences   NotificationPreference[]
+  sms_logs                   SmsLog[]
+  inventory_categories       InventoryCategory[]
+  inventory_items            InventoryItem[]
+  inventory_movements        InventoryMovement[]
+  doctor_availabilities      DoctorAvailability[]       @relation("TenantAvailabilities")
+  doctor_time_offs           DoctorTimeOff[]            @relation("TenantTimeOffs")
+  doctor_breaks              DoctorBreak[]              @relation("TenantBreaks")
+  recurring_appointments     RecurringAppointment[]
+  intake_forms               PatientIntakeForm[]
+  payment_plans              InvoicePaymentPlan[]
+  recall_logs                RecallLog[]
+  consent_signatures         ConsentSignature[]
+  billing_items              BillingItem[]
+  invoice_share_logs         InvoiceShareLog[]
 
   // Child tables whose rows carry tenant_id (composite tenant FKs — defense in depth:
   // a child row can never reference a parent row from another tenant).
@@ -214,53 +215,54 @@ model Tenant {
   payment_plan_installments PaymentPlanInstallment[]
   user_sessions             UserSession[]
 
-  preferred_paper  String             @default("A4") // "A4" | "A5" | "THERMAL_80MM" — per-clinic print preference
+  preferred_paper String @default("A4") // "A4" | "A5" | "THERMAL_80MM" — per-clinic print preference
 
   // Recall/Reminder configuration
-  recall_days      Int                @default(90) // Days after last completed appointment to consider patient due for recall
+  recall_days Int @default(90) // Days after last completed appointment to consider patient due for recall
 
   @@map("tenants")
 }
 
 model User {
-  id                 String             @id @default(uuid())
-  tenant_id          String
-  email              String             @unique
-  username           String?
-  password_hash      String
-  first_name         String
-  last_name          String
-  phone              String?
-  role               UserRole           @default(DOCTOR)
-  is_active          Boolean            @default(true)
-  mfa_enabled        Boolean            @default(false)
-  mfa_secret            String?
-  mfa_recovery_codes    String[]
-  refresh_token_hash    String?
-  password_reset_token  String?
+  id                     String    @id @default(uuid())
+  tenant_id              String
+  email                  String    @unique
+  username               String?
+  password_hash          String
+  first_name             String
+  last_name              String
+  phone                  String?
+  role                   UserRole  @default(DOCTOR)
+  is_active              Boolean   @default(true)
+  mfa_enabled            Boolean   @default(false)
+  mfa_secret             String?
+  mfa_recovery_codes     String[]
+  refresh_token_hash     String?
+  password_reset_token   String?
   password_reset_expires DateTime?
-  failed_login_attempts Int       @default(0)
-  lockout_until         DateTime?
-  patient_id            String?
-  created_at            DateTime  @default(now())
-  updated_at            DateTime  @updatedAt
+  failed_login_attempts  Int       @default(0)
+  lockout_until          DateTime?
+  patient_id             String?
+  created_at             DateTime  @default(now())
+  updated_at             DateTime  @updatedAt
 
-  tenant             Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient            Patient?           @relation(fields: [patient_id], references: [id])
-  sessions           UserSession[]
-  audit_logs         AuditLog[]
-  soap_notes         SOAPNote[]         @relation("DoctorSOAPNotes")
-  prescriptions      Prescription[]     @relation("DoctorPrescriptions")
-  ordered_labs       LabOrder[]         @relation("LabOrdersCreated")
-  ordered_images     ImagingOrder[]     @relation("ImagingOrdersCreated")
-  appointments       Appointment[]      @relation("DoctorAppointments")
-  recurring_appointments RecurringAppointment[] @relation("DoctorRecurringAppointments")
-  notifications      Notification[]
+  tenant                  Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient                 Patient?                   @relation(fields: [patient_id], references: [id])
+  sessions                UserSession[]
+  audit_logs              AuditLog[]
+  soap_notes              SOAPNote[]                 @relation("DoctorSOAPNotes")
+  prescriptions           Prescription[]             @relation("DoctorPrescriptions")
+  ordered_labs            LabOrder[]                 @relation("LabOrdersCreated")
+  ordered_images          ImagingOrder[]             @relation("ImagingOrdersCreated")
+  appointments            Appointment[]              @relation("DoctorAppointments")
+  recurring_appointments  RecurringAppointment[]     @relation("DoctorRecurringAppointments")
+  notifications           Notification[]
   notification_preference NotificationPreference?
-  inventory_movements InventoryMovement[]
-  doctor_availabilities DoctorAvailability[] @relation("DoctorAvailabilitiesRelation")
-  doctor_time_offs      DoctorTimeOff[]    @relation("DoctorTimeOffsRelation")
-  doctor_breaks        DoctorBreak[]      @relation("DoctorBreaksRelation")
+  inventory_movements     InventoryMovement[]
+  doctor_availabilities   DoctorAvailability[]       @relation("DoctorAvailabilitiesRelation")
+  doctor_time_offs        DoctorTimeOff[]            @relation("DoctorTimeOffsRelation")
+  doctor_breaks           DoctorBreak[]              @relation("DoctorBreaksRelation")
+  dispensed_medications   MedicationAdministration[] @relation("DispensedMedications")
 
   @@unique([tenant_id, username])
   @@index([tenant_id])
@@ -278,8 +280,8 @@ model UserSession {
   expires_at DateTime
   created_at DateTime @default(now())
 
-  tenant     Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([user_id])
@@ -287,43 +289,44 @@ model UserSession {
 }
 
 model Patient {
-  id                       String             @id @default(uuid())
-  tenant_id                String
-  full_name                String
-  date_of_birth            DateTime
-  gender                   String
-  national_id              String?            // NID / Letërnjoftim (Albanian ID card)
-  passport_number          String?
-  phone                    String?
-  email                    String?
-  address                  String?
-  insurance_provider       String?            // FSDKSH (Albanian Public Health Insurance) or private
-  insurance_policy_number  String?
-  emergency_name           String?
-  emergency_phone          String?
-  emergency_relation       String?
-  
-  created_at               DateTime           @default(now())
-  updated_at               DateTime           @updatedAt
-  created_by               String?
-  updated_by               String?
+  id                      String   @id @default(uuid())
+  tenant_id               String
+  full_name               String
+  date_of_birth           DateTime
+  gender                  String
+  national_id             String? // NID / Letërnjoftim (Albanian ID card)
+  passport_number         String?
+  phone                   String?
+  email                   String?
+  address                 String?
+  insurance_provider      String? // FSDKSH (Albanian Public Health Insurance) or private
+  insurance_policy_number String?
+  emergency_name          String?
+  emergency_phone         String?
+  emergency_relation      String?
 
-  tenant                   Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
-  linked_users             User[]
-  medical_info             MedicalInfo?
-  allergies               Allergy[]
-  appointments             Appointment[]
-  vital_signs              VitalSign[]
-  soap_notes               SOAPNote[]
-  prescriptions            Prescription[]
-  lab_orders               LabOrder[]
-  imaging_orders           ImagingOrder[]
-  invoices                 Invoice[]
-  documents                Document[]
-  intake_forms             PatientIntakeForm[]
-  recurring_appointments   RecurringAppointment[]
-  recall_logs              RecallLog[]
-  consent_signatures      ConsentSignature[]
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+  updated_by String?
+
+  tenant                     Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  linked_users               User[]
+  medical_info               MedicalInfo?
+  allergies                  Allergy[]
+  appointments               Appointment[]
+  vital_signs                VitalSign[]
+  soap_notes                 SOAPNote[]
+  prescriptions              Prescription[]
+  lab_orders                 LabOrder[]
+  imaging_orders             ImagingOrder[]
+  invoices                   Invoice[]
+  documents                  Document[]
+  intake_forms               PatientIntakeForm[]
+  recurring_appointments     RecurringAppointment[]
+  recall_logs                RecallLog[]
+  consent_signatures         ConsentSignature[]
+  medication_administrations MedicationAdministration[]
 
   @@unique([tenant_id, national_id])
   @@index([tenant_id])
@@ -341,14 +344,14 @@ model MedicalInfo {
   vaccinations     String[] @default([])
   family_history   String?
   medications      String[] @default([])
-  
-  created_at       DateTime @default(now())
-  updated_at       DateTime @updatedAt
-  created_by       String?
-  updated_by       String?
 
-  tenant           Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient          Patient  @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+  updated_by String?
+
+  tenant  Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@map("medical_infos")
@@ -357,19 +360,19 @@ model MedicalInfo {
 /// Structured allergy tracking for patient safety.
 /// Complements the free-text allergies[] in MedicalInfo with severity, reaction, and date.
 model Allergy {
-  id           String   @id @default(uuid())
-  tenant_id    String
-  patient_id   String
-  allergen     String   // e.g., "Penicillin", "Latex", "Shellfish"
-  severity     String   @default("MODERATE") // MILD, MODERATE, SEVERE, FATAL
-  reaction     String?  // e.g., "Rash", "Anaphylaxis", "GI upset"
-  noted_at     DateTime @default(now())
-  created_at   DateTime @default(now())
-  updated_at   DateTime @updatedAt
-  created_by   String?
+  id         String   @id @default(uuid())
+  tenant_id  String
+  patient_id String
+  allergen   String // e.g., "Penicillin", "Latex", "Shellfish"
+  severity   String   @default("MODERATE") // MILD, MODERATE, SEVERE, FATAL
+  reaction   String? // e.g., "Rash", "Anaphylaxis", "GI upset"
+  noted_at   DateTime @default(now())
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
 
-  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient      Patient  @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
 
   @@unique([tenant_id, patient_id, allergen])
   @@index([tenant_id])
@@ -389,22 +392,22 @@ model Appointment {
   notes            String?
   sms_sent         Boolean           @default(false)
   email_sent       Boolean           @default(false)
-  
-  created_at       DateTime          @default(now())
-  updated_at       DateTime          @updatedAt
-  created_by       String?
-  updated_by       String?
 
-  tenant           Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient          Patient           @relation(fields: [patient_id], references: [id], onDelete: Cascade)
-  doctor           User              @relation("DoctorAppointments", fields: [doctor_id], references: [id], onDelete: SetNull)
-  status_history   AppointmentStatusHistory[]
-  soap_notes       SOAPNote[]
-  lab_orders       LabOrder[]
-  invoices         Invoice[]
-  tele_session     TelemedicineSession?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+  updated_by String?
+
+  tenant                   Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient                  Patient                    @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  doctor                   User                       @relation("DoctorAppointments", fields: [doctor_id], references: [id], onDelete: SetNull)
+  status_history           AppointmentStatusHistory[]
+  soap_notes               SOAPNote[]
+  lab_orders               LabOrder[]
+  invoices                 Invoice[]
+  tele_session             TelemedicineSession?
   recurring_appointment_id String?
-  recurring_appointment RecurringAppointment? @relation(fields: [recurring_appointment_id], references: [id], onDelete: SetNull)
+  recurring_appointment    RecurringAppointment?      @relation(fields: [recurring_appointment_id], references: [id], onDelete: SetNull)
 
   @@index([tenant_id])
   @@index([tenant_id, status])
@@ -414,19 +417,19 @@ model Appointment {
 }
 
 model DoctorAvailability {
-  id         String   @id @default(uuid())
-  tenant_id  String
-  doctor_id  String
-  day_of_week Int      // 0=Sunday, 1=Monday, ..., 6=Saturday
-  start_time  String   // "HH:MM" in 24h format, e.g. "08:00"
-  end_time    String   // "HH:MM" e.g. "17:00"
-  is_active   Boolean  @default(true)
+  id          String  @id @default(uuid())
+  tenant_id   String
+  doctor_id   String
+  day_of_week Int // 0=Sunday, 1=Monday, ..., 6=Saturday
+  start_time  String // "HH:MM" in 24h format, e.g. "08:00"
+  end_time    String // "HH:MM" e.g. "17:00"
+  is_active   Boolean @default(true)
 
-  created_at  DateTime @default(now())
-  updated_at  DateTime @updatedAt
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 
-  tenant      Tenant    @relation("TenantAvailabilities", fields: [tenant_id], references: [id], onDelete: Cascade)
-  doctor      User      @relation("DoctorAvailabilitiesRelation", fields: [doctor_id], references: [id], onDelete: Cascade)
+  tenant Tenant @relation("TenantAvailabilities", fields: [tenant_id], references: [id], onDelete: Cascade)
+  doctor User   @relation("DoctorAvailabilitiesRelation", fields: [doctor_id], references: [id], onDelete: Cascade)
 
   @@unique([doctor_id, day_of_week])
   @@index([tenant_id])
@@ -435,21 +438,21 @@ model DoctorAvailability {
 }
 
 model DoctorTimeOff {
-  id         String    @id @default(uuid())
-  tenant_id  String
-  doctor_id  String
-  block_type BlockType @default(VACATION)
-  title      String
-  start_date DateTime
-  end_date   DateTime
-  reason     String?
-  is_approved Boolean  @default(true)
+  id          String    @id @default(uuid())
+  tenant_id   String
+  doctor_id   String
+  block_type  BlockType @default(VACATION)
+  title       String
+  start_date  DateTime
+  end_date    DateTime
+  reason      String?
+  is_approved Boolean   @default(true)
 
-  created_at  DateTime @default(now())
-  updated_at  DateTime @updatedAt
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 
-  tenant      Tenant    @relation("TenantTimeOffs", fields: [tenant_id], references: [id], onDelete: Cascade)
-  doctor      User      @relation("DoctorTimeOffsRelation", fields: [doctor_id], references: [id], onDelete: Cascade)
+  tenant Tenant @relation("TenantTimeOffs", fields: [tenant_id], references: [id], onDelete: Cascade)
+  doctor User   @relation("DoctorTimeOffsRelation", fields: [doctor_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([doctor_id])
@@ -458,18 +461,18 @@ model DoctorTimeOff {
 }
 
 model DoctorBreak {
-  id         String   @id @default(uuid())
-  tenant_id  String
-  doctor_id  String
-  day_of_week Int      // 0=Sunday, 1=Monday, ..., 6=Saturday
-  start_time  String   // "HH:MM" in 24h format, e.g. "12:00"
-  end_time    String   // "HH:MM" e.g. "13:00"
+  id          String   @id @default(uuid())
+  tenant_id   String
+  doctor_id   String
+  day_of_week Int // 0=Sunday, 1=Monday, ..., 6=Saturday
+  start_time  String // "HH:MM" in 24h format, e.g. "12:00"
+  end_time    String // "HH:MM" e.g. "13:00"
   label       String   @default("Lunch break")
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
 
-  tenant      Tenant    @relation("TenantBreaks", fields: [tenant_id], references: [id], onDelete: Cascade)
-  doctor      User      @relation("DoctorBreaksRelation", fields: [doctor_id], references: [id], onDelete: Cascade)
+  tenant Tenant @relation("TenantBreaks", fields: [tenant_id], references: [id], onDelete: Cascade)
+  doctor User   @relation("DoctorBreaksRelation", fields: [doctor_id], references: [id], onDelete: Cascade)
 
   @@unique([doctor_id, day_of_week, start_time])
   @@index([tenant_id])
@@ -489,21 +492,21 @@ model VitalSign {
   heart_rate        Int?
   body_temp_c       Float?
   oxygen_saturation Int?
-  
-  created_at        DateTime @default(now())
-  updated_at        DateTime @updatedAt
-  created_by        String?
-  updated_by        String?
 
-  tenant            Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient           Patient  @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+  updated_by String?
+
+  tenant  Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id, patient_id])
   @@map("vital_signs")
 }
 
 model SOAPNote {
-  id             String        @id @default(uuid())
+  id             String    @id @default(uuid())
   tenant_id      String
   patient_id     String
   appointment_id String
@@ -520,21 +523,21 @@ model SOAPNote {
   status           String    @default("DRAFT") // DRAFT, SIGNED
   signed_by        String?
   signed_at        DateTime?
-  amendment_reason String?   // reserved: reason of the most recent amendment; amendments live in soap_note_amendments (signed rows cannot be updated by the immutability trigger)
-  superseded_by    String?   // id of the SOAP note that supersedes this one, when replaced
+  amendment_reason String? // reserved: reason of the most recent amendment; amendments live in soap_note_amendments (signed rows cannot be updated by the immutability trigger)
+  superseded_by    String? // id of the SOAP note that supersedes this one, when replaced
 
-  created_at     DateTime      @default(now())
-  updated_at     DateTime      @updatedAt
-  created_by     String?
-  updated_by     String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+  updated_by String?
 
-  tenant         Tenant        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient        Patient       @relation(fields: [patient_id], references: [id], onDelete: Cascade)
-  appointment    Appointment   @relation(fields: [appointment_id], references: [id], onDelete: Cascade)
-  doctor         User          @relation("DoctorSOAPNotes", fields: [doctor_id], references: [id], onDelete: SetNull)
-  diagnoses      Diagnosis[]
-  prescriptions  Prescription[]
-  amendments     SOAPNoteAmendment[]
+  tenant        Tenant              @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient       Patient             @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  appointment   Appointment         @relation(fields: [appointment_id], references: [id], onDelete: Cascade)
+  doctor        User                @relation("DoctorSOAPNotes", fields: [doctor_id], references: [id], onDelete: SetNull)
+  diagnoses     Diagnosis[]
+  prescriptions Prescription[]
+  amendments    SOAPNoteAmendment[]
 
   @@index([tenant_id])
   @@index([patient_id])
@@ -542,21 +545,21 @@ model SOAPNote {
 }
 
 model Diagnosis {
-  id           String   @id @default(uuid())
+  id           String  @id @default(uuid())
   tenant_id    String
   soap_note_id String
   icd10_code   String
   description  String
-  severity     String?  // MILD, MODERATE, SEVERE
-  status       String   @default("ACTIVE") // ACTIVE, RESOLVED, CHRONIC
-  
-  created_at   DateTime @default(now())
-  updated_at   DateTime @updatedAt
-  created_by   String?
-  updated_by   String?
+  severity     String? // MILD, MODERATE, SEVERE
+  status       String  @default("ACTIVE") // ACTIVE, RESOLVED, CHRONIC
 
-  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  soap_note    SOAPNote @relation(fields: [soap_note_id], references: [id], onDelete: Cascade)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+  updated_by String?
+
+  tenant    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  soap_note SOAPNote @relation(fields: [soap_note_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([icd10_code])
@@ -569,9 +572,9 @@ model SOAPNoteAmendment {
   id               String   @id @default(uuid())
   tenant_id        String
   soap_note_id     String
-  amended_by       String   // user id of the clinician filing the amendment
+  amended_by       String // user id of the clinician filing the amendment
   amendment_reason String
-  changes          Json     // { field: { old, new } } / { diagnoses: [...] }
+  changes          Json // { field: { old, new } } / { diagnoses: [...] }
   created_at       DateTime @default(now())
 
   tenant    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
@@ -583,29 +586,30 @@ model SOAPNoteAmendment {
 }
 
 model Prescription {
-  id                String             @id @default(uuid())
-  tenant_id         String
-  patient_id        String
-  soap_note_id      String?
-  doctor_id         String
-  prescription_number String?            // Sequential prescription number per tenant
-  digital_signature String?            // Hash or base64 cryptographic signature
-  signed_at         DateTime?
-  is_cancelled      Boolean            @default(false)
+  id                  String    @id @default(uuid())
+  tenant_id           String
+  patient_id          String
+  soap_note_id        String?
+  doctor_id           String
+  prescription_number String? // Sequential prescription number per tenant
+  digital_signature   String? // Hash or base64 cryptographic signature
+  signed_at           DateTime?
+  is_cancelled        Boolean   @default(false)
   // DRAFT, FINALIZED, CANCELLED
-  prescription_status String           @default("DRAFT")
+  prescription_status String    @default("DRAFT")
 
-  created_at        DateTime           @default(now())
-  updated_at        DateTime           @updatedAt
-  created_by        String?
-  updated_by        String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+  updated_by String?
 
-  tenant            Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient           Patient            @relation(fields: [patient_id], references: [id], onDelete: Cascade)
-  soap_note         SOAPNote?          @relation(fields: [soap_note_id], references: [id])
-  doctor            User               @relation("DoctorPrescriptions", fields: [doctor_id], references: [id], onDelete: SetNull)
-  items             PrescriptionItem[]
-  audits            PrescriptionAudit[]
+  tenant          Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient         Patient                    @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  soap_note       SOAPNote?                  @relation(fields: [soap_note_id], references: [id])
+  doctor          User                       @relation("DoctorPrescriptions", fields: [doctor_id], references: [id], onDelete: SetNull)
+  items           PrescriptionItem[]
+  audits          PrescriptionAudit[]
+  administrations MedicationAdministration[]
 
   @@unique([tenant_id, prescription_number])
   @@index([tenant_id])
@@ -614,23 +618,24 @@ model Prescription {
 }
 
 model PrescriptionItem {
-  id                String       @id @default(uuid())
+  id                String   @id @default(uuid())
   tenant_id         String
   prescription_id   String
   medication_name   String
-  medication_id     String?      // optional reference to the tenant medication catalog;
-                          // free-text fields above stay authoritative for non-catalog items
+  medication_id     String? // optional reference to the tenant medication catalog;
+  // free-text fields above stay authoritative for non-catalog items
   active_ingredient String?
   dosage            String
   frequency         String
   duration_days     Int
   instructions      String?
-  created_at        DateTime     @default(now())
-  updated_at        DateTime     @updatedAt
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
 
-  tenant            Tenant       @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  prescription      Prescription @relation(fields: [prescription_id], references: [id], onDelete: Cascade)
-  medication        Medication?  @relation(fields: [medication_id], references: [id], onDelete: SetNull)
+  tenant          Tenant                     @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  prescription    Prescription               @relation(fields: [prescription_id], references: [id], onDelete: Cascade)
+  medication      Medication?                @relation(fields: [medication_id], references: [id], onDelete: SetNull)
+  administrations MedicationAdministration[]
 
   @@index([tenant_id])
   @@index([prescription_id])
@@ -641,13 +646,13 @@ model PrescriptionAudit {
   id              String   @id @default(uuid())
   prescription_id String
   tenant_id       String
-  action          String   // CREATED, UPDATED, FINALIZED, EDITED_AFTER_FINAL
-  changes         Json     // { field: { old, new } }
-  performed_by    String   // user id
+  action          String // CREATED, UPDATED, FINALIZED, EDITED_AFTER_FINAL
+  changes         Json // { field: { old, new } }
+  performed_by    String // user id
   performed_at    DateTime @default(now())
 
-  prescription    Prescription @relation(fields: [prescription_id], references: [id], onDelete: Cascade)
-  tenant          Tenant       @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  prescription Prescription @relation(fields: [prescription_id], references: [id], onDelete: Cascade)
+  tenant       Tenant       @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
 
   @@index([prescription_id])
   @@index([tenant_id])
@@ -663,53 +668,88 @@ model PrescriptionAudit {
 /// PrescriptionItem.medication_id while keeping their free-text fields for
 /// non-catalog items.
 model Medication {
-  id                    String   @id @default(uuid())
+  id                    String  @id @default(uuid())
   tenant_id             String
   name                  String
   generic_name          String?
   brand_name            String?
-  form                  String?  // e.g. tablet, capsule, syrup, injection
-  strength              String?  // e.g. "500mg"
-  unit                  String?  // e.g. "tablet", "ml"
+  form                  String? // e.g. tablet, capsule, syrup, injection
+  strength              String? // e.g. "500mg"
+  unit                  String? // e.g. "tablet", "ml"
   default_dosage        String?
   default_frequency     String?
   default_duration_days Int?
   notes                 String?
-  is_active             Boolean  @default(true)
+  is_active             Boolean @default(true)
 
-  created_at            DateTime @default(now())
-  updated_at            DateTime @updatedAt
-  created_by            String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
 
-  tenant               Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  prescription_items   PrescriptionItem[]
+  tenant             Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  prescription_items PrescriptionItem[]
 
   @@unique([tenant_id, name])
   @@index([tenant_id])
   @@map("medications")
 }
 
-model LabOrder {
-  id             String         @id @default(uuid())
-  tenant_id      String
-  patient_id     String
-  appointment_id String?
-  ordered_by_id  String
-  status         LabOrderStatus @default(ORDERED)
-  notes          String?
-  sample_collected_at DateTime?
-  completed_at   DateTime?
-  
-  created_at     DateTime       @default(now())
-  updated_at     DateTime       @updatedAt
-  created_by     String?
-  updated_by     String?
+/// Dispensing / pharmacy record (cycle 9 — completes the medication module:
+/// catalog cycle 5 -> history cycle 8 -> dispensing now). One row = one dispensing
+/// event: which patient received which drug, optionally tied to the prescription it
+/// fulfills (and the specific prescription item), who dispensed it, when, and how
+/// much. medication_name is denormalized on purpose — the dispensed drug is recorded
+/// as dispensed, independent of later catalog edits. Status values (String, per the
+/// schema's convention for low-churn status fields): DISPENSED / PARTIALLY_DISPENSED /
+/// COMPLETED. Nullable FKs: a dispensing need not reference a prescription, and
+/// deleting a prescription/item must NOT delete the dispensing history (SetNull).
+model MedicationAdministration {
+  id                   String   @id @default(uuid())
+  tenant_id            String
+  patient_id           String
+  prescription_id      String?
+  prescription_item_id String?
+  medication_name      String
+  quantity_dispensed   Int?
+  dosage_form          String?
+  dispensed_by         String?
+  dispensed_at         DateTime @default(now())
+  // DISPENSED / PARTIALLY_DISPENSED / COMPLETED
+  status               String   @default("DISPENSED")
+  notes                String?
 
-  tenant         Tenant         @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient        Patient        @relation(fields: [patient_id], references: [id], onDelete: Cascade)
-  appointment    Appointment?   @relation(fields: [appointment_id], references: [id])
-  ordered_by     User           @relation("LabOrdersCreated", fields: [ordered_by_id], references: [id], onDelete: SetNull)
-  results        LabResult[]
+  tenant            Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient           Patient           @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  prescription      Prescription?     @relation(fields: [prescription_id], references: [id], onDelete: SetNull)
+  prescription_item PrescriptionItem? @relation(fields: [prescription_item_id], references: [id], onDelete: SetNull)
+  dispenser         User?             @relation("DispensedMedications", fields: [dispensed_by], references: [id], onDelete: SetNull)
+
+  @@index([tenant_id])
+  @@index([patient_id])
+  @@map("medication_administrations")
+}
+
+model LabOrder {
+  id                  String         @id @default(uuid())
+  tenant_id           String
+  patient_id          String
+  appointment_id      String?
+  ordered_by_id       String
+  status              LabOrderStatus @default(ORDERED)
+  notes               String?
+  sample_collected_at DateTime?
+  completed_at        DateTime?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+  updated_by String?
+
+  tenant      Tenant       @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient     Patient      @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  appointment Appointment? @relation(fields: [appointment_id], references: [id])
+  ordered_by  User         @relation("LabOrdersCreated", fields: [ordered_by_id], references: [id], onDelete: SetNull)
+  results     LabResult[]
 
   @@index([tenant_id])
   @@index([patient_id])
@@ -717,29 +757,29 @@ model LabOrder {
 }
 
 model LabResult {
-  id              String   @id @default(uuid())
+  id              String  @id @default(uuid())
   tenant_id       String
   lab_order_id    String
   test_name       String
   value           String
   unit            String?
   reference_range String?
-  vleresim        String?  // 'I ulët', 'Normal', 'I lartë'
+  vleresim        String? // 'I ulët', 'Normal', 'I lartë'
   pdf_url         String?
 
   // Validation/sign-off lock (Phase 0 cycle 3): a validated result is locked against
   // edits until reopened. Authoritative columns (not audit-trail-derived) so the lock
   // cannot be lost if an audit write fails.
-  validated_at    DateTime?
-  validated_by    String?
+  validated_at DateTime?
+  validated_by String?
 
-  created_at      DateTime @default(now())
-  updated_at      DateTime @updatedAt
-  created_by      String?
-  updated_by      String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+  updated_by String?
 
-  tenant          Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  lab_order       LabOrder @relation(fields: [lab_order_id], references: [id], onDelete: Cascade)
+  tenant    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  lab_order LabOrder @relation(fields: [lab_order_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([lab_order_id])
@@ -748,25 +788,25 @@ model LabResult {
 }
 
 model ImagingOrder {
-  id             String       @id @default(uuid())
+  id             String   @id @default(uuid())
   tenant_id      String
   patient_id     String
   ordered_by_id  String
   modality       Modality
   body_part      String
-  status         String       @default("ORDERED") // ORDERED, COMPLETED, CANCELLED
+  status         String   @default("ORDERED") // ORDERED, COMPLETED, CANCELLED
   notes          String?
-  pacs_study_uid String?      // PACS integration unique identifier
-  pacs_url       String?      // View DICOM link
-  
-  created_at     DateTime     @default(now())
-  updated_at     DateTime     @updatedAt
-  created_by     String?
-  updated_by     String?
+  pacs_study_uid String? // PACS integration unique identifier
+  pacs_url       String? // View DICOM link
 
-  tenant         Tenant       @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient        Patient      @relation(fields: [patient_id], references: [id], onDelete: Cascade)
-  ordered_by     User         @relation("ImagingOrdersCreated", fields: [ordered_by_id], references: [id], onDelete: SetNull)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+  updated_by String?
+
+  tenant     Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient    Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  ordered_by User    @relation("ImagingOrdersCreated", fields: [ordered_by_id], references: [id], onDelete: SetNull)
 
   @@index([tenant_id])
   @@index([patient_id])
@@ -784,23 +824,23 @@ model Invoice {
   grand_total      Decimal       @default(0) @db.Decimal(12, 2)
   discount_percent Decimal       @default(0) @db.Decimal(5, 2)
   discount_amount  Decimal       @default(0) @db.Decimal(12, 2)
-  fiscal_code      String?       // NSLF / NIPT-Tax auth transaction code (Fiskalizimi in Albania)
-  fiscal_url       String?       // Verification URL for tax invoice QR Code
-  invoice_number   String?       // Fiscal invoice sequential numbering
+  fiscal_code      String? // NSLF / NIPT-Tax auth transaction code (Fiskalizimi in Albania)
+  fiscal_url       String? // Verification URL for tax invoice QR Code
+  invoice_number   String? // Fiscal invoice sequential numbering
   payment_due_date DateTime
-  
-  created_at       DateTime      @default(now())
-  updated_at       DateTime      @updatedAt
-  created_by       String?
-  updated_by       String?
 
-  tenant           Tenant        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient          Patient       @relation(fields: [patient_id], references: [id], onDelete: Cascade)
-  appointment      Appointment?  @relation(fields: [appointment_id], references: [id])
-  items            InvoiceItem[]
-  payments         Payment[]
-  payment_plan     InvoicePaymentPlan?
-  share_logs       InvoiceShareLog[]
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+  updated_by String?
+
+  tenant       Tenant              @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient      Patient             @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  appointment  Appointment?        @relation(fields: [appointment_id], references: [id])
+  items        InvoiceItem[]
+  payments     Payment[]
+  payment_plan InvoicePaymentPlan?
+  share_logs   InvoiceShareLog[]
 
   @@unique([tenant_id, invoice_number])
   @@index([tenant_id])
@@ -821,8 +861,8 @@ model InvoiceItem {
   created_at   DateTime @default(now())
   updated_at   DateTime @updatedAt
 
-  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  invoice      Invoice  @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([invoice_id])
@@ -837,14 +877,14 @@ model Payment {
   payment_method  PaymentMethod @default(CASH)
   transaction_ref String?
   paid_at         DateTime      @default(now())
-  
-  created_at      DateTime      @default(now())
-  updated_at      DateTime      @updatedAt
-  created_by      String?
-  updated_by      String?
 
-  tenant          Tenant        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  invoice         Invoice       @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+  updated_by String?
+
+  tenant  Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([invoice_id])
@@ -860,14 +900,14 @@ model Document {
   file_type  String
   size_bytes Int
   category   DocumentCategory @default(OTHER)
-  
-  created_at DateTime         @default(now())
-  updated_at DateTime         @updatedAt
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
   created_by String?
   updated_by String?
 
-  tenant     Tenant           @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient    Patient          @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([patient_id])
@@ -875,34 +915,34 @@ model Document {
 }
 
 model TelemedicineSession {
-  id             String                @id @default(uuid())
+  id             String   @id @default(uuid())
   tenant_id      String
-  appointment_id String                @unique
-  room_name      String                @unique
+  appointment_id String   @unique
+  room_name      String   @unique
   token          String?
-  is_active      Boolean               @default(true)
-  created_at     DateTime              @default(now())
-  updated_at     DateTime              @updatedAt
+  is_active      Boolean  @default(true)
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
 
-  tenant         Tenant                @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  appointment    Appointment           @relation(fields: [appointment_id], references: [id], onDelete: Cascade)
-  messages       TelemedicineMessage[]
+  tenant      Tenant                @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  appointment Appointment           @relation(fields: [appointment_id], references: [id], onDelete: Cascade)
+  messages    TelemedicineMessage[]
 
   @@index([tenant_id])
   @@map("telemedicine_sessions")
 }
 
 model TelemedicineMessage {
-  id         String              @id @default(uuid())
+  id         String   @id @default(uuid())
   tenant_id  String
   session_id String
-  sender_id  String              // User id or Patient id
+  sender_id  String // User id or Patient id
   content    String
   file_url   String?
-  created_at DateTime            @default(now())
+  created_at DateTime @default(now())
 
-  tenant     Tenant              @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  session    TelemedicineSession @relation(fields: [session_id], references: [id], onDelete: Cascade)
+  tenant  Tenant              @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  session TelemedicineSession @relation(fields: [session_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([session_id])
@@ -910,25 +950,25 @@ model TelemedicineMessage {
 }
 
 enum InventoryMovementType {
-  PURCHASE   // stock in (supplier purchase)
+  PURCHASE // stock in (supplier purchase)
   ADJUSTMENT // manual correction
-  USED       // consumed/used
-  EXPIRED    // expired and discarded
-  RETURNED   // returned by patient
-  SALE       // sold to patient
+  USED // consumed/used
+  EXPIRED // expired and discarded
+  RETURNED // returned by patient
+  SALE // sold to patient
 }
 
 model InventoryCategory {
-  id        String   @id @default(uuid())
-  tenant_id String
-  name      String   // e.g. "Medications", "Supplies", "Equipment"
-  color     String   @default("#64748b") // hex color for UI badges
-  sort_order Int     @default(0)
+  id         String   @id @default(uuid())
+  tenant_id  String
+  name       String // e.g. "Medications", "Supplies", "Equipment"
+  color      String   @default("#64748b") // hex color for UI badges
+  sort_order Int      @default(0)
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
-  tenant    Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  items     InventoryItem[]
+  tenant Tenant          @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  items  InventoryItem[]
 
   @@unique([tenant_id, name])
   @@index([tenant_id])
@@ -936,26 +976,26 @@ model InventoryCategory {
 }
 
 model InventoryItem {
-  id           String   @id @default(uuid())
-  tenant_id    String
-  category_id  String?
-  name         String
-  sku          String?  // optional stock-keeping unit code
-  description  String?
-  unit         String   @default("unit") // e.g. "box", "bottle", "piece", "ml"
-  cost_price   Float    @default(0)  // cost to clinic (for profit calc)
-  sell_price   Float    @default(0)  // sell price to patient
-  quantity     Int      @default(0)  // current stock
-  min_stock    Int      @default(0)  // low-stock alert threshold
-  expiry_date  DateTime?
-  supplier     String?
-  is_active    Boolean  @default(true)
-  created_at   DateTime @default(now())
-  updated_at   DateTime @updatedAt
+  id          String    @id @default(uuid())
+  tenant_id   String
+  category_id String?
+  name        String
+  sku         String? // optional stock-keeping unit code
+  description String?
+  unit        String    @default("unit") // e.g. "box", "bottle", "piece", "ml"
+  cost_price  Float     @default(0) // cost to clinic (for profit calc)
+  sell_price  Float     @default(0) // sell price to patient
+  quantity    Int       @default(0) // current stock
+  min_stock   Int       @default(0) // low-stock alert threshold
+  expiry_date DateTime?
+  supplier    String?
+  is_active   Boolean   @default(true)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
 
-  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  category     InventoryCategory? @relation(fields: [category_id], references: [id], onDelete: SetNull)
-  movements    InventoryMovement[]
+  tenant    Tenant              @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  category  InventoryCategory?  @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  movements InventoryMovement[]
 
   @@unique([tenant_id, sku])
   @@index([tenant_id])
@@ -964,20 +1004,20 @@ model InventoryItem {
 }
 
 model InventoryMovement {
-  id           String   @id @default(uuid())
-  tenant_id    String
-  item_id      String
-  user_id      String
-  type         InventoryMovementType
-  quantity     Int      // positive for in, negative for out
-  reason       String?  // "purchase", "used", "adjustment", "expired", "returned"
-  reference    String?  // optional invoice/order reference
-  notes        String?
-  created_at   DateTime @default(now())
+  id         String                @id @default(uuid())
+  tenant_id  String
+  item_id    String
+  user_id    String
+  type       InventoryMovementType
+  quantity   Int // positive for in, negative for out
+  reason     String? // "purchase", "used", "adjustment", "expired", "returned"
+  reference  String? // optional invoice/order reference
+  notes      String?
+  created_at DateTime              @default(now())
 
-  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  item         InventoryItem @relation(fields: [item_id], references: [id], onDelete: Cascade)
-  user         User     @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  tenant Tenant        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  item   InventoryItem @relation(fields: [item_id], references: [id], onDelete: Cascade)
+  user   User          @relation(fields: [user_id], references: [id], onDelete: SetNull)
 
   @@index([tenant_id])
   @@index([item_id])
@@ -988,7 +1028,7 @@ model AuditLog {
   id           String   @id @default(uuid())
   tenant_id    String
   user_id      String?
-  action       String   // e.g., LOGIN, VIEW_PATIENT, UPDATE_PRESCRIPTION, DELETE_RECORD
+  action       String // e.g., LOGIN, VIEW_PATIENT, UPDATE_PRESCRIPTION, DELETE_RECORD
   target_table String?
   target_id    String?
   old_value    Json?
@@ -997,8 +1037,8 @@ model AuditLog {
   user_agent   String?
   created_at   DateTime @default(now())
 
-  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
-  user         User?    @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  user   User?  @relation(fields: [user_id], references: [id], onDelete: SetNull)
 
   @@index([tenant_id])
   @@index([user_id])
@@ -1007,23 +1047,23 @@ model AuditLog {
 }
 
 model Subscription {
-  id              String             @id @default(uuid())
-  tenant_id       String
-  plan_id         String
-  status          SubscriptionStatus @default(TRIAL)
-  amount          Int                @default(0) // Amount in ALL
-  currency        String             @default("ALL")
-  interval        String             @default("monthly") // monthly, yearly
+  id                   String             @id @default(uuid())
+  tenant_id            String
+  plan_id              String
+  status               SubscriptionStatus @default(TRIAL)
+  amount               Int                @default(0) // Amount in ALL
+  currency             String             @default("ALL")
+  interval             String             @default("monthly") // monthly, yearly
   current_period_start DateTime
   current_period_end   DateTime
-  cancel_at_period_end Boolean        @default(false)
-  cancelled_at    DateTime?
-  created_at      DateTime           @default(now())
-  updated_at      DateTime           @updatedAt
+  cancel_at_period_end Boolean            @default(false)
+  cancelled_at         DateTime?
+  created_at           DateTime           @default(now())
+  updated_at           DateTime           @updatedAt
 
-  tenant          Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  plan            Plan               @relation(fields: [plan_id], references: [id], onDelete: Restrict)
-  payments        SubscriptionPayment[]
+  tenant   Tenant                @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  plan     Plan                  @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  payments SubscriptionPayment[]
 
   @@index([tenant_id])
   @@index([status])
@@ -1031,24 +1071,24 @@ model Subscription {
 }
 
 model SubscriptionPayment {
-  id              String        @id @default(uuid())
-  tenant_id       String
-  subscription_id String
-  plan_id         String
-  amount          Int           @default(0) // Amount in ALL
-  currency        String        @default("ALL")
-  status          PaymentStatus @default(PENDING)
-  payment_method  String        @default("card") // card, bank_transfer
-  provider        String        @default("pokpay")
-  provider_order_id String?     // PokPay SDK order ID
+  id                      String        @id @default(uuid())
+  tenant_id               String
+  subscription_id         String
+  plan_id                 String
+  amount                  Int           @default(0) // Amount in ALL
+  currency                String        @default("ALL")
+  status                  PaymentStatus @default(PENDING)
+  payment_method          String        @default("card") // card, bank_transfer
+  provider                String        @default("pokpay")
+  provider_order_id       String? // PokPay SDK order ID
   provider_transaction_id String? // PokPay transaction ID
-  paid_at         DateTime?
-  metadata        Json?
-  created_at      DateTime      @default(now())
-  updated_at      DateTime      @updatedAt
+  paid_at                 DateTime?
+  metadata                Json?
+  created_at              DateTime      @default(now())
+  updated_at              DateTime      @updatedAt
 
-  tenant          Tenant        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  subscription    Subscription  @relation(fields: [subscription_id], references: [id], onDelete: Cascade)
+  tenant       Tenant       @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscription_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([subscription_id])
@@ -1066,8 +1106,8 @@ model SmsLog {
   phone       String
   message     String
   status      SmsStatus @default(PENDING)
-  provider    String?   // twilio, vonage, stub
-  external_id String?   // provider's message ID
+  provider    String? // twilio, vonage, stub
+  external_id String? // provider's message ID
   error       String?
   created_at  DateTime  @default(now())
 
@@ -1087,15 +1127,15 @@ model Notification {
   id         String   @id @default(uuid())
   tenant_id  String
   user_id    String
-  type       String   // APPOINTMENT_REMINDER, LAB_RESULT, PRESCRIPTION_READY, SYSTEM
+  type       String // APPOINTMENT_REMINDER, LAB_RESULT, PRESCRIPTION_READY, SYSTEM
   title      String
   message    String
   is_read    Boolean  @default(false)
   metadata   Json?
   created_at DateTime @default(now())
 
-  tenant     Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([user_id])
@@ -1121,8 +1161,8 @@ model NotificationPreference {
   created_at            DateTime @default(now())
   updated_at            DateTime @updatedAt
 
-  tenant                Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  user                  User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@map("notification_preferences")
@@ -1135,7 +1175,7 @@ model BlogPost {
   title       String
   slug        String   @unique
   excerpt     String?
-  content     String   // HTML/Markdown content
+  content     String // HTML/Markdown content
   category    String?
   image_url   String?
   published   Boolean  @default(false)
@@ -1151,10 +1191,10 @@ model HelpArticle {
   id          String   @id @default(uuid())
   title       String
   slug        String   @unique
-  content     String   // HTML/Markdown content
+  content     String // HTML/Markdown content
   category    String
   excerpt     String?
-  icon        String?  // Lucide icon name
+  icon        String? // Lucide icon name
   order_index Int      @default(0)
   published   Boolean  @default(false)
   created_at  DateTime @default(now())
@@ -1165,17 +1205,17 @@ model HelpArticle {
 }
 
 model AppointmentStatusHistory {
-  id               String            @id @default(uuid())
-  tenant_id        String
-  appointment_id   String
-  from_status      String?           // null for new appointments
-  to_status        String
-  changed_by       String            // User ID who made the change
-  changed_at       DateTime          @default(now())
-  notes            String?
+  id             String   @id @default(uuid())
+  tenant_id      String
+  appointment_id String
+  from_status    String? // null for new appointments
+  to_status      String
+  changed_by     String // User ID who made the change
+  changed_at     DateTime @default(now())
+  notes          String?
 
-  tenant           Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  appointment      Appointment       @relation(fields: [appointment_id], references: [id], onDelete: Cascade)
+  tenant      Tenant      @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  appointment Appointment @relation(fields: [appointment_id], references: [id], onDelete: Cascade)
 
   @@index([appointment_id])
   @@index([tenant_id])
@@ -1183,28 +1223,28 @@ model AppointmentStatusHistory {
 }
 
 model RecurringAppointment {
-  id               String   @id @default(uuid())
+  id               String    @id @default(uuid())
   tenant_id        String
   patient_id       String
   doctor_id        String
-  frequency        String   // WEEKLY, BIWEEKLY, MONTHLY, QUARTERLY, YEARLY
-  interval_days    Int      // computed: 7, 14, 30, 90, 365
+  frequency        String // WEEKLY, BIWEEKLY, MONTHLY, QUARTERLY, YEARLY
+  interval_days    Int // computed: 7, 14, 30, 90, 365
   start_date       DateTime // first appointment date
   end_date         DateTime? // null = indefinite
-  occurrences      Int      @default(0) // total appointments to generate
-  generated_count  Int      @default(0) // how many already created
+  occurrences      Int       @default(0) // total appointments to generate
+  generated_count  Int       @default(0) // how many already created
   reason           String?
-  duration_minutes Int      @default(30)
-  active           Boolean  @default(true)
-  
-  created_at       DateTime @default(now())
-  updated_at       DateTime @updatedAt
-  created_by       String?
+  duration_minutes Int       @default(30)
+  active           Boolean   @default(true)
 
-  tenant           Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient          Patient  @relation(fields: [patient_id], references: [id], onDelete: Cascade)
-  doctor           User     @relation("DoctorRecurringAppointments", fields: [doctor_id], references: [id], onDelete: SetNull)
-  appointments     Appointment[]
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+
+  tenant       Tenant        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient      Patient       @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  doctor       User          @relation("DoctorRecurringAppointments", fields: [doctor_id], references: [id], onDelete: SetNull)
+  appointments Appointment[]
 
   @@index([tenant_id])
   @@index([doctor_id])
@@ -1213,21 +1253,21 @@ model RecurringAppointment {
 }
 
 model PatientIntakeForm {
-  id               String   @id @default(uuid())
-  tenant_id        String
-  patient_id       String
-  appointment_id   String?
-  form_data        Json     // { chief_complaint, current_medications, allergies, medical_history, surgical_history, family_history, social_history }
-  status           String   @default("PENDING") // PENDING, COMPLETED, REVIEWED
-  completed_at     DateTime?
-  reviewed_by      String?
-  
-  created_at       DateTime @default(now())
-  updated_at       DateTime @updatedAt
-  created_by       String?
+  id             String    @id @default(uuid())
+  tenant_id      String
+  patient_id     String
+  appointment_id String?
+  form_data      Json // { chief_complaint, current_medications, allergies, medical_history, surgical_history, family_history, social_history }
+  status         String    @default("PENDING") // PENDING, COMPLETED, REVIEWED
+  completed_at   DateTime?
+  reviewed_by    String?
 
-  tenant           Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient          Patient  @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+
+  tenant  Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([patient_id])
@@ -1236,26 +1276,25 @@ model PatientIntakeForm {
 }
 
 model InvoicePaymentPlan {
-  id               String   @id @default(uuid())
-  tenant_id        String
-  invoice_id       String
-  total_amount     Decimal  @db.Decimal(12, 2)
-  installments     Int      // number of payments
-  installment_amount Decimal @db.Decimal(12, 2)
-  paid_installments Int     @default(0)
-  next_due_date    DateTime
-  status           String   @default("ACTIVE") // ACTIVE, COMPLETED, DEFAULTED, CANCELLED
-  
-  created_at       DateTime @default(now())
-  updated_at       DateTime @updatedAt
-  created_by       String?
+  id                 String   @id @default(uuid())
+  tenant_id          String
+  invoice_id         String
+  total_amount       Decimal  @db.Decimal(12, 2)
+  installments       Int // number of payments
+  installment_amount Decimal  @db.Decimal(12, 2)
+  paid_installments  Int      @default(0)
+  next_due_date      DateTime
+  status             String   @default("ACTIVE") // ACTIVE, COMPLETED, DEFAULTED, CANCELLED
 
-  tenant           Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  invoice          Invoice  @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
-  payments         PaymentPlanInstallment[]
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  created_by String?
+
+  tenant   Tenant                   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  invoice  Invoice                  @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  payments PaymentPlanInstallment[]
 
   @@unique([invoice_id])
-
   @@index([tenant_id])
   @@index([invoice_id])
   @@index([status])
@@ -1263,20 +1302,20 @@ model InvoicePaymentPlan {
 }
 
 model PaymentPlanInstallment {
-  id               String   @id @default(uuid())
-  tenant_id        String
-  payment_plan_id  String
+  id                 String    @id @default(uuid())
+  tenant_id          String
+  payment_plan_id    String
   installment_number Int
-  amount           Decimal  @db.Decimal(12, 2)
-  due_date         DateTime
-  paid_at          DateTime?
-  status           String   @default("PENDING") // PENDING, PAID, OVERDUE, CANCELLED
-  
-  created_at       DateTime @default(now())
-  updated_at       DateTime @updatedAt
+  amount             Decimal   @db.Decimal(12, 2)
+  due_date           DateTime
+  paid_at            DateTime?
+  status             String    @default("PENDING") // PENDING, PAID, OVERDUE, CANCELLED
 
-  tenant           Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  payment_plan     InvoicePaymentPlan @relation(fields: [payment_plan_id], references: [id], onDelete: Cascade)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  tenant       Tenant             @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  payment_plan InvoicePaymentPlan @relation(fields: [payment_plan_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([payment_plan_id])
@@ -1288,21 +1327,21 @@ model PaymentPlanInstallment {
 /// Patient Recall Log — tracks when recall reminders are sent to patients
 /// due for follow-up checkups based on their last completed appointment.
 model RecallLog {
-  id                String    @id @default(uuid())
-  tenant_id         String
-  patient_id        String
-  doctor_id         String?          // Last attended doctor (from most recent completed appointment)
-  last_appointment_id String?        // Reference to the last completed appointment
-  last_appointment_date DateTime?    // Date of last completed appointment
-  days_since_last   Int              // Days elapsed since last completed appointment
-  recall_threshold  Int              // Configured recall_days threshold at the time of trigger
-  channel           String           // IN_APP, SMS, BOTH
-  status            String           @default("SENT") // SENT, FAILED, SUPPRESSED
-  error             String?
-  created_at        DateTime         @default(now())
+  id                    String    @id @default(uuid())
+  tenant_id             String
+  patient_id            String
+  doctor_id             String? // Last attended doctor (from most recent completed appointment)
+  last_appointment_id   String? // Reference to the last completed appointment
+  last_appointment_date DateTime? // Date of last completed appointment
+  days_since_last       Int // Days elapsed since last completed appointment
+  recall_threshold      Int // Configured recall_days threshold at the time of trigger
+  channel               String // IN_APP, SMS, BOTH
+  status                String    @default("SENT") // SENT, FAILED, SUPPRESSED
+  error                 String?
+  created_at            DateTime  @default(now())
 
-  tenant            Tenant           @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient           Patient          @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([patient_id])
@@ -1317,16 +1356,16 @@ model ConsentSignature {
   tenant_id      String
   patient_id     String
   appointment_id String?
-  signature_data String   // base64-encoded PNG image data (data URI)
+  signature_data String // base64-encoded PNG image data (data URI)
   consent_type   String   @default("GENERAL") // GENERAL, PROCEDURE, DATA_PROCESSING, TELEMEDICINE, RESEARCH
   signed_at      DateTime @default(now())
   ip_address     String?
 
-  created_at     DateTime @default(now())
-  updated_at     DateTime @updatedAt
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 
-  tenant         Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  patient        Patient  @relation(fields: [patient_id], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  patient Patient @relation(fields: [patient_id], references: [id], onDelete: Cascade)
 
   @@index([tenant_id])
   @@index([patient_id])
@@ -1335,16 +1374,16 @@ model ConsentSignature {
 }
 
 model BillingItem {
-  id          String   @id @default(uuid())
-  tenant_id   String
-  name        String   // e.g. "Konsulta Mjekësore", "Ekograf", "Analizë Gjaku"
-  code        String?  // optional billing code
-  unit_price  Decimal  @db.Decimal(12, 2)
-  is_active   Boolean  @default(true)
-  created_at  DateTime @default(now())
-  updated_at  DateTime @updatedAt
+  id         String   @id @default(uuid())
+  tenant_id  String
+  name       String // e.g. "Konsulta Mjekësore", "Ekograf", "Analizë Gjaku"
+  code       String? // optional billing code
+  unit_price Decimal  @db.Decimal(12, 2)
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 
-  tenant      Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
 
   @@unique([tenant_id, name])
   @@index([tenant_id])
@@ -1352,16 +1391,16 @@ model BillingItem {
 }
 
 model InvoiceShareLog {
-  id          String   @id @default(uuid())
-  invoice_id  String
-  tenant_id   String
-  share_method String  // PDF, EMAIL, SMS, LINK
-  shared_with String?  // email or phone
-  shared_by   String   // user id
-  created_at  DateTime @default(now())
+  id           String   @id @default(uuid())
+  invoice_id   String
+  tenant_id    String
+  share_method String // PDF, EMAIL, SMS, LINK
+  shared_with  String? // email or phone
+  shared_by    String // user id
+  created_at   DateTime @default(now())
 
-  invoice     Invoice  @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
-  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
 
   @@index([invoice_id])
   @@index([tenant_id])

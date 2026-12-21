@@ -114,6 +114,30 @@ async function main() {
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
 
+  // --- Subscription plans (global reference data) ---------------------------
+  // The demo tenant references subscription_plan 'PRO', and SubscriptionGuard
+  // resolves a tenant's plan BY NAME and checks plan.features[requiredFeature].
+  // With no Plan rows seeded, every @RequireFeature route (billing, lab, imaging,
+  // ai_assist, telemedicine) returned 403 for the demo tenant. Seed the full plan
+  // catalog with ALL features enabled (demo focus: a fully working tenant on any
+  // plan) and tiered limits. Prices are intentionally left at 0 — pricing is a
+  // business decision, not demo data. Idempotent upserts keyed on the unique name.
+  const ALL_FEATURES = { ai_assist: true, billing: true, imaging: true, lab: true, telemedicine: true };
+  const DEMO_PLANS = [
+    { name: 'FREE', display_name_sq: 'Falas', display_name_en: 'Free', max_users: 1, max_patients: 50, max_storage_mb: 200, sort_order: 0 },
+    { name: 'BASIC', display_name_sq: 'Bazik', display_name_en: 'Basic', max_users: 3, max_patients: 500, max_storage_mb: 2000, sort_order: 1 },
+    { name: 'PRO', display_name_sq: 'Profesionale', display_name_en: 'Pro', max_users: 10, max_patients: 5000, max_storage_mb: 10000, sort_order: 2 },
+    { name: 'PREMIUM', display_name_sq: 'Premium', display_name_en: 'Premium', max_users: 25, max_patients: 20000, max_storage_mb: 50000, sort_order: 3 },
+    { name: 'ENTERPRISE', display_name_sq: 'Ndërmarrje', display_name_en: 'Enterprise', max_users: 100, max_patients: 100000, max_storage_mb: 500000, sort_order: 4 },
+  ];
+  for (const plan of DEMO_PLANS) {
+    await prisma.plan.upsert({
+      where: { name: plan.name },
+      update: { ...plan, features: ALL_FEATURES, is_active: true },
+      create: { ...plan, features: ALL_FEATURES, is_active: true },
+    });
+  }
+
   await prisma.tenant.upsert({
     where: { id: TENANT_ID },
     update: {
