@@ -570,6 +570,28 @@
     "instructions_placeholder": "e.g. After meals with a glass of water",
     "remove_medication": "Remove medication"
   },
+  "clinical_templates": {
+    "use_template": "Use template",
+    "title": "Clinical template",
+    "select_specialty": "Specialty",
+    "all_specialties": "All specialties",
+    "choose_template": "Choose a template",
+    "template_details": "Fill in the template sections below. Required fields are marked with *.",
+    "back_to_list": "Back to template list",
+    "use_this": "Use this template",
+    "required_fields_missing": "Please complete all required fields.",
+    "using_template": "Using template:",
+    "remove_template": "Remove template",
+    "version_badge": "v{{version}}",
+    "no_templates": "No clinical templates are available for your clinic.",
+    "no_templates_specialty": "No templates found for this specialty.",
+    "load_failed": "Failed to load templates.",
+    "section_count": "sections",
+    "template_label": "Template: {{name}} v{{version}}",
+    "template_label_no_name": "Template v{{version}}",
+    "template_label_bare": "Template",
+    "no_answers": "No template answers recorded."
+  },
   "calendar": {
     "new_appointment": "New Appointment",
     "title": "Appointment Scheduler",

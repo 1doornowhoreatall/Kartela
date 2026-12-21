@@ -7,6 +7,8 @@ import apiClient from '@/lib/api-client';
 import { useForm } from 'react-hook-form';
 import { ICD10_DATABASE } from '@/lib/icd10-database';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
+import ClinicalTemplatePicker from './clinical-template-picker';
+import { templatePayload, type SelectedTemplate } from '@/lib/clinical-templates';
 import {
  ArrowLeft,
  Sparkles,
@@ -92,6 +94,9 @@ export default function SoapNotePage({ params: paramsPromise }: { params: Promis
  // ICD-10 Search & Selected Diagnoses
  const [icdSearch, setIcdSearch] = useState('');
  const [selectedDiagnoses, setSelectedDiagnoses] = useState<any[]>([]);
+
+ // Clinical template linkage (attached to the SOAP note on save)
+ const [template, setTemplate] = useState<SelectedTemplate | null>(null);
 
  // Prescriptions List
  const [prescriptions, setPrescriptions] = useState<PrescriptionDraft[]>([]);
@@ -306,6 +311,8 @@ export default function SoapNotePage({ params: paramsPromise }: { params: Promis
  icd10_code: d.code,
  description: d.description,
  })),
+ // Template linkage: template_version is omitted so the server snapshots it.
+ ...templatePayload(template),
  });
  soapId = soapRes.data.id;
  setSoapSuccess(true);
@@ -380,6 +387,8 @@ const handleSaveSoapNote = async () => {
         icd10_code: d.code,
         description: d.description,
       })),
+      // Template linkage: template_version is omitted so the server snapshots it.
+      ...templatePayload(template),
     });
     setSectionState('soap', { saving: false, saved: true });
     setSoapSuccess(true);
@@ -651,12 +660,15 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
 
  {/* Section 2: SOAP Text Fields */}
  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 p-5 shadow-sm space-y-4">
- <div className="flex items-center justify-between">
+ <div className="flex items-center justify-between gap-3 flex-wrap">
  <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
  <FileText className="w-4 h-4 text-sky-500" />
  {t('patient_file.soap_editor')}
  </h2>
+ <div className="flex items-center gap-3 flex-wrap">
+ <ClinicalTemplatePicker selected={template} onSelect={setTemplate} />
  <SectionSaveButton section="soap" label={t('common.save')} />
+ </div>
  </div>
 
  {/* Subjective */}

@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 16)
+
+### Clinical
+- **Clinical-template linkage on SOAP notes (backend):** `SOAPNote` gains `template_id` / `template_version` / `template_data` (plain nullable columns — deliberately no FK, so a future template hard-delete can never erase a note's historical linkage) + migration `20261227000000`. `createSoap`/`updateSoap` accept the three fields via a shared `resolveTemplateLinkage()` (template_data must be a plain object → 400; template_id validated in-tenant → 404 with no existence leak; version stored as given or snapshotted); SOAP reads return them. DRAFT/SIGNED lifecycle, amendments, and diagnoses untouched. This connects the cycle-15 template engine to encounters so a note records which versioned template it came from and the clinician's answers.
+- **Frontend template rendering (encounter UI):** completes the clinical-template feature end-to-end. A "Use template" action (DOCTOR/CLINIC_OWNER) on the SOAP note editor — both the inline doctor-workspace editor and the standalone SOAP page — opens a picker: specialty → template list (name + version badge) → the template's sections render as a form (text/textarea/select/number/date, honoring `required` + `defaultValue`, bound by section key). On save the note carries `template_id` + `template_data` (the server snapshots `template_version`); with no template selected, behavior is unchanged. Template-created notes show their recorded answers read-only in the patient/clinical timeline (graceful fallbacks if the template is later removed). 21 new sq+en i18n keys (strict parity, en=sq=1829). Frontend build + i18n --strict verified green.
+
+### Verification (cycle 16)
+- Backend **945/945 unit tests** (67 suites); fresh-DB **25-migration chain zero drift**; `soap_notes` RLS unchanged (ENABLE+FORCE inherited by the new columns); emr suite 122/122. Frontend build clean + **i18n --strict parity clean** (en=sq=1829).
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 15)
 
 ### Clinical (Phase-4 foundation)

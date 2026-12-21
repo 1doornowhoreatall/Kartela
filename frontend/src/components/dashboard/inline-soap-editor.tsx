@@ -9,6 +9,8 @@ import {
   Loader2, Search, Pill, Save
 } from 'lucide-react';
 import { ICD10_DATABASE } from '@/lib/icd10-database';
+import ClinicalTemplatePicker from './clinical-template-picker';
+import { templatePayload, type SelectedTemplate } from '@/lib/clinical-templates';
 
 interface InlineSoapEditorProps {
   patientId: string;
@@ -33,6 +35,9 @@ export default function InlineSoapEditor({ patientId, onSaved }: InlineSoapEdito
   const [heartRate, setHeartRate] = useState('');
   const [bodyTempC, setBodyTempC] = useState('');
   const [oxygenSaturation, setOxygenSaturation] = useState('');
+
+  // Clinical template linkage (attached to the SOAP note on save)
+  const [template, setTemplate] = useState<SelectedTemplate | null>(null);
 
   // ICD-10
   const [icdSearch, setIcdSearch] = useState('');
@@ -82,6 +87,8 @@ export default function InlineSoapEditor({ patientId, onSaved }: InlineSoapEdito
         assessment,
         plan,
         follow_up_date: followUpDate || null,
+        // Template linkage: template_version is omitted so the server snapshots it.
+        ...templatePayload(template),
       });
       setSectionSaved(s => ({ ...s, soap: true }));
       onSaved?.('soap');
@@ -262,10 +269,13 @@ export default function InlineSoapEditor({ patientId, onSaved }: InlineSoapEdito
 
       {/* SOAP Note Section */}
       <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-5">
-        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-4 flex items-center gap-2">
-          <Heart className="w-4 h-4 text-sky-500" />
-          Shënim SOAP
-        </h3>
+        <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+            <Heart className="w-4 h-4 text-sky-500" />
+            Shënim SOAP
+          </h3>
+          <ClinicalTemplatePicker selected={template} onSelect={setTemplate} />
+        </div>
         {latestNoteSigned && (
           <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/10 p-3 text-xs text-amber-700 dark:text-amber-300">
             <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />

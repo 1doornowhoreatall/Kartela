@@ -570,6 +570,28 @@
     "instructions_placeholder": "p.sh. Pas buke me një gotë ujë",
     "remove_medication": "Hiq medikamentin"
   },
+  "clinical_templates": {
+    "use_template": "Përdor shablon",
+    "title": "Shablon klinik",
+    "select_specialty": "Specialiteti",
+    "all_specialties": "Të gjitha specialitetet",
+    "choose_template": "Zgjidhni një shablon",
+    "template_details": "Plotësoni seksionet e shablonit më poshtë. Fushat e detyrueshme janë të shënuara me *.",
+    "back_to_list": "Kthehu te lista e shabloneve",
+    "use_this": "Përdor këtë shablon",
+    "required_fields_missing": "Plotësoni të gjitha fushat e detyrueshme.",
+    "using_template": "Shabloni në përdorim:",
+    "remove_template": "Hiq shablonin",
+    "version_badge": "v{{version}}",
+    "no_templates": "Nuk ka shablone klinikë të disponueshme për klinikën tuaj.",
+    "no_templates_specialty": "Nuk u gjetën shablone për këtë specialitet.",
+    "load_failed": "Dështoi ngarkimi i shabloneve.",
+    "section_count": "seksione",
+    "template_label": "Shabloni: {{name}} v{{version}}",
+    "template_label_no_name": "Shabloni v{{version}}",
+    "template_label_bare": "Shablon",
+    "no_answers": "Nuk u regjistruan përgjigje shablioni."
+  },
   "calendar": {
     "new_appointment": "Takim i Ri",
     "title": "Kalendari i Takimeve",

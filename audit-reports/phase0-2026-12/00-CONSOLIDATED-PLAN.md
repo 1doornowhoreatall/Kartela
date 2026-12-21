@@ -432,3 +432,16 @@ Incremental, non-launch-blocking code items remain tracked above (broader FHIR w
 **Integration verification (lead):** backend build clean; **933/933 unit tests** (67 suites); fresh-DB **24-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; clinical_templates RLS enabled+forced; FHIR 128/128, emr/template 110/110.
 
 **Carried forward to cycle 16:** frontend rendering of clinical templates into the encounter (the content contract + rendering notes are documented — specialty picker -> template list -> render form; record template_id+version on the encounter); full FHIR write support (PUT/DELETE/versioning + the other 9 resources; a Condition status column + AllergyIntolerance status/category columns would let those round-trip); CSP localhost:4000 flexibility; e2e-gate first CI run confirmation; human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access).
+
+---
+
+## 23. Cycle 16 Status (2026-12-21, sixteenth cycle — backend template linkage delivered; frontend renderer deferred after 3 stalled agent attempts)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| SOAP-note clinical-template linkage (backend) | template-backend-agent | Done (commit 6464ed6) — SOAPNote.template_id/template_version/template_data (plain nullable columns, no FK by design) + migration 20261227000000; createSoap/updateSoap accept + validate the fields (resolveTemplateLinkage); SOAP reads return them; +13 specs; emr 122/122; fresh-DB 25 migrations zero drift; RLS unchanged |
+| Frontend template rendering (encounter UI) | template-frontend-agent (3rd attempt succeeded) | Done — 'Use template' picker (specialty -> template list -> section form) on both SOAP save paths; saves template_id + template_data (server snapshots version); template-created notes show answers read-only in the patient/clinical timeline; DOCTOR/CLINIC_OWNER gated; 21 sq+en i18n keys; frontend build + i18n --strict green. (Two earlier agent attempts stalled in recon; the third completed.) |
+
+**Integration verification (lead):** backend **945/945 unit tests** (67 suites); fresh-DB **25-migration chain zero drift**; soap_notes RLS unchanged.
+
+**Carried forward to cycle 17:** full FHIR write support (PUT/DELETE/versioning + the other 9 resources; a Condition status column + AllergyIntolerance status/category columns would let those round-trip); CSP localhost:4000 flexibility; e2e-gate first CI run confirmation; human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access). (Clinical-template rendering is now COMPLETE end-to-end: engine cycle 15 + SOAP linkage + encounter UI cycle 16.)
