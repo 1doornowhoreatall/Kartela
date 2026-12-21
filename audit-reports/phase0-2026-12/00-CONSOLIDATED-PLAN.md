@@ -237,3 +237,23 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **Albanian terms flagged for human medical-terminology review (from i18n3-agent):** admin.help.order/order_index ("Rradha"/"Indeksi i Rradhjes"), admin.blog.excerpt + admin.help.excerpt ("Përmbledhja"), admin.blog.featured ("I theksuar"), settings.branding ("kurtat" receipts, "vula" stamp, "Ngjyra Parësore/Dytësore"), soap.remove_medication ("Hiq medikamentin"), users.editing ("Duke ndryshuar"), prescriptions.new_value/old_value ("E re"/"Vjetër"), dashboard.no_trend_data, billing_desk.discount_percent, landing.no_credit_card, common.saved/day/type/prev, and the labs/prescriptions/patient_file PDF-download-failure genitive forms. None block the gate; a qualified Albanian medical translator should confirm before production.
 
 **Carried forward to cycle 4:** nonce-based CSP (remove 'unsafe-inline' scripts); composite tenant FKs (defense-in-depth on child tables); retire database/schema.sql tree after production converges; credential rotation + staged RLS rollout (production access); SOAP amendment_reason/superseded_by metadata policy; lab deleteOrder should respect the validation lock; i18n fallback-literal removal (798 call sites) once terminology is reviewed; E2E for booking cancel + lab validate flows; performance baselining.
+
+---
+
+## 10. Cycle 4 Status (2026-12-21, fourth swarm)
+
+| Workstream | Agent | Result |
+|------------|-------|--------|
+| Tenant scoping on child tables + DB cross-tenant rejection | db-hard-agent (+ lead rewrite) | Done — tenant_id + simple FK + `enforce_child_tenant_match` trigger on 4 child tables; migration rewritten Prisma-compatible (composite FKs caused permanent drift); **real cross-tenant vulns fixed in payment-plan.service.ts**; trigger verified live |
+| Nonce-based CSP | csp-agent | Done — per-request nonce, 'unsafe-inline' gone from script-src, prod+dev verified; manual browser check advised for Google Sign-In / Jitsi |
+| Lab delete lock + SOAP audit de-dup | lab-fixes-agent | Done — deleteOrder blocked while validated; interceptor no longer double-audits soap sign/amend |
+| E2E booking-token + lab-validation flows | e2e2-agent | Done — 11 DB-free tests on the real AppModule + guard chain; e2e made deterministic (--runInBand) |
+| RLS rollout runbook + credential rotation + restore drill | runbook-agent | Done — docs/RLS_ROLLOUT.md, docs/CREDENTIAL_ROTATION.md, scripts/rls-rollout.sh, scripts/restore-drill.sh (execution still needs production access) |
+| i18n fallback-literal inventory | fallback-inv-agent | Done — 798 fallbacks classified: 97 DIFFERS (review candidates), 0 missing; feeds terminology review before removal |
+| deploy.sh + CI migrations as owner role | lead | Done — DDL survives the RLS role cutover |
+
+**Integration verification (lead):** backend build clean; **612/612 unit tests** (51 suites); e2e **23/23** (--runInBand); fresh-DB **16-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; tenant-match trigger verified live on PostgreSQL 16; i18n --strict exit 0; fallback checker exit 0; frontend production build clean; CI YAML + shell scripts validated.
+
+**Key integrator correction:** the composite-FK migration draft broke the zero-drift property (Prisma cannot represent composite FKs). Rewritten as simple tenant FK + trigger — same DB-level cross-tenant rejection, no drift. This is why the fresh-DB drift gate is run every cycle.
+
+**Carried forward to cycle 5:** human review of the 97 DIFFERS i18n fallbacks + the ~12 flagged Albanian medical terms, THEN remove inline fallbacks; retire database/schema.sql tree after production converges on Prisma migrations; credential rotation + staged RLS rollout + restore drill (production access); SOAP amendment_reason/superseded_by metadata policy; medication catalog + medication-request workflow; billing refunds / price lists / balances; performance baselining (k6); PrescribeAudit composite-FK candidate (has tenant_id, no composite FK yet).

@@ -132,6 +132,12 @@ export default async function RootLayout({
   const browserLang = acceptLanguage.startsWith('sq') ? 'sq' : 'en';
   const detectedLang = langCookie?.value?.startsWith('sq') ? 'sq' : browserLang;
 
+  // Nonce plumbing (audit finding FE-01, cycle 3): middleware sets a nonce-based CSP
+  // on the request headers. Extract the nonce so client libraries that inject inline
+  // scripts (next-themes) can be allowed by the policy.
+  const cspHeader = headersList.get('content-security-policy') || '';
+  const cspNonce = cspHeader.match(/script-src[^;]*'nonce-([A-Za-z0-9+/_=-]+)'/)?.[1];
+
   return (
     <html lang={detectedLang} suppressHydrationWarning>
       <head>
@@ -152,7 +158,7 @@ export default async function RootLayout({
         <SoftwareAppSchema />
       </head>
       <body className="min-h-screen bg-background text-foreground antialiased">
-        <AppProviders detectedLang={detectedLang}>{children}</AppProviders>
+        <AppProviders detectedLang={detectedLang} nonce={cspNonce}>{children}</AppProviders>
       </body>
     </html>
   );

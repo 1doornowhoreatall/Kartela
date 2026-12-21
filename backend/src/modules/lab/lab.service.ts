@@ -332,7 +332,24 @@ export class LabService {
   }
 
   async deleteOrder(tenantId: string, id: string) {
-    await this.findOrder(tenantId, id);
+    const order = await this.findOrder(tenantId, id);
+
+    // Validation lock (cycle-3 finding): a validated (signed-off) result must not be
+    // silently destroyed with its order. Policy: block the whole order deletion while
+    // ANY result of the order has validated_at set; the error lists the validated
+    // results and points to the reopen endpoint. Unvalidated orders stay deletable.
+    const validatedResults = (order.results ?? []).filter(
+      (result: any) => result.validated_at,
+    );
+    if (validatedResults.length > 0) {
+      const listing = validatedResults
+        .map((result: any) => `${result.id} (${result.test_name})`)
+        .join(', ');
+      throw new ConflictException(
+        `Lab Order with ID ${id} cannot be deleted because ${validatedResults.length} validated result(s) would be destroyed: ${listing}. Reopen them first (POST /labs/results/:id/reopen) or delete the results individually after an explicit override path.`,
+      );
+    }
+
     await this.prisma.client.$transaction([
       this.prisma.client.labResult.deleteMany({ where: { lab_order_id: id, tenant_id: tenantId } }),
       this.prisma.client.labOrder.deleteMany({ where: { id, tenant_id: tenantId } }),

@@ -94,10 +94,12 @@ describe('BillingService', () => {
       },
       invoiceItem: {
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        createMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       payment: {
         create: jest.fn().mockResolvedValue({ id: 'payment-uuid-1' }),
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       // Transactions receive an array of already-built query promises; run them.
       $transaction: jest.fn(async (ops: any) => (Array.isArray(ops) ? Promise.all(ops) : ops(mockPrismaClient))),
@@ -150,8 +152,8 @@ describe('BillingService', () => {
             created_by: userId,
             items: {
               create: expect.arrayContaining([
-                expect.objectContaining({ service_name: 'Consultation', total: 5000 }),
-                expect.objectContaining({ service_name: 'Blood Test', quantity: 2, unit_price: 1500, total: 3000 }),
+                expect.objectContaining({ service_name: 'Consultation', total: 5000, tenant_id: tenantId }),
+                expect.objectContaining({ service_name: 'Blood Test', quantity: 2, unit_price: 1500, total: 3000, tenant_id: tenantId }),
               ]),
             },
           }),
@@ -183,6 +185,67 @@ describe('BillingService', () => {
       };
 
       await expect(service.createInvoice(tenantId, dto as any, userId)).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('updateInvoice (composite tenant FK)', () => {
+    it('replaces items with rows stamped with the invoice tenant_id', async () => {
+      mockPrismaClient.invoice.findFirst.mockResolvedValue({
+        ...mockInvoice,
+        status: InvoiceStatus.DRAFT,
+      });
+
+      await service.updateInvoice(tenantId, 'invoice-uuid-1', {
+        items: [{ service_name: 'Consultation', quantity: 2, unit_price: 2500 }],
+      } as any);
+
+      expect(mockPrismaClient.invoiceItem.deleteMany).toHaveBeenCalledWith({
+        where: { invoice_id: 'invoice-uuid-1', invoice: { tenant_id: tenantId } },
+      });
+      expect(mockPrismaClient.invoiceItem.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.arrayContaining([
+            expect.objectContaining({
+              invoice_id: 'invoice-uuid-1',
+              tenant_id: tenantId,
+              service_name: 'Consultation',
+              total: 5000,
+            }),
+          ]),
+        }),
+      );
+    });
+  });
+
+  describe('voidInvoice (composite tenant FK)', () => {
+    it('creates correction items stamped with the tenant_id', async () => {
+      mockPrismaClient.invoice.findFirst.mockResolvedValue({
+        ...mockInvoice,
+        status: InvoiceStatus.PAID,
+        fiscal_code: mockFiscalizationResult.nslf,
+        invoice_number: mockFiscalizationResult.invoiceNumber,
+      });
+
+      await service.voidInvoice(tenantId, 'invoice-uuid-1', userId);
+
+      expect(mockPrismaClient.invoice.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenant_id: tenantId,
+            items: {
+              create: expect.arrayContaining([
+                expect.objectContaining({
+                  tenant_id: tenantId,
+                  service_name: '[Correction] Consultation',
+                  quantity: -1,
+                }),
+              ]),
+            },
+          }),
+        }),
+      );
+      // Fiscalization success path ran: correction invoice got real fiscal fields.
+      expect(mockPrismaClient.invoice.updateMany).toHaveBeenCalled();
     });
   });
 

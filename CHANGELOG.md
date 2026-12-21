@@ -3,6 +3,37 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 4)
+
+### Database hardening (defense in depth)
+- **Tenant scoping on child tables + DB-level cross-tenant rejection:** `prescription_items`, `invoice_items`, `payment_plan_installments`, and `user_sessions` gained a `tenant_id` column (backfilled from the parent, NOT NULL when no orphans), a plain tenant index, a simple `tenant_id → tenants(id)` FK, and RLS. A `BEFORE INSERT/UPDATE` trigger (`enforce_child_tenant_match`) rejects any child row whose parent belongs to a different tenant (SQLSTATE 42501). Migration `20261221600000`.
+  - **Integrator note:** the first draft used composite FKs `(tenant_id, parent_id)`, which Prisma's data model cannot represent — they caused permanent `migrate diff` drift. Rewritten to the Prisma-compatible simple-FK + trigger form; **zero drift restored** and the trigger verified live (cross-tenant `invoice_item` rejected).
+- **Real cross-tenant vulnerabilities fixed** in `payment-plan.service.ts` (found during the sweep): `recordPayment` (any tenant could mark another tenant's installment PAID), `cancel` (unscoped plan update), and `findByInvoice` (unscoped cross-tenant read) are now tenant-scoped.
+
+### Frontend security
+- **Nonce-based CSP:** per-request nonce via middleware; `'unsafe-inline'` removed from `script-src` (kept in `style-src`). Next.js auto-nonces its own scripts; the one first-party inline script (next-themes theme) is plumbed with the nonce. Verified on prod + dev builds (0 unnonce scripts on `/`, `/login`, `/terms`, `/privacy`, `/register`); nonce rotates per request. Google Sign-In / Jitsi load external allowlisted scripts (third-party CSPs govern them) — a manual browser smoke-test of those two flows is advised.
+
+### Clinical workflow
+- **Lab order deletion respects the validation lock:** `deleteOrder` now rejects (409) while any result is validated, guiding to reopen first.
+- **SOAP audit de-duplicated:** the audit interceptor no longer emits a generic `CREATE_SOAP_NOTE` for `POST /emr/soap/:id/sign` and `/amendments` — the service's authoritative `SIGN_SOAP_NOTE` / `AMEND_SOAP_NOTE` entries stand alone.
+
+### Testing & tooling
+- **E2E for the cycle-3 security workflows:** `backend/test/booking-lab-flows.e2e-spec.ts` (11 tests, DB-free, real AppModule + real guard chain) — booking cancellation token (issue / valid / tampered / foreign-tenant / missing) and lab validation lock (validate / re-validate 409 / edit-locked 409 / reopen / edit-after-reopen).
+- **Backend e2e made deterministic:** `test:e2e` now runs `--runInBand` (parallel workers contended on the shared in-memory rate limiter, causing an intermittent failure; sequential is stable at 23/23).
+
+### Ops readiness (artifacts; execution still requires production access)
+- **`docs/RLS_ROLLOUT.md`** — staged RLS activation runbook with pre-flight, per-step verification, and rollback.
+- **`docs/CREDENTIAL_ROTATION.md`** — rotation checklist (Redis history leak, demo accounts, JWT/admin/signing/MFA secrets, repo-visibility decision).
+- **`scripts/rls-rollout.sh`** — guarded, idempotent RLS activation helper (explicit flag, mandatory backup, read-only probes, rollback on failure).
+- **`scripts/restore-drill.sh`** — backup restore drill into a throwaway DB (addresses "DR unproven").
+- **`deploy.sh` + CI deploy now run migrations as the database OWNER** (not the post-cutover non-superuser app role), so DDL keeps working after the RLS switch.
+
+### i18n
+- **Fallback-literal inventory:** `scripts/check-i18n-fallbacks.mjs` + `audit-reports/phase0-2026-12/i18n-fallback-inventory.md` classify all 798 inline-fallback `t()` calls: **97 DIFFERS** from the bundle values (latent bugs / terminology-review candidates), 0 key-missing. Feeds the terminology review before fallback removal.
+
+### Verification (cycle 4)
+- Backend build clean; **612/612 unit tests** (51 suites); e2e **23/23** (`--runInBand`); fresh-DB **16-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; tenant-match trigger verified live; i18n `--strict` exit 0; fallback checker exit 0; frontend production build clean; CI YAML + all shell scripts validated.
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 3)
 
 ### Security & clinical workflow

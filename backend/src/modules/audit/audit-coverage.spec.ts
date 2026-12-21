@@ -153,6 +153,39 @@ describe('AuditInterceptor SEC-11 coverage', () => {
     });
   });
 
+  describe('SOAP note actions (duplicate audit regression)', () => {
+    it('still maps plain note creation POST /emr/soap to CREATE_SOAP_NOTE', async () => {
+      await run('POST', '/emr/soap', { subjective: 's' }, { id: 'soap-1' });
+      expect(auditService.log).toHaveBeenCalledTimes(1);
+      expect(auditService.log.mock.calls[0][0]).toMatchObject({
+        action: 'CREATE_SOAP_NOTE',
+        targetTable: 'soap_notes',
+      });
+    });
+
+    it('does NOT map POST /emr/soap/:id/sign — EmrService writes SIGN_SOAP_NOTE itself', async () => {
+      await run('POST', '/emr/soap/soap-9/sign', undefined, { id: 'soap-9', status: 'SIGNED' });
+      expect(auditService.log).not.toHaveBeenCalled();
+    });
+
+    it('does NOT map POST /emr/soap/:id/amendments — EmrService writes AMEND_SOAP_NOTE itself', async () => {
+      await run('POST', '/emr/soap/soap-9/amendments', { reason: 'typo' }, { amendment: { id: 'am-1' } });
+      expect(auditService.log).not.toHaveBeenCalled();
+    });
+
+    it('still skips sign when a query string is present', async () => {
+      await run('POST', '/emr/soap/soap-9/sign?force=1', undefined, { id: 'soap-9' });
+      expect(auditService.log).not.toHaveBeenCalled();
+    });
+
+    it('keeps UPDATE_SOAP_NOTE mapping for PATCH /emr/soap/:id', async () => {
+      await run('PATCH', '/emr/soap/soap-9', { plan: 'updated' }, { id: 'soap-9' });
+      expect(auditService.log).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'UPDATE_SOAP_NOTE', targetTable: 'soap_notes', targetId: 'soap-9' }),
+      );
+    });
+  });
+
   describe('failure handling', () => {
     it('does not break the request when the audit write fails, and logs the failure', async () => {
       const errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});

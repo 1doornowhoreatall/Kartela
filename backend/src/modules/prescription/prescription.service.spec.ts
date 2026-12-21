@@ -42,8 +42,19 @@ describe('PrescriptionService (SEC-07: FINALIZED prescriptions are immutable)', 
       client: {
         prescription: {
           findFirst: jest.fn(),
+          create: jest.fn(),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        patient: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'p1' }),
+          findUnique: jest.fn().mockResolvedValue({ full_name: 'Test Patient' }),
+        },
+        user: {
+          findUnique: jest.fn().mockResolvedValue(null),
+        },
+        tenant: {
+          findUnique: jest.fn().mockResolvedValue(null),
         },
         prescriptionItem: {
           deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -66,7 +77,11 @@ describe('PrescriptionService (SEC-07: FINALIZED prescriptions are immutable)', 
         { provide: EmailService, useValue: { sendPrescriptionEmail: jest.fn() } },
         {
           provide: PrescriptionSafetyService,
-          useValue: { checkPrescriptionSafety: jest.fn() },
+          useValue: {
+            checkPrescriptionSafety: jest
+              .fn()
+              .mockResolvedValue({ safe: true, alerts: [], blocking_alerts: [] }),
+          },
         },
       ],
     }).compile();
@@ -76,6 +91,38 @@ describe('PrescriptionService (SEC-07: FINALIZED prescriptions are immutable)', 
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('createPrescription (composite tenant FK)', () => {
+    it('stamps every nested prescription item with the parent tenant_id', async () => {
+      prisma.client.prescription.create.mockImplementation(async (args: any) =>
+        makeRx({ id: 'rx-new', items: args.data.items.create }),
+      );
+
+      await service.createPrescription(
+        't1',
+        'd1',
+        {
+          patient_id: 'p1',
+          items: [
+            { medication_name: 'Amoxicillin', dosage: '500mg', frequency: '3x/day', duration_days: 7 },
+            { medication_name: 'Ibuprofen', dosage: '400mg', frequency: '2x/day', duration_days: 5 },
+          ],
+        } as any,
+      );
+
+      // Parent lookup must be tenant-scoped...
+      expect(prisma.client.patient.findFirst).toHaveBeenCalledWith({
+        where: { id: 'p1', tenant_id: 't1' },
+        select: { id: true },
+      });
+      // ...and every nested item carries the same tenant_id as the prescription.
+      const createArgs = prisma.client.prescription.create.mock.calls[0][0];
+      const createdItems = createArgs.data.items.create;
+      expect(createArgs.data.tenant_id).toBe('t1');
+      expect(createdItems).toHaveLength(2);
+      expect(createdItems.every((i: any) => i.tenant_id === 't1')).toBe(true);
+    });
   });
 
   describe('updatePrescription', () => {
@@ -137,6 +184,13 @@ describe('PrescriptionService (SEC-07: FINALIZED prescriptions are immutable)', 
         }),
       );
       expect(prisma.client.prescriptionItem.createMany).toHaveBeenCalledTimes(1);
+      // Composite tenant FK (migration 20261221600000): every replaced item row
+      // carries the parent prescription's tenant_id.
+      const replaceCall = prisma.client.prescriptionItem.createMany.mock.calls[0][0];
+      expect(replaceCall.data.length).toBeGreaterThan(0);
+      expect(
+        replaceCall.data.every((i: any) => i.tenant_id === 't1' && i.prescription_id === 'rx-1'),
+      ).toBe(true);
       expect(prisma.client.prescriptionAudit.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ action: 'UPDATED' }),

@@ -160,10 +160,17 @@ sleep 5
 
 # 8. Run migrations
 echo -e "${BLUE}Running database migrations...${NC}"
-docker compose -f docker-compose.prod.yml exec -T backend npx prisma migrate deploy --schema=./prisma/schema.prisma || {
+# Migrations are DDL and MUST run as the database OWNER, not as the non-superuser
+# application role that DATABASE_URL points at after the RLS cutover
+# (see docs/RLS_ROLLOUT.md section 10). Build the owner URL from the .env values.
+MIG_POSTGRES_USER=$(grep -E '^POSTGRES_USER=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'")
+MIG_POSTGRES_PASSWORD=$(grep -E '^POSTGRES_PASSWORD=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'")
+MIG_POSTGRES_DB=$(grep -E '^POSTGRES_DB=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'")
+MIGRATION_DATABASE_URL="postgresql://${MIG_POSTGRES_USER:-kartela}:${MIG_POSTGRES_PASSWORD}@postgres:5432/${MIG_POSTGRES_DB:-kartela_emr}"
+docker compose -f docker-compose.prod.yml exec -T -e DATABASE_URL="$MIGRATION_DATABASE_URL" backend npx prisma migrate deploy --schema=./prisma/schema.prisma || {
     echo -e "${YELLOW}Migration command failed. Retrying in 10s...${NC}"
     sleep 10
-    docker compose -f docker-compose.prod.yml exec -T backend npx prisma migrate deploy --schema=./prisma/schema.prisma
+    docker compose -f docker-compose.prod.yml exec -T -e DATABASE_URL="$MIGRATION_DATABASE_URL" backend npx prisma migrate deploy --schema=./prisma/schema.prisma
 }
 
 # 9. Seed demo accounts (optional - disabled by default for production)

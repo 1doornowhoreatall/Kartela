@@ -69,6 +69,8 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
       const total = item.quantity * item.unit_price;
       subtotal += total;
       return {
+        // Composite tenant FK: must equal the parent invoice's tenant_id.
+        tenant_id: tenantId,
         service_name: item.service_name,
         quantity: item.quantity,
         unit_price: item.unit_price,
@@ -364,6 +366,8 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         subtotal += total;
         return {
           invoice_id: id,
+          // Composite tenant FK: must equal the parent invoice's tenant_id.
+          tenant_id: tenantId,
           service_name: item.service_name,
           quantity: item.quantity,
           unit_price: item.unit_price,
@@ -804,6 +808,8 @@ export class BillingService implements OnModuleInit, OnModuleDestroy {
         fiscal_url: invoice.fiscal_url,
         items: {
           create: invoice.items.map((item) => ({
+            // Composite tenant FK: must equal the correction invoice's tenant_id.
+            tenant_id: tenantId,
             service_name: `[Correction] ${item.service_name}`,
             quantity: -item.quantity,
             unit_price: item.unit_price,

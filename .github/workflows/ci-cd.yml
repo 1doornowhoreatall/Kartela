@@ -207,8 +207,15 @@ jobs:
             docker compose -f docker-compose.prod.yml build
             docker compose -f docker-compose.prod.yml up -d
             # Apply schema migrations (idempotent; safe to re-run).
-            docker compose -f docker-compose.prod.yml exec -T backend \
-              npx prisma migrate deploy --schema=./prisma/schema.prisma || {
+            # Migrations are DDL: run them as the database OWNER, not as the
+            # non-superuser app role DATABASE_URL points at after the RLS cutover
+            # (docs/RLS_ROLLOUT.md section 10).
+            MIG_USER=$(grep -E '^POSTGRES_USER=' /opt/kartela/.env | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'")
+            MIG_PASS=$(grep -E '^POSTGRES_PASSWORD=' /opt/kartela/.env | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'")
+            MIG_DB=$(grep -E '^POSTGRES_DB=' /opt/kartela/.env | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'")
+            docker compose -f docker-compose.prod.yml exec -T \
+              -e DATABASE_URL="postgresql://${MIG_USER:-kartela}:${MIG_PASS}@postgres:5432/${MIG_DB:-kartela_emr}" \
+              backend npx prisma migrate deploy --schema=./prisma/schema.prisma || {
                 echo "ERROR: migration failed — restore $BACKUP_FILE if data is affected"
                 exit 1
               }

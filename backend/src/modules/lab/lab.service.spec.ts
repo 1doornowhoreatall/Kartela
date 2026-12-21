@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { LabService } from './lab.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { CreateLabOrderDto } from './dto/create-lab-order.dto.js';
 import { CreateLabResultDto } from './dto/create-lab-result.dto.js';
 import { NotificationService } from '../notification/notification.service.js';
@@ -331,6 +331,54 @@ describe('LabService', () => {
       mockPrisma.client.labOrder.findFirst.mockResolvedValue(null);
 
       await expect(service.deleteOrder(tenantId, 'nonexistent-id')).rejects.toThrow(NotFoundException);
+    });
+
+    it('rejects order deletion when any result is validated (validation lock)', async () => {
+      mockPrisma.client.labOrder.findFirst.mockResolvedValue({
+        ...mockOrder,
+        results: [
+          { id: resultId, test_name: 'CBC', value: '12.5', validated_at: new Date(), validated_by: 'user-uuid-validator' },
+          { id: 'result-uuid-2', test_name: 'Lipid Panel', value: 'PENDING', validated_at: null },
+        ],
+      });
+
+      await expect(service.deleteOrder(tenantId, orderId)).rejects.toThrow(ConflictException);
+      // Nothing is destroyed: no transaction is started.
+      expect(mockPrisma.client.$transaction).not.toHaveBeenCalled();
+      expect(mockPrisma.client.labResult.deleteMany).not.toHaveBeenCalled();
+      expect(mockPrisma.client.labOrder.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('lists the validated results and guides to the reopen endpoint in the error', async () => {
+      mockPrisma.client.labOrder.findFirst.mockResolvedValue({
+        ...mockOrder,
+        results: [
+          { id: resultId, test_name: 'CBC', value: '12.5', validated_at: new Date() },
+        ],
+      });
+
+      await expect(service.deleteOrder(tenantId, orderId)).rejects.toThrow(
+        new RegExp(`${resultId} \\(CBC\\)`),
+      );
+      await expect(service.deleteOrder(tenantId, orderId)).rejects.toThrow(/\/labs\/results\/:id\/reopen/);
+    });
+
+    it('keeps orders without validated results deletable', async () => {
+      mockPrisma.client.labOrder.findFirst.mockResolvedValue({
+        ...mockOrder,
+        results: [
+          { id: resultId, test_name: 'CBC', value: '12.5', validated_at: null },
+          { id: 'result-uuid-2', test_name: 'Lipid Panel', value: 'PENDING', validated_at: null },
+        ],
+      });
+
+      const result = await service.deleteOrder(tenantId, orderId);
+
+      expect(result).toEqual({ success: true });
+      expect(mockPrisma.client.$transaction).toHaveBeenCalled();
+      expect(mockPrisma.client.labResult.deleteMany).toHaveBeenCalledWith({
+        where: { lab_order_id: orderId, tenant_id: tenantId },
+      });
     });
   });
 });

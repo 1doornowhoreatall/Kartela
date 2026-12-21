@@ -89,9 +89,18 @@ export class AuditInterceptor implements NestInterceptor {
     else if (match('/emr/soap')) {
       targetTable = 'soap_notes';
       if (method === 'POST') {
-        action = 'CREATE_SOAP_NOTE';
-        targetId = data?.id;
-        newValue = data;
+        // POST /emr/soap/:id/sign and POST /emr/soap/:id/amendments are audited
+        // authoritatively by EmrService with precise actions (SIGN_SOAP_NOTE /
+        // AMEND_SOAP_NOTE). Skip the generic CREATE_SOAP_NOTE mapping for these
+        // suffixes so no duplicate audit row is produced.
+        const isServiceManaged = /\/emr\/soap\/[^\/?#]+\/(sign|amendments)\/?$/.test(
+          url.split('?')[0],
+        );
+        if (!isServiceManaged) {
+          action = 'CREATE_SOAP_NOTE';
+          targetId = data?.id;
+          newValue = data;
+        }
       } else if (method === 'PATCH') {
         action = 'UPDATE_SOAP_NOTE';
         targetId = id;

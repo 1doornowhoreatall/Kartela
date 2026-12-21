@@ -48,6 +48,8 @@ export class PaymentPlanService {
 
       installments.push({
         payment_plan_id: plan.id,
+        // Composite tenant FK: must equal the plan's tenant_id (DB-enforced).
+        tenant_id: tenantId,
         installment_number: i + 1,
         amount,
         due_date: dueDate,
@@ -61,30 +63,38 @@ export class PaymentPlanService {
   }
 
   async recordPayment(tenantId: string, planId: string, installmentId: string) {
-    const installment = await this.prisma.client.paymentPlanInstallment.findUnique({
-      where: { id: installmentId },
+    // Tenant-scoped lookup: an installment id belonging to another tenant (or
+    // another plan) must not be payable here. This was a genuinely cross-tenant
+    // write path (unscoped findUnique/update by id) before composite tenant FKs.
+    const installment = await this.prisma.client.paymentPlanInstallment.findFirst({
+      where: {
+        id: installmentId,
+        payment_plan_id: planId,
+        payment_plan: { tenant_id: tenantId },
+      },
     });
     if (!installment) throw new NotFoundException('Këstit nuk u gjet');
 
-    await this.prisma.client.paymentPlanInstallment.update({
-      where: { id: installmentId },
+    await this.prisma.client.paymentPlanInstallment.updateMany({
+      where: { id: installmentId, tenant_id: tenantId },
       data: { status: 'PAID', paid_at: new Date() },
     });
 
-    const plan = await this.prisma.client.invoicePaymentPlan.findUnique({
-      where: { id: planId },
+    const plan = await this.prisma.client.invoicePaymentPlan.findFirst({
+      where: { id: planId, tenant_id: tenantId },
       include: { payments: true },
     });
+    if (!plan) throw new NotFoundException('Plani i pagesës nuk u gjet');
 
-    const paidCount = plan!.payments.filter(p => p.status === 'PAID').length;
-    const allPaid = paidCount === plan!.installments;
+    const paidCount = plan.payments.filter(p => p.status === 'PAID').length;
+    const allPaid = paidCount === plan.installments;
 
-    await this.prisma.client.invoicePaymentPlan.update({
-      where: { id: planId },
+    await this.prisma.client.invoicePaymentPlan.updateMany({
+      where: { id: planId, tenant_id: tenantId },
       data: {
         paid_installments: paidCount,
         status: allPaid ? 'COMPLETED' : 'ACTIVE',
-        next_due_date: allPaid ? undefined : plan!.payments.find(p => p.status === 'PENDING')?.due_date,
+        next_due_date: allPaid ? undefined : plan.payments.find(p => p.status === 'PENDING')?.due_date,
       },
     });
 
@@ -106,8 +116,10 @@ export class PaymentPlanService {
   }
 
   async findByInvoice(tenantId: string, invoiceId: string) {
-    return this.prisma.client.invoicePaymentPlan.findUnique({
-      where: { invoice_id: invoiceId },
+    // Tenant-scoped lookup (invoice_id is unique, but the query must never
+    // return or act on another tenant's plan).
+    return this.prisma.client.invoicePaymentPlan.findFirst({
+      where: { invoice_id: invoiceId, tenant_id: tenantId },
       include: { payments: { orderBy: { installment_number: 'asc' } } },
     });
   }
@@ -139,9 +151,14 @@ export class PaymentPlanService {
   }
 
   async cancel(tenantId: string, id: string) {
-    return this.prisma.client.invoicePaymentPlan.update({
-      where: { id },
+    // Tenant-scoped update (was an unscoped write by plan id — cross-tenant).
+    const result = await this.prisma.client.invoicePaymentPlan.updateMany({
+      where: { id, tenant_id: tenantId },
       data: { status: 'CANCELLED' },
     });
+    if (result.count === 0) {
+      throw new NotFoundException('Plani i pagesës nuk u gjet');
+    }
+    return this.findOne(tenantId, id);
   }
 }

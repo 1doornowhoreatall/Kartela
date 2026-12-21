@@ -204,6 +204,13 @@ model Tenant {
   billing_items        BillingItem[]
   invoice_share_logs  InvoiceShareLog[]
 
+  // Child tables whose rows carry tenant_id (composite tenant FKs — defense in depth:
+  // a child row can never reference a parent row from another tenant).
+  prescription_items        PrescriptionItem[]
+  invoice_items             InvoiceItem[]
+  payment_plan_installments PaymentPlanInstallment[]
+  user_sessions             UserSession[]
+
   preferred_paper  String             @default("A4") // "A4" | "A5" | "THERMAL_80MM" — per-clinic print preference
 
   // Recall/Reminder configuration
@@ -260,6 +267,7 @@ model User {
 
 model UserSession {
   id         String   @id @default(uuid())
+  tenant_id  String
   user_id    String
   token      String   @unique
   ip_address String?
@@ -267,8 +275,10 @@ model UserSession {
   expires_at DateTime
   created_at DateTime @default(now())
 
+  tenant     Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
+  @@index([tenant_id])
   @@index([user_id])
   @@map("user_sessions")
 }
@@ -602,6 +612,7 @@ model Prescription {
 
 model PrescriptionItem {
   id                String       @id @default(uuid())
+  tenant_id         String
   prescription_id   String
   medication_name   String
   active_ingredient String?
@@ -612,8 +623,10 @@ model PrescriptionItem {
   created_at        DateTime     @default(now())
   updated_at        DateTime     @updatedAt
 
+  tenant            Tenant       @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   prescription      Prescription @relation(fields: [prescription_id], references: [id], onDelete: Cascade)
 
+  @@index([tenant_id])
   @@index([prescription_id])
   @@map("prescription_items")
 }
@@ -756,6 +769,7 @@ model Invoice {
 
 model InvoiceItem {
   id           String   @id @default(uuid())
+  tenant_id    String
   invoice_id   String
   service_name String
   quantity     Int      @default(1)
@@ -765,8 +779,10 @@ model InvoiceItem {
   created_at   DateTime @default(now())
   updated_at   DateTime @updatedAt
 
+  tenant       Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   invoice      Invoice  @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
 
+  @@index([tenant_id])
   @@index([invoice_id])
   @@map("invoice_items")
 }
@@ -1206,6 +1222,7 @@ model InvoicePaymentPlan {
 
 model PaymentPlanInstallment {
   id               String   @id @default(uuid())
+  tenant_id        String
   payment_plan_id  String
   installment_number Int
   amount           Decimal  @db.Decimal(12, 2)
@@ -1216,8 +1233,10 @@ model PaymentPlanInstallment {
   created_at       DateTime @default(now())
   updated_at       DateTime @updatedAt
 
+  tenant           Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   payment_plan     InvoicePaymentPlan @relation(fields: [payment_plan_id], references: [id], onDelete: Cascade)
 
+  @@index([tenant_id])
   @@index([payment_plan_id])
   @@index([due_date])
   @@index([status])

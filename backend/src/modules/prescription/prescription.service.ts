@@ -68,6 +68,10 @@ export class PrescriptionService {
         is_cancelled: false,
         items: {
           create: dto.items.map(item => ({
+            // Composite tenant FK: the item's tenant_id must equal its parent
+            // prescription's tenant_id (DB-enforced since migration
+            // 20261221600000_composite_tenant_fks).
+            tenant_id: tenantId,
             medication_name: item.medication_name,
             active_ingredient: item.active_ingredient || null,
             dosage: item.dosage,
@@ -235,6 +239,8 @@ export class PrescriptionService {
       await this.prisma.client.prescriptionItem.createMany({
         data: newItemsForSignature.map((item) => ({
           prescription_id: prescription.id,
+          // Composite tenant FK: must equal the parent prescription's tenant_id.
+          tenant_id: tenantId,
           medication_name: item.medication_name,
           active_ingredient: item.active_ingredient || null,
           dosage: item.dosage,
