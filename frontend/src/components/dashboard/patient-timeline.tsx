@@ -18,9 +18,9 @@ interface PatientTimelineProps {
   onNoteChanged?: () => void;
 }
 
-const formatDate = (d?: string) => {
+const formatDate = (d: string | undefined, locale: string) => {
   if (!d) return '-';
-  return new Date(d).toLocaleDateString('sq-AL', { year: 'numeric', month: 'short', day: 'numeric' });
+  return new Date(d).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
 const VISIT_TYPE_STYLES: Record<string, string> = {
@@ -29,16 +29,16 @@ const VISIT_TYPE_STYLES: Record<string, string> = {
   'Urgjencë': 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
 };
 
-const VISIT_TYPE_LABELS: Record<string, string> = {
-  'Vizitë e parë': 'Vizitë e parë',
-  'Kontrollë': 'Kontrollë',
-  'Urgjencë': 'Urgjencë',
-};
-
-function getVisitBadge(note: any) {
+function getVisitBadge(note: any, t: (key: string, options?: any) => string) {
   const type = note.visit_type || '';
   const style = VISIT_TYPE_STYLES[type] || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
-  const label = VISIT_TYPE_LABELS[type] || type || 'Tjetër';
+  const label = type === 'Vizitë e parë'
+    ? t('patient_file.visit_first')
+    : type === 'Kontrollë'
+      ? t('patient_file.visit_followup')
+      : type === 'Urgjencë'
+        ? t('patient_file.visit_urgent')
+        : type || t('patient_file.visit_other');
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${style}`}>
       {label}
@@ -50,7 +50,8 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [visitFilter, setVisitFilter] = useState<string>('all');
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language?.startsWith('sq') ? 'sq-AL' : 'en-US';
 
   // Filter logic
   const filtered = soapHistory.filter((note) => {
@@ -90,14 +91,14 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
           <Clock className="w-5 h-5 text-sky-500" />
-          Historiku i Vizitave
+           {t('patient_file.patient_timeline')}
         </h2>
         <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
           <span className="font-semibold text-slate-700 dark:text-slate-200">{totalCount}</span>
-          <span>vizita gjithsej</span>
+           <span>{t('patient_file.total_visits')}</span>
           {hasActiveFilters && filteredCount !== totalCount && (
             <span className="text-xs text-slate-400">
-              ({filteredCount} e filtruar)
+               ({t('patient_file.filtered_count', { count: filteredCount })})
             </span>
           )}
         </div>
@@ -108,7 +109,7 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-              <Filter className="w-3 h-3" /> Nga data
+               <Filter className="w-3 h-3" /> {t('patient_file.from_date')}
             </label>
             <input
               type="date"
@@ -119,7 +120,7 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-              <Filter className="w-3 h-3" /> Deri më
+               <Filter className="w-3 h-3" /> {t('patient_file.to_date')}
             </label>
             <input
               type="date"
@@ -130,17 +131,17 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
-              <Search className="w-3 h-3" /> Lloji i vizitës
+               <Search className="w-3 h-3" /> {t('patient_file.visit_type')}
             </label>
             <select
               value={visitFilter}
               onChange={(e) => setVisitFilter(e.target.value)}
               className="text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-400"
             >
-              <option value="all">Të gjitha</option>
-              <option value="Vizitë e parë">Vizitë e parë</option>
-              <option value="Kontrollë">Kontrollë</option>
-              <option value="Urgjencë">Urgjencë</option>
+               <option value="all">{t('patient_file.all_visits')}</option>
+               <option value="Vizitë e parë">{t('patient_file.visit_first')}</option>
+               <option value="Kontrollë">{t('patient_file.visit_followup')}</option>
+               <option value="Urgjencë">{t('patient_file.visit_urgent')}</option>
             </select>
           </div>
           {hasActiveFilters && (
@@ -148,7 +149,7 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
               onClick={clearFilters}
               className="text-xs text-sky-600 dark:text-sky-400 hover:underline font-medium pb-1.5"
             >
-              Pastro filtrat
+               {t('patient_file.clear_filters')}
             </button>
           )}
         </div>
@@ -166,10 +167,10 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
             <FileText className="w-8 h-8 text-slate-400" />
           </div>
           <p className="text-slate-600 dark:text-slate-300 font-medium mb-1">
-            Nuk ka shënime SOAP të ruajtura
+             {t('patient_file.no_soap_notes')}
           </p>
           <p className="text-sm text-slate-400 dark:text-slate-500">
-            Historiku i vizitave do të shfaqet këtu sapo të krijohet një vizitë e re.
+             {t('patient_file.timeline_empty_desc')}
           </p>
         </div>
       ) : filtered.length === 0 ? (
@@ -179,16 +180,16 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
             <Search className="w-8 h-8 text-amber-400" />
           </div>
           <p className="text-slate-600 dark:text-slate-300 font-medium mb-1">
-            Asnjë vizitë nuk përputhet me filtrat
+             {t('patient_file.no_visit_matches')}
           </p>
           <p className="text-sm text-slate-400 dark:text-slate-500 mb-3">
-            Provoni të ndryshoni intervalin e datës ose llojin e vizitës.
+             {t('patient_file.no_visit_matches_desc')}
           </p>
           <button
             onClick={clearFilters}
             className="text-sm text-sky-600 dark:text-sky-400 hover:underline font-medium"
           >
-            Pastro filtrat
+             {t('patient_file.clear_filters')}
           </button>
         </div>
       ) : (
@@ -208,9 +209,9 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
                 >
                   <div className="flex items-center gap-3 text-sm min-w-0">
                     <span className="text-slate-500 dark:text-slate-400 whitespace-nowrap flex-shrink-0">
-                      {formatDate(note.created_at)}
+                       {formatDate(note.created_at, locale)}
                     </span>
-                    {getVisitBadge(note)}
+                     {getVisitBadge(note, t)}
                     <span
                       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
                         note.status === 'SIGNED'
@@ -221,7 +222,7 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
                       {note.status === 'SIGNED' ? t('soap.status_signed') : t('soap.status_draft')}
                     </span>
                     <span className="font-medium text-slate-900 dark:text-white truncate">
-                      {note.subjective?.substring(0, 80) || 'Shënim SOAP'}
+                       {note.subjective?.substring(0, 80) || t('soap.editor')}
                       {note.subjective?.length > 80 ? '…' : ''}
                     </span>
                   </div>
@@ -246,7 +247,7 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
                     <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
                       <span className="flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5" />
-                        {formatDate(note.created_at)}
+                         {formatDate(note.created_at, locale)}
                       </span>
                       {note.doctor_name && (
                         <span className="flex items-center gap-1">
@@ -254,7 +255,7 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
                           Dr. {note.doctor_name}
                         </span>
                       )}
-                      {getVisitBadge(note)}
+                       {getVisitBadge(note, t)}
                     </div>
 
                     {/* SOAP Sections with colored backgrounds */}
@@ -262,7 +263,7 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
                       {note.subjective && (
                         <div className="bg-sky-50/50 dark:bg-sky-900/10 rounded-lg p-3">
                           <span className="text-xs font-bold text-sky-600 dark:text-sky-400 uppercase tracking-wide">
-                            Subjektive
+                             {t('soap.subjective')}
                           </span>
                           <p className="text-sm text-slate-700 dark:text-slate-300 mt-1 whitespace-pre-wrap">
                             {note.subjective}
@@ -272,7 +273,7 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
                       {note.objective && (
                         <div className="bg-teal-50/50 dark:bg-teal-900/10 rounded-lg p-3">
                           <span className="text-xs font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wide">
-                            Objektive
+                             {t('soap.objective')}
                           </span>
                           <p className="text-sm text-slate-700 dark:text-slate-300 mt-1 whitespace-pre-wrap">
                             {note.objective}
@@ -282,7 +283,7 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
                       {note.assessment && (
                         <div className="bg-violet-50/50 dark:bg-violet-900/10 rounded-lg p-3">
                           <span className="text-xs font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wide">
-                            Vlerësim
+                             {t('soap.assessment')}
                           </span>
                           <p className="text-sm text-slate-700 dark:text-slate-300 mt-1 whitespace-pre-wrap">
                             {note.assessment}
@@ -292,7 +293,7 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
                       {note.plan && (
                         <div className="bg-amber-50/50 dark:bg-amber-900/10 rounded-lg p-3">
                           <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wide">
-                            Plan
+                             {t('soap.plan')}
                           </span>
                           <p className="text-sm text-slate-700 dark:text-slate-300 mt-1 whitespace-pre-wrap">
                             {note.plan}
@@ -319,7 +320,7 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
                         className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline"
                       >
                         <FileDown className="w-3.5 h-3.5" />
-                        Shkarko PDF
+                         {t('patient_file.download_pdf')}
                       </a>
                       <button
                         onClick={() => {
@@ -330,7 +331,7 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
                         className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                       >
                         <Search className="w-3.5 h-3.5" />
-                        Kopjo lidhjen
+                         {t('patient_file.copy_link')}
                       </button>
                       <SoapSignControls note={note} onChanged={onNoteChanged} />
                     </div>

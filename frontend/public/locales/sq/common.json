@@ -545,7 +545,7 @@
     "blood_pressure_systolic": "Tensioni Sistolik (mmHg)",
     "blood_pressure_diastolic": "Tensioni Diastolik (mmHg)",
     "pulse_bpm": "Pulsi (bpm)",
-    "temp_c": "Temp (°C)",
+    "temp_c": "Temperatura (°C)",
     "oxygen_saturation": "O2 Sat (%)",
     "subjective_placeholder": "Ankesat e pacientit, simptomat, kohëzgjatja...",
     "objective_placeholder": "Ekzaminimi fizik, palpimi, dëgjimi me stetoskop, rezultate paraprake...",
@@ -595,7 +595,11 @@
     "save_success_title": "Të dhënat klinike u ruajtën me sukses",
     "vitals_saved": "Parametrat vitalë u regjistruan.",
     "note_saved": "Shënimi SOAP u krijua.",
-    "prescription_saved": "Receta u ruajt."
+    "prescription_saved": "Receta u ruajt.",
+    "save_vitals": "Ruaj parametrat vitalë",
+    "save_soap": "Ruaj shënimin SOAP",
+    "save_prescription": "Ruaj recetën",
+    "medication_number": "Barna #{{number}}"
   },
   "clinical_templates": {
     "use_template": "Përdor shablon",
@@ -1139,7 +1143,23 @@
     "document_delete_failed": "Fshirja e dokumentit dështoi.",
     "document_download_failed": "Shkarkimi i dokumentit dështoi.",
     "download_document": "Shkarko {{name}}",
-    "delete_document": "Fshi {{name}}"
+    "delete_document": "Fshi {{name}}",
+    "total_visits": "vizita gjithsej",
+    "filtered_count": "{{count}} të filtruara",
+    "from_date": "Nga data",
+    "to_date": "Deri më",
+    "visit_type": "Lloji i vizitës",
+    "all_visits": "Të gjitha",
+    "visit_first": "Vizitë e parë",
+    "visit_followup": "Kontrollë",
+    "visit_urgent": "Urgjencë",
+    "visit_other": "Tjetër",
+    "clear_filters": "Pastro filtrat",
+    "no_soap_notes": "Nuk ka shënime SOAP të ruajtura",
+    "no_visit_matches": "Asnjë vizitë nuk përputhet me këto filtra",
+    "no_visit_matches_desc": "Provoni të ndryshoni intervalin e datës ose llojin e vizitës.",
+    "download_pdf": "Shkarko PDF",
+    "copy_link": "Kopjo lidhjen"
   },
   "landing": {
     "nav_product": "Produkti",

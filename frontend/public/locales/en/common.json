@@ -595,7 +595,11 @@
     "save_success_title": "Clinical data saved successfully",
     "vitals_saved": "Vital signs recorded.",
     "note_saved": "SOAP note created.",
-    "prescription_saved": "Prescription saved."
+    "prescription_saved": "Prescription saved.",
+    "save_vitals": "Save vitals",
+    "save_soap": "Save SOAP note",
+    "save_prescription": "Save prescription",
+    "medication_number": "Medication #{{number}}"
   },
   "clinical_templates": {
     "use_template": "Use template",
@@ -1139,7 +1143,23 @@
     "document_delete_failed": "Failed to delete document.",
     "document_download_failed": "Failed to download document.",
     "download_document": "Download {{name}}",
-    "delete_document": "Delete {{name}}"
+    "delete_document": "Delete {{name}}",
+    "total_visits": "total visits",
+    "filtered_count": "{{count}} filtered",
+    "from_date": "From date",
+    "to_date": "To date",
+    "visit_type": "Visit type",
+    "all_visits": "All visits",
+    "visit_first": "First visit",
+    "visit_followup": "Follow-up",
+    "visit_urgent": "Urgent",
+    "visit_other": "Other",
+    "clear_filters": "Clear filters",
+    "no_soap_notes": "No SOAP notes saved",
+    "no_visit_matches": "No visits match these filters",
+    "no_visit_matches_desc": "Try changing the date range or visit type.",
+    "download_pdf": "Download PDF",
+    "copy_link": "Copy link"
   },
   "doctor_workspace": {
     "visit": "Current visit",
