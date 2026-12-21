@@ -138,20 +138,9 @@ async function bootstrap() {
     }),
   );
 
-  // Stricter Auth Endpoint Rate Limiting
-  const authLimiter = rateLimit({
-    windowMs: rateLimitWindow,
-    max: rateLimitAuthMax,
-    message: {
-      statusCode: 429,
-      error: 'Too Many Requests',
-      message: 'Too many verification attempts, please try again after 15 minutes',
-    },
-    standardHeaders: true,
-    legacyHeaders: false,
-  });
-  app.use('/api/v1/auth/login', authLimiter);
-  app.use('/api/v1/auth/mfa/verify', authLimiter);
+  // Login and MFA verification use LoginRateLimitGuard's persistent Redis
+  // buckets instead. An in-memory per-IP limiter here would count successful
+  // logins, reset on restart, and override the independent per-account policy.
 
   // Rate limit registration to prevent abuse
   const registerLimiter = rateLimit({

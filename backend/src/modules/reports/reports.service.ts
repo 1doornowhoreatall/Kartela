@@ -975,38 +975,111 @@ export class ReportsService {
     const from = new Date(now);
     from.setDate(from.getDate() - days);
 
-    const [totalAppointments, completedAppointments, noShowAppointments, paidInvoices, allInvoices, totalPatients, returningPatients, topServices] = await Promise.all([
+    const [
+      totalAppointments,
+      completedAppointments,
+      noShowAppointments,
+      paidInvoices,
+      allInvoices,
+      totalPatients,
+      returningPatients,
+      topServices,
+      monthlyRevenue,
+      monthlyAppointments,
+      doctorPerformanceRows,
+      avgDuration,
+    ] = await Promise.all([
       this.prisma.client.appointment.count({ where: { tenant_id: tenantId, scheduled_at: { gte: from } } }),
       this.prisma.client.appointment.count({ where: { tenant_id: tenantId, scheduled_at: { gte: from }, status: 'COMPLETED' } }),
       this.prisma.client.appointment.count({ where: { tenant_id: tenantId, scheduled_at: { gte: from }, status: 'NO_SHOW' } }),
       this.prisma.client.invoice.findMany({ where: { tenant_id: tenantId, created_at: { gte: from }, status: 'PAID' }, select: { grand_total: true } }),
       this.prisma.client.invoice.findMany({ where: { tenant_id: tenantId, created_at: { gte: from } }, select: { grand_total: true, status: true } }),
       this.prisma.client.patient.count({ where: { tenant_id: tenantId } }),
-      this.prisma.client.appointment.groupBy({ by: ['patient_id'], where: { tenant_id: tenantId, scheduled_at: { gte: from } }, _count: { _all: true } }),
+      this.prisma.client.appointment.groupBy({ by: ['patient_id'], where: { tenant_id: tenantId, scheduled_at: { gte: from }, status: 'COMPLETED' }, _count: { _all: true } }),
       this.prisma.client.invoiceItem.groupBy({ by: ['service_name'], where: { invoice: { tenant_id: tenantId } }, _sum: { total: true, quantity: true }, orderBy: { _sum: { total: 'desc' } }, take: 10 }),
+      this.prisma.client.$queryRaw<Array<{ month: string; revenue: unknown }>>`
+        SELECT TO_CHAR(i.created_at, 'YYYY-MM') as month, COALESCE(SUM(i.grand_total), 0) as revenue
+        FROM invoices i
+        WHERE i.tenant_id = ${tenantId} AND i.status = 'PAID' AND i.created_at >= ${from}
+        GROUP BY TO_CHAR(i.created_at, 'YYYY-MM')
+      `,
+      this.prisma.client.$queryRaw<Array<{ month: string; appointments: bigint }>>`
+        SELECT TO_CHAR(a.scheduled_at, 'YYYY-MM') as month, COUNT(*) as appointments
+        FROM appointments a
+        WHERE a.tenant_id = ${tenantId} AND a.status = 'COMPLETED' AND a.scheduled_at >= ${from}
+        GROUP BY TO_CHAR(a.scheduled_at, 'YYYY-MM')
+      `,
+      this.prisma.client.$queryRaw<Array<{
+        doctor_id: string; first_name: string; last_name: string;
+        appointments: bigint; revenue: unknown;
+      }>>`
+        SELECT
+          u.id as doctor_id,
+          u.first_name,
+          u.last_name,
+          COUNT(DISTINCT a.id) as appointments,
+          COALESCE(SUM(i.grand_total), 0) as revenue
+        FROM appointments a
+        INNER JOIN users u ON u.id = a.doctor_id AND u.role = 'DOCTOR'
+        LEFT JOIN invoices i ON i.appointment_id = a.id AND i.tenant_id = ${tenantId} AND i.status = 'PAID'
+        WHERE a.tenant_id = ${tenantId} AND a.scheduled_at >= ${from}
+        GROUP BY u.id, u.first_name, u.last_name
+        ORDER BY appointments DESC, revenue DESC
+        LIMIT 10
+      `,
+      this.prisma.client.appointment.aggregate({
+        where: { tenant_id: tenantId, scheduled_at: { gte: from } },
+        _avg: { duration_minutes: true },
+      }),
     ]);
 
     const paidRevenue = paidInvoices.reduce((sum, inv) => sum + Number(inv.grand_total), 0);
     const outstandingRevenue = allInvoices.filter((inv) => inv.status !== 'PAID' && inv.status !== 'CANCELLED').reduce((sum, inv) => sum + Number(inv.grand_total), 0);
 
-    // Returning patients = patients with more than 1 appointment in period
+    // Returning patients = patients with more than 1 completed appointment in
+    // the selected period. The denominator is patients who actually had a
+    // completed visit, not every patient ever registered in the clinic.
     const returning = returningPatients.filter((p: any) => p._count._all > 1).length;
-    const retentionRate = totalPatients > 0 ? Math.round((returning / totalPatients) * 100) : 0;
+    const patientsWithVisits = returningPatients.length;
+    const retentionRate = patientsWithVisits > 0
+      ? Math.round((returning / patientsWithVisits) * 100)
+      : 0;
+    const resolvedAppointments = completedAppointments + noShowAppointments;
+
+    const revenueByMonth = new Map(monthlyRevenue.map((r) => [r.month, Number(r.revenue || 0)]));
+    const appointmentsByMonth = new Map(monthlyAppointments.map((r) => [r.month, Number(r.appointments || 0)]));
+    const monthKeys: string[] = [];
+    const cursor = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), 1));
+    const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    while (cursor <= lastMonth) {
+      monthKeys.push(cursor.toISOString().slice(0, 7));
+      cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+    }
 
     return {
       total_patients: totalPatients,
       new_patients_this_month: await this.prisma.client.patient.count({ where: { tenant_id: tenantId, created_at: { gte: from } } }),
       total_appointments: totalAppointments,
       completed_appointments: completedAppointments,
-      no_show_rate: totalAppointments > 0 ? Math.round((noShowAppointments / totalAppointments) * 100) : 0,
+      no_show_rate: resolvedAppointments > 0
+        ? Math.round((noShowAppointments / resolvedAppointments) * 100)
+        : 0,
       total_revenue: paidRevenue,
       paid_revenue: paidRevenue,
       outstanding_revenue: outstandingRevenue,
       patient_retention_rate: retentionRate,
-      avg_appointment_duration: 30,
+      avg_appointment_duration: Math.round(avgDuration._avg.duration_minutes || 0),
       top_services: topServices.map((s: any) => ({ name: s.service_name, count: s._sum?.quantity || 0, revenue: Number(s._sum?.total || 0) })),
-      revenue_by_month: [],
-      doctor_performance: [],
+      revenue_by_month: monthKeys.map((month) => ({
+        month,
+        revenue: revenueByMonth.get(month) || 0,
+        appointments: appointmentsByMonth.get(month) || 0,
+      })),
+      doctor_performance: doctorPerformanceRows.map((row) => ({
+        name: `${row.first_name} ${row.last_name}`.trim(),
+        appointments: Number(row.appointments || 0),
+        revenue: Number(row.revenue || 0),
+      })),
     };
   }
 

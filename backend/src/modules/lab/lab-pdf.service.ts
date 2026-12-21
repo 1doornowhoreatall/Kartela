@@ -3,6 +3,7 @@ import PDFDocument from 'pdfkit';
 import { LabService } from './lab.service.js';
 import { BrandingHelperService, TenantBranding, PDF_COLORS } from '../pdf-branding/branding-helper.service.js';
 import { PdfFormatHelperService } from '../pdf-branding/pdf-format-helper.service.js';
+import { PDF_FONTS, registerUnicodeFonts } from '../../common/pdf/unicode-fonts.js';
 
 interface LabPdfUser {
   role: string;
@@ -56,6 +57,7 @@ export class LabPdfService {
 
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true });
+      registerUnicodeFonts(doc);
       const chunks: Buffer[] = [];
 
       doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -122,19 +124,19 @@ export class LabPdfService {
       }
     }
 
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text(headerTitle, 48, 34);
-    doc.font('Helvetica').fontSize(9).fillColor('#dbeafe').text('Raport laboratorik profesional per dosjen klinike', 48, 61);
+    doc.fillColor('#ffffff').font(PDF_FONTS.bold).fontSize(22).text(headerTitle, 48, 34);
+    doc.font(PDF_FONTS.regular).fontSize(9).fillColor('#dbeafe').text('Raport laboratorik profesional per dosjen klinike', 48, 61);
 
-    doc.font('Helvetica-Bold').fontSize(16).fillColor('#ffffff').text('RAPORT LABORATORI', 315, 34, {
+    doc.font(PDF_FONTS.bold).fontSize(16).fillColor('#ffffff').text('RAPORT LABORATORI', 315, 34, {
       width: 230,
       align: 'right',
     });
-    doc.font('Helvetica').fontSize(9).fillColor('#dbeafe').text(`Nr. ${shortId}`, 315, 58, {
+    doc.font(PDF_FONTS.regular).fontSize(9).fillColor('#dbeafe').text(`Nr. ${shortId}`, 315, 58, {
       width: 230,
       align: 'right',
     });
     doc.roundedRect(407, 78, 138, 22, 11).fill(this.statusColor(status));
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#ffffff').text(status.replace(/_/g, ' '), 417, 85, {
+    doc.font(PDF_FONTS.bold).fontSize(8).fillColor('#ffffff').text(status.replace(/_/g, ' '), 417, 85, {
       width: 118,
       align: 'center',
     });
@@ -177,8 +179,8 @@ export class LabPdfService {
   private drawResultsTable(doc: PDFKit.PDFDocument, results: NonNullable<LabPdfOrder['results']>) {
     const top = 346;
     const abnormalCount = results.filter((result) => result.vleresim && result.vleresim !== 'Normal' && result.value !== 'PENDING').length;
-    doc.font('Helvetica-Bold').fontSize(12).fillColor(PDF_COLORS.textPrimary).text('Rezultatet', 48, top);
-    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textMuted).text(
+    doc.font(PDF_FONTS.bold).fontSize(12).fillColor(PDF_COLORS.textPrimary).text('Rezultatet', 48, top);
+    doc.font(PDF_FONTS.regular).fontSize(8).fillColor(PDF_COLORS.textMuted).text(
       `${results.length} analiza te regjistruara${abnormalCount > 0 ? `, ${abnormalCount} jashte references` : ''}.`,
       48,
       top + 17,
@@ -190,7 +192,7 @@ export class LabPdfService {
     // Table header row with border(TABLE_X, tableTop, TABLE_WIDTH, headerHeight).fill(PDF_COLORS.tableHeaderBg);
     doc.rect(TABLE_X, tableTop, TABLE_WIDTH, headerHeight).lineWidth(0.5).stroke(PDF_COLORS.tableHeaderBorder);
 
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textSecondary);
+    doc.font(PDF_FONTS.bold).fontSize(8).fillColor(PDF_COLORS.textSecondary);
     doc.text('Analiza', 62, tableTop + 10, { width: 142 });
     doc.text('Rezultati', 210, tableTop + 10, { width: 92 });
     doc.text('Njesia', 306, tableTop + 10, { width: 70 });
@@ -199,7 +201,7 @@ export class LabPdfService {
 
     let y = tableTop + headerHeight + 14;
     if (results.length === 0) {
-      doc.font('Helvetica').fontSize(9).fillColor(PDF_COLORS.textMuted).text('Nuk ka rezultate laboratorike te regjistruara.', 62, y);
+      doc.font(PDF_FONTS.regular).fontSize(9).fillColor(PDF_COLORS.textMuted).text('Nuk ka rezultate laboratorike te regjistruara.', 62, y);
       doc.moveTo(TABLE_X, y - 8).lineTo(TABLE_X + TABLE_WIDTH, y - 8).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
       return;
     }
@@ -229,11 +231,11 @@ export class LabPdfService {
       // Row border
       doc.rect(TABLE_X, y - 8, TABLE_WIDTH, rowHeight).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
 
-      doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(result.test_name, 62, y, { width: 142 });
-      doc.font('Helvetica-Bold').fontSize(8).fillColor(abnormal ? '#dc2626' : pending ? '#94a3b8' : PDF_COLORS.textPrimary).text(result.value, 210, y, { width: 92 });
-      doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textSecondary).text(result.unit || '-', 306, y, { width: 70 });
+      doc.font(PDF_FONTS.bold).fontSize(8).fillColor(PDF_COLORS.textPrimary).text(result.test_name, 62, y, { width: 142 });
+      doc.font(PDF_FONTS.bold).fontSize(8).fillColor(abnormal ? '#dc2626' : pending ? '#94a3b8' : PDF_COLORS.textPrimary).text(result.value, 210, y, { width: 92 });
+      doc.font(PDF_FONTS.regular).fontSize(8).fillColor(PDF_COLORS.textSecondary).text(result.unit || '-', 306, y, { width: 70 });
       doc.text(result.reference_range || '-', 382, y, { width: 82 });
-      doc.font('Helvetica-Bold').fontSize(7).fillColor(abnormal ? '#dc2626' : pending ? PDF_COLORS.textMuted : PDF_COLORS.accentGreen).text(
+      doc.font(PDF_FONTS.bold).fontSize(7).fillColor(abnormal ? '#dc2626' : pending ? PDF_COLORS.textMuted : PDF_COLORS.accentGreen).text(
         pending ? 'NE PRITJE' : (vleresim || 'Normal'),
         466,
         y,
@@ -253,8 +255,8 @@ export class LabPdfService {
     if (!notes) return;
     if (doc.y > 690) doc.addPage();
     doc.roundedRect(48, doc.y, 497, 64, 10).fill('#f8fafc').stroke(PDF_COLORS.cardBorder);
-    doc.font('Helvetica-Bold').fontSize(9).fillColor(PDF_COLORS.textPrimary).text('Shenime klinike', 66, doc.y + 14);
-    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textSecondary).text(notes, 66, doc.y + 30, { width: 460 });
+    doc.font(PDF_FONTS.bold).fontSize(9).fillColor(PDF_COLORS.textPrimary).text('Shenime klinike', 66, doc.y + 14);
+    doc.font(PDF_FONTS.regular).fontSize(8).fillColor(PDF_COLORS.textSecondary).text(notes, 66, doc.y + 30, { width: 460 });
   }
 
   private drawFooter(doc: PDFKit.PDFDocument, generatedAt: Date, branding: TenantBranding) {
@@ -263,7 +265,7 @@ export class LabPdfService {
       ? `${branding.pdf_footer_text} — Kartela.al, ${this.formatDateTime(generatedAt)}`
       : `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Raporti eshte pjese e dosjes klinike elektronike.`;
     doc.moveTo(48, footerY).lineTo(545, footerY).stroke(PDF_COLORS.cardBorder);
-    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textFaint).text(
+    doc.font(PDF_FONTS.regular).fontSize(7).fillColor(PDF_COLORS.textFaint).text(
       footerLine,
       48,
       footerY + 10,
@@ -283,12 +285,12 @@ export class LabPdfService {
   private drawCard(doc: PDFKit.PDFDocument, x: number, y: number, width: number, height: number, title: string) {
     doc.roundedRect(x, y, width, height, 12).fill(PDF_COLORS.cardBg).stroke(PDF_COLORS.cardBorder);
     doc.roundedRect(x, y, width, 26, 12).fill(PDF_COLORS.cardHeaderBg);
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.accentBlue).text(title, x + 18, y + 10);
+    doc.font(PDF_FONTS.bold).fontSize(8).fillColor(PDF_COLORS.accentBlue).text(title, x + 18, y + 10);
   }
 
   private keyValue(doc: PDFKit.PDFDocument, key: string, value: string, x: number, y: number) {
-    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textMuted).text(`${key}:`, x, y, { width: 70 });
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(value, x + 74, y, { width: 145 });
+    doc.font(PDF_FONTS.regular).fontSize(7).fillColor(PDF_COLORS.textMuted).text(`${key}:`, x, y, { width: 70 });
+    doc.font(PDF_FONTS.bold).fontSize(8).fillColor(PDF_COLORS.textPrimary).text(value, x + 74, y, { width: 145 });
   }
 
   private statusColor(status: string) {

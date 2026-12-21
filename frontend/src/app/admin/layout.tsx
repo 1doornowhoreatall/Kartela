@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Shield, LayoutDashboard, Building2, Users, CreditCard, LogOut, ScrollText, Layers, FileText, HelpCircle, Mail } from 'lucide-react';
 import { useAdminSessionStore } from '@/store/use-admin-session-store';
 import adminApiClient from '@/lib/admin-api-client';
+import AdminSessionManager from '@/components/admin/admin-session-manager';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
@@ -77,6 +78,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
+      <AdminSessionManager />
       {/* Top Nav */}
       <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

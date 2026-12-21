@@ -11,10 +11,12 @@ export interface RetentionMetrics {
   total_patients: number;
   new_patients: number;
   returning_patients: number;
+  patients_with_visits: number;
   retention_rate: number;
   churn_rate: number;
   avg_lifetime_value: number;
   avg_visits_per_patient: number;
+  has_enough_data: boolean;
   risk_scores: PatientRiskScore[];
 }
 
@@ -72,14 +74,19 @@ export class ReportsAnalyticsService {
       ORDER BY month
     `;
 
-    const historical: RevenueDataPoint[] = monthlyRevenue.map((r, i) => ({
+    const appointmentsByMonth = new Map(
+      appointmentCounts.map((r) => [r.month, Number(r.appointments || 0)]),
+    );
+    const historical: RevenueDataPoint[] = monthlyRevenue.map((r) => ({
       month: r.month,
       revenue: Number(r.revenue),
-      appointments: Number(appointmentCounts[i]?.appointments || 0),
+      appointments: appointmentsByMonth.get(r.month) || 0,
     }));
 
     const n = historical.length;
-    if (n < 2) {
+    // A trend/forecast needs at least three observations. Two points are not
+    // enough to present a credible forecast to clinic operators.
+    if (n < 3) {
       return { historical, forecast: [], trend: 'STABLE', growth_rate: 0 };
     }
 
@@ -106,7 +113,10 @@ export class ReportsAnalyticsService {
       });
     }
 
-    const growthRate = n >= 2 ? (historical[n - 1].revenue - historical[0].revenue) / (historical[0].revenue || 1) : 0;
+    const firstRevenue = historical[0].revenue;
+    const growthRate = firstRevenue > 0
+      ? (historical[n - 1].revenue - firstRevenue) / firstRevenue
+      : 0;
     const trend = growthRate > 0.05 ? 'GROWING' : growthRate < -0.05 ? 'DECLINING' : 'STABLE';
 
     return { historical, forecast, trend, growth_rate: Math.round(growthRate * 1000) / 10 };
@@ -140,8 +150,17 @@ export class ReportsAnalyticsService {
     `;
 
     const returningCount = Number(returningPatients[0]?.count || 0);
-    const retentionRate = totalPatients > 0 ? (returningCount / totalPatients) * 100 : 0;
-    const churnRate = 100 - retentionRate;
+    const patientsWithVisits = await this.prisma.client.$queryRaw<Array<{ count: bigint }>>`
+      SELECT COUNT(DISTINCT a.patient_id) as count
+      FROM appointments a
+      WHERE a.tenant_id = ${tenantId} AND a.status = 'COMPLETED'
+    `;
+    const patientsWithVisitsCount = Number(patientsWithVisits[0]?.count || 0);
+    const retentionRate = patientsWithVisitsCount > 0
+      ? (returningCount / patientsWithVisitsCount) * 100
+      : 0;
+    const hasEnoughData = patientsWithVisitsCount >= 3;
+    const churnRate = hasEnoughData ? 100 - retentionRate : 0;
 
     const revenueResult = await this.prisma.client.$queryRaw<Array<{ total: bigint }>>`
       SELECT COALESCE(SUM(i.grand_total), 0) as total
@@ -180,7 +199,7 @@ export class ReportsAnalyticsService {
       LEFT JOIN invoices i ON i.patient_id = p.id AND i.status = 'PAID' AND i.tenant_id = ${tenantId}
       WHERE p.tenant_id = ${tenantId}
       GROUP BY p.id, p.full_name
-      HAVING MAX(a.scheduled_at) IS NULL OR MAX(a.scheduled_at) < ${ninetyDaysAgo}
+      HAVING MAX(a.scheduled_at) IS NOT NULL AND MAX(a.scheduled_at) < ${ninetyDaysAgo}
       ORDER BY days_since_last DESC
       LIMIT 50
     `;
@@ -199,10 +218,12 @@ export class ReportsAnalyticsService {
       total_patients: totalPatients,
       new_patients: newPatients,
       returning_patients: returningCount,
+      patients_with_visits: patientsWithVisitsCount,
       retention_rate: Math.round(retentionRate * 10) / 10,
       churn_rate: Math.round(churnRate * 10) / 10,
       avg_lifetime_value: Math.round(avgLTV * 100) / 100,
       avg_visits_per_patient: Math.round(avgVisits * 10) / 10,
+      has_enough_data: hasEnoughData,
       risk_scores: riskScores,
     };
   }

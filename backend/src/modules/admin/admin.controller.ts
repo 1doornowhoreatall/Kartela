@@ -13,6 +13,7 @@ import { PlatformAdminGuard } from './guards/platform-admin.guard.js';
 import { PlatformAdminRoute } from '../../common/decorators/platform-admin-route.decorator.js';
 import { CsrfGuard } from './guards/csrf.guard.js';
 import { ContactService } from '../contact/contact.service.js';
+import { AdminAuditQueryDto } from './dto/admin-audit-query.dto.js';
 
 @Controller('admin')
 // Protected handlers carry @UseGuards(PlatformAdminGuard) individually. Keeping
@@ -46,12 +47,8 @@ export class AdminController {
     };
   }
 
-  @Post('auth/login')
-  @Public()
-  @HttpCode(HttpStatus.OK)
-  async login(@Body() dto: AdminLoginDto, @Req() req: Request, @Res({ passthrough: true }) response: Response) {
-    const result = await this.adminService.login(dto, req.ip ?? undefined, req.headers['user-agent'] ?? undefined);
-    response.cookie('adminAccessToken', result.access_token, {
+  private setAdminCookie(response: Response, accessToken: string) {
+    response.cookie('adminAccessToken', accessToken, {
       httpOnly: true,
       secure: this.isProduction,
       sameSite: 'lax',
@@ -59,6 +56,14 @@ export class AdminController {
       path: '/api/v1/admin',
       ...(this.adminCookieDomain ? { domain: this.adminCookieDomain } : {}),
     });
+  }
+
+  @Post('auth/login')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  async login(@Body() dto: AdminLoginDto, @Req() req: Request, @Res({ passthrough: true }) response: Response) {
+    const result = await this.adminService.login(dto, req.ip ?? undefined, req.headers['user-agent'] ?? undefined);
+    this.setAdminCookie(response, result.access_token);
     return result;
   }
 
@@ -80,6 +85,17 @@ export class AdminController {
   @UseGuards(PlatformAdminGuard)
   async me(@Req() req: Request) {
     return { admin: (req as any).user };
+  }
+
+  @Post('auth/refresh')
+  @UseGuards(PlatformAdminGuard)
+  @HttpCode(HttpStatus.OK)
+  async refresh(@Req() req: Request, @Res({ passthrough: true }) response: Response) {
+    // PlatformAdminGuard has already verified the admin-only cookie, its JWT
+    // signature, and that the platform admin still exists and is active.
+    const result = await this.adminService.refreshSession((req as any).user);
+    this.setAdminCookie(response, result.access_token);
+    return result;
   }
 
   @Get('dashboard')
@@ -149,8 +165,8 @@ export class AdminController {
 
   @Get('audit')
   @UseGuards(PlatformAdminGuard)
-  async findAllAuditLogs() {
-    return this.adminService.findAllAuditLogs();
+  async findAllAuditLogs(@Query() query: AdminAuditQueryDto) {
+    return this.adminService.findAllAuditLogs(query);
   }
 
   @Get('plans')

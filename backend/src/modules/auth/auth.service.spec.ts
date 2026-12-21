@@ -8,11 +8,18 @@ import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { EmailService } from '../email/email.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { RedisService } from '../../redis/redis.service.js';
+import * as bcrypt from 'bcrypt';
+import { authenticator } from 'otplib';
+import * as crypto from 'node:crypto';
+
+jest.mock('bcrypt');
 
 describe('AuthService', () => {
   let service: AuthService;
   let mockPrisma: any;
   let mockJwt: any;
+  let mockRedis: any;
 
   const mockUser = {
     id: 'user-uuid-1',
@@ -31,6 +38,9 @@ describe('AuthService', () => {
   };
 
   beforeEach(async () => {
+    (bcrypt.compare as jest.Mock).mockReset();
+    (bcrypt.hash as jest.Mock).mockReset().mockResolvedValue('hashed-value');
+
     mockPrisma = {
       runWithoutRls: jest.fn().mockImplementation((fn) => fn({
         user: {
@@ -48,6 +58,13 @@ describe('AuthService', () => {
 
     mockJwt = {
       sign: jest.fn().mockReturnValue('mock-jwt-token'),
+      verify: jest.fn(),
+    };
+
+    mockRedis = {
+      recordLoginFailure: jest.fn().mockResolvedValue({ allowed: true, retryAfter: 0 }),
+      clearLoginFailures: jest.fn().mockResolvedValue(undefined),
+      getLoginAccountStatus: jest.fn().mockResolvedValue({ allowed: true, retryAfter: 0 }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -67,6 +84,7 @@ describe('AuthService', () => {
           useValue: {
             get: jest.fn((key: string) => {
               if (key === 'jwt.refreshSecret') return 'test-refresh-secret-min-32-chars-long';
+              if (key === 'mfa.encryptionKey') return 'test-mfa-key';
               return undefined;
             }),
           },
@@ -77,11 +95,14 @@ describe('AuthService', () => {
             log: jest.fn().mockResolvedValue(undefined),
           },
         },
+        { provide: RedisService, useValue: mockRedis },
       ],
     }).compile();
 
     service = module.get<AuthService>(AuthService);
   });
+
+  afterEach(() => jest.restoreAllMocks());
 
   it('should be defined', () => {
     expect(service).toBeDefined();
@@ -152,6 +173,7 @@ describe('AuthService', () => {
 
       const dto: LoginDto = { identifier: 'nonexistent@clinic.al', password: 'password' };
       await expect(service.login(dto)).rejects.toThrow(UnauthorizedException);
+      expect(mockRedis.recordLoginFailure).toHaveBeenCalledWith('nonexistent@clinic.al');
     });
 
     it('should throw UnauthorizedException for incorrect password', async () => {
@@ -160,9 +182,55 @@ describe('AuthService', () => {
         tenant: { findUnique: jest.fn().mockResolvedValue({ id: 'tenant-uuid-1', email_verified: true }) },
       };
       mockPrisma.runWithoutRls = jest.fn().mockImplementation((fn: any) => fn(userTx));
+      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
 
-      const dto: LoginDto = { identifier: 'test@clinic.al', password: 'WrongPassword' };
+      const dto: LoginDto = { identifier: '  Test@Clinic.AL ', password: 'WrongPassword' };
       await expect(service.login(dto)).rejects.toThrow(UnauthorizedException);
+      expect(mockRedis.recordLoginFailure).toHaveBeenCalledWith('test@clinic.al');
+    });
+
+    it('should clear account failures after a successful login', async () => {
+      const userTx = {
+        user: {
+          findUnique: jest.fn().mockResolvedValue(mockUser),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        tenant: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'tenant-uuid-1', email_verified: true }),
+        },
+      };
+      mockPrisma.runWithoutRls = jest.fn().mockImplementation((fn: any) => fn(userTx));
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      (bcrypt.hash as jest.Mock).mockResolvedValue('hashed-refresh-token');
+
+      await service.login({ identifier: 'Test@Clinic.AL', password: 'CorrectPassword' });
+
+      expect(mockRedis.clearLoginFailures).toHaveBeenCalledWith('test@clinic.al');
+    });
+  });
+
+  describe('MFA login throttling', () => {
+    it('should record a failed MFA code against the normalized login account', async () => {
+      const mfaUser = {
+        ...mockUser,
+        mfa_enabled: true,
+        mfa_secret: encryptSecretForTest('JBSWY3DPEHPK3PXP', 'test-mfa-key'),
+        mfa_recovery_codes: [],
+      };
+      const userTx = {
+        user: { findUnique: jest.fn().mockResolvedValue(mfaUser) },
+      };
+      mockPrisma.runWithoutRls = jest.fn().mockImplementation((fn: any) => fn(userTx));
+      mockJwt.verify.mockReturnValue({
+        sub: mockUser.id,
+        mfa_pending: true,
+        login_identifier: ' Test@Clinic.AL ',
+      });
+      jest.spyOn(authenticator, 'verify').mockReturnValue(false);
+
+      await expect(service.verifyMfa({ temp_token: 'valid-temp-token', code: '000000' }))
+        .rejects.toThrow(UnauthorizedException);
+      expect(mockRedis.recordLoginFailure).toHaveBeenCalledWith('test@clinic.al');
     });
   });
 
@@ -187,3 +255,12 @@ describe('AuthService', () => {
     });
   });
 });
+
+function encryptSecretForTest(secret: string, keyString: string): string {
+  const iv = crypto.randomBytes(12);
+  const key = crypto.createHash('sha256').update(keyString).digest();
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  let encrypted = cipher.update(secret, 'utf8', 'hex');
+  encrypted += cipher.final('hex');
+  return `${iv.toString('hex')}:${cipher.getAuthTag().toString('hex')}:${encrypted}`;
+}

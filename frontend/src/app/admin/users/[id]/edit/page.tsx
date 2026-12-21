@@ -37,6 +37,7 @@ export default function AdminEditUserPage() {
     is_active: true,
     password: '',
   });
+  const roleLocked = !ASSIGNABLE_ROLES.includes(formData.role);
 
   useEffect(() => {
     Promise.all([adminApiClient.get('/admin/users'), adminApiClient.get('/admin/tenants')])
@@ -77,7 +78,6 @@ export default function AdminEditUserPage() {
       setSubmitting(true);
       // PATIENT and SUPER_ADMIN are not in AdminCreatableRole. Sending their
       // role back would fail DTO validation, so leave role/tenant untouched.
-      const roleLocked = !ASSIGNABLE_ROLES.includes(formData.role);
       const payload: any = {
         first_name: formData.first_name,
         last_name: formData.last_name,
@@ -138,16 +138,21 @@ export default function AdminEditUserPage() {
               name="tenant_id"
               value={formData.tenant_id}
               onChange={handleChange}
-              disabled={!ASSIGNABLE_ROLES.includes(formData.role)}
+              disabled={roleLocked}
               className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             >
+              {formData.tenant_id && !tenants.some((tenant) => tenant.id === formData.tenant_id) && (
+                <option value={formData.tenant_id}>Current clinic</option>
+              )}
               {tenants.map((tenant) => (
                 <option key={tenant.id} value={tenant.id}>{tenant.name}</option>
               ))}
             </select>
-            {!ASSIGNABLE_ROLES.includes(formData.role) && (
+            {roleLocked && (
               <p className="text-[11px] text-slate-500">
-                This account&apos;s role is not managed from the platform panel; clinic and role stay fixed.
+                {formData.role === 'PATIENT'
+                  ? 'This portal account stays linked to its patient record and current clinic; clinic and role cannot be changed.'
+                  : 'This account\'s role is not managed from the platform panel; clinic and role stay fixed.'}
               </p>
             )}
           </div>
@@ -206,10 +211,10 @@ export default function AdminEditUserPage() {
                 name="role"
                 value={formData.role}
                 onChange={handleChange}
-                disabled={!ASSIGNABLE_ROLES.includes(formData.role)}
+              disabled={roleLocked}
                 className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {!ASSIGNABLE_ROLES.includes(formData.role) && (
+                {roleLocked && (
                   <option value={formData.role}>{formData.role} — managed by clinic</option>
                 )}
                 {Object.entries(ROLE_LABELS).map(([key, label]) => (

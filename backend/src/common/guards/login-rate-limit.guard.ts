@@ -1,70 +1,56 @@
 import { Injectable, CanActivate, ExecutionContext, HttpException, HttpStatus } from '@nestjs/common';
-import { RedisService } from '../../redis/redis.service.js';
-import Redis from 'ioredis';
+import { RedisService, normalizeLoginIdentifier } from '../../redis/redis.service.js';
 
 @Injectable()
 export class LoginRateLimitGuard implements CanActivate {
-  private redis: Redis | null;
-  private readonly maxAttempts = 5;
-  private readonly windowSeconds = 900;
-
-  constructor(private readonly redisService: RedisService) {
-    this.redis = this.redisService.getClient();
-  }
+  constructor(private readonly redisService: RedisService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (!this.redis) return true; // Redis unavailable, allow request
-
     const request = context.switchToHttp().getRequest();
     const ip = request.ip || request.socket?.remoteAddress || 'unknown';
-    const body = request.body;
-    const identifier = body?.identifier || body?.email || 'unknown';
-
-    const key = 'login_attempts:' + ip;
-    const emailKey = 'login_attempts_email:' + identifier;
-
-    try {
-      const ipAttempts = await this.redis.get(key);
-      if (ipAttempts && parseInt(ipAttempts) >= this.maxAttempts) {
-        throw new HttpException(
-          'Too many login attempts from this IP. Try again later.',
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
-
-      const emailAttempts = await this.redis.get(emailKey);
-      if (emailAttempts && parseInt(emailAttempts) >= this.maxAttempts) {
-        throw new HttpException(
-          'Account temporarily locked due to too many failed attempts.',
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
-
-      return true;
-    } catch (err) {
-      if (err instanceof HttpException) throw err;
-      return true;
+    const ipStatus = await this.redisService.consumeLoginIpAttempt(ip);
+    if (!ipStatus.allowed) {
+      this.reject(context, ipStatus.retryAfter);
     }
+
+    // MFA requests identify the account inside AuthService after validating the
+    // temporary token. Never use a shared "unknown" account bucket.
+    const identifier = normalizeLoginIdentifier(
+      request.body?.identifier || request.body?.email,
+    );
+    if (identifier) {
+      const accountStatus = await this.redisService.getLoginAccountStatus(identifier);
+      if (!accountStatus.allowed) {
+        this.reject(context, accountStatus.retryAfter);
+      }
+    }
+
+    return true;
   }
 
-  async recordFailedAttempt(ip: string, email: string): Promise<void> {
-    if (!this.redis) return;
-    try {
-      const key = 'login_attempts:' + ip;
-      const emailKey = 'login_attempts_email:' + email;
-      const multi = this.redis.multi();
-      multi.incr(key);
-      multi.expire(key, this.windowSeconds);
-      multi.incr(emailKey);
-      multi.expire(emailKey, this.windowSeconds);
-      await multi.exec();
-    } catch { /* Redis down */ }
+  async recordFailedAttempt(_ip: string, identifier: string): Promise<void> {
+    // IP attempts are consumed once by canActivate. Counting one here too would
+    // double-charge failures and successful authentication must not reset the IP cap.
+    await this.redisService.recordLoginFailure(identifier);
   }
 
-  async clearAttempts(ip: string, email: string): Promise<void> {
-    if (!this.redis) return;
-    try {
-      await this.redis.del('login_attempts:' + ip, 'login_attempts_email:' + email);
-    } catch { /* Redis down */ }
+  async clearAttempts(_ip: string, identifier: string): Promise<void> {
+    await this.redisService.clearLoginFailures(identifier);
+  }
+
+  private reject(context: ExecutionContext, retryAfter: number): never {
+    const response = context.switchToHttp().getResponse();
+    if (typeof response?.setHeader === 'function') {
+      response.setHeader('Retry-After', String(retryAfter));
+    }
+    throw new HttpException(
+      {
+        statusCode: HttpStatus.TOO_MANY_REQUESTS,
+        error: 'Too Many Requests',
+        message: `Too many login attempts. Please try again in ${retryAfter} seconds.`,
+        retry_after: retryAfter,
+      },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
   }
 }

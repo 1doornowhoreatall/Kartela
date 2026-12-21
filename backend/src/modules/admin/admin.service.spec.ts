@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AdminService } from './admin.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { JwtService } from '@nestjs/jwt';
-import { UnauthorizedException, ConflictException, NotFoundException } from '@nestjs/common';
+import { UnauthorizedException, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 
 jest.mock('bcrypt');
@@ -14,6 +14,8 @@ describe('AdminService', () => {
   // Captures $executeRaw calls made inside the runWithoutRls transaction
   // (platform_admins lockout-counter updates).
   let mockTxExecuteRaw: jest.Mock;
+  let mockAuditFindMany: jest.Mock;
+  let mockAuditCount: jest.Mock;
 
   const mockAdmin = {
     id: 'admin-uuid-1',
@@ -38,6 +40,8 @@ describe('AdminService', () => {
     jest.clearAllMocks();
 
     mockTxExecuteRaw = jest.fn().mockResolvedValue(1);
+    mockAuditFindMany = jest.fn().mockResolvedValue([]);
+    mockAuditCount = jest.fn().mockResolvedValue(0);
 
     mockJwt = {
       sign: jest.fn().mockReturnValue('mock-admin-jwt-token'),
@@ -106,7 +110,8 @@ describe('AdminService', () => {
                 plan: planMock,
                 auditLog: {
                   create: jest.fn().mockResolvedValue({}),
-                  findMany: jest.fn().mockResolvedValue([]),
+                  findMany: mockAuditFindMany,
+                  count: mockAuditCount,
                 },
               }),
             ),
@@ -216,6 +221,86 @@ describe('AdminService', () => {
       expect(result.users).toBe(10);
       expect(result.patients).toBe(50);
       expect(result.activeSubscriptions).toBe(3);
+    });
+  });
+
+  describe('refreshSession', () => {
+    it('should sign a replacement admin-only token and preserve admin details', async () => {
+      const result = await service.refreshSession(mockAdmin);
+
+      expect(mockJwt.sign).toHaveBeenCalledWith({
+        sub: mockAdmin.id,
+        email: mockAdmin.email,
+        is_platform_admin: true,
+      });
+      expect(result).toEqual({
+        access_token: 'mock-admin-jwt-token',
+        admin: {
+          id: mockAdmin.id,
+          email: mockAdmin.email,
+          first_name: mockAdmin.first_name,
+          last_name: mockAdmin.last_name,
+        },
+      });
+    });
+  });
+
+  describe('findAllAuditLogs', () => {
+    it('should return data and pagination metadata', async () => {
+      mockAuditFindMany.mockResolvedValue([{ id: 'log-1' }]);
+      mockAuditCount.mockResolvedValue(1);
+
+      const result = await service.findAllAuditLogs();
+
+      expect(mockAuditFindMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: {},
+        skip: 0,
+        take: 50,
+      }));
+      expect(result.meta).toEqual({ page: 1, limit: 50, total: 1, totalPages: 1 });
+      expect(result.data).toEqual([{ id: 'log-1' }]);
+    });
+
+    it('should apply actor, clinic, action, date, and pagination filters', async () => {
+      await service.findAllAuditLogs({
+        action: 'ADMIN_UPDATE_USER',
+        tenant_id: 'tenant-1',
+        user_id: 'user-1',
+        platform_admin_id: 'admin-1',
+        from: '2026-12-01',
+        to: '2026-12-21',
+        page: 2,
+        limit: 25,
+      });
+
+      const expectedWhere = {
+        action: 'ADMIN_UPDATE_USER',
+        tenant_id: 'tenant-1',
+        user_id: 'user-1',
+        platform_admin_id: 'admin-1',
+        created_at: {
+          gte: new Date('2026-12-01'),
+          lt: new Date('2026-12-22'),
+        },
+      };
+      expect(mockAuditFindMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expectedWhere,
+        skip: 25,
+        take: 25,
+      }));
+      expect(mockAuditCount).toHaveBeenCalledWith({ where: expectedWhere });
+    });
+
+    it('should defensively bound page and limit', async () => {
+      await service.findAllAuditLogs({ page: 0, limit: 500 });
+
+      expect(mockAuditFindMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 0, take: 100 }));
+    });
+
+    it('should reject an inverted date range', async () => {
+      await expect(service.findAllAuditLogs({ from: '2026-12-22', to: '2026-12-21' }))
+        .rejects.toThrow(BadRequestException);
+      expect(mockAuditFindMany).not.toHaveBeenCalled();
     });
   });
 

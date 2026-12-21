@@ -1,4 +1,4 @@
-﻿import { Controller, Get, Post, Body, Req, Res, HttpCode, HttpStatus, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Req, Res, HttpCode, HttpStatus, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
@@ -91,6 +91,7 @@ export class AuthController {
 
   @Public()
   @Post('mfa/verify')
+  @UseGuards(LoginRateLimitGuard)
   @HttpCode(HttpStatus.OK)
   async verifyMfa(
     @Body() dto: MfaVerifyDto,

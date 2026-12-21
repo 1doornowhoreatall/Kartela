@@ -6,6 +6,7 @@ import { CreateTenantDto, UpdateTenantDto } from './dto/tenant-admin.dto.js';
 import { UpdateUserAdminDto } from './dto/update-user-admin.dto.js';
 import { CreateUserAdminDto } from './dto/create-user-admin.dto.js';
 import { CreatePlanDto, UpdatePlanDto } from './dto/plan-admin.dto.js';
+import { AdminAuditQueryDto } from './dto/admin-audit-query.dto.js';
 import { SubscriptionPlan, SubscriptionStatus, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
@@ -117,6 +118,29 @@ export class AdminService {
 
     return {
       access_token: this.jwtService.sign(payload),
+      admin: {
+        id: admin.id,
+        email: admin.email,
+        first_name: admin.first_name,
+        last_name: admin.last_name,
+      },
+    };
+  }
+
+  async refreshSession(admin: {
+    id: string;
+    email: string;
+    first_name: string;
+    last_name: string;
+  }) {
+    const access_token = this.jwtService.sign({
+      sub: admin.id,
+      email: admin.email,
+      is_platform_admin: true,
+    });
+
+    return {
+      access_token,
       admin: {
         id: admin.id,
         email: admin.email,
@@ -669,18 +693,65 @@ export class AdminService {
     return updated;
   }
 
-  async findAllAuditLogs() {
-    return this.prisma.runWithoutRls((tx) =>
-      tx.auditLog.findMany({
-        orderBy: { created_at: 'desc' },
-        take: 500,
-        include: {
-          tenant: { select: { id: true, name: true } },
-          user: { select: { id: true, email: true, first_name: true, last_name: true } },
-          platformAdmin: { select: { id: true, email: true, first_name: true, last_name: true } },
+  async findAllAuditLogs(query: AdminAuditQueryDto = {}) {
+    // Keep the bound here as well as in the DTO: this service performs a
+    // cross-tenant read and must never accept an unbounded page size.
+    const page = Math.min(Math.max(query.page ?? 1, 1), 10000);
+    const limit = Math.min(Math.max(query.limit ?? 50, 1), 100);
+    const where: any = {};
+
+    if (query.action) where.action = query.action;
+    if (query.tenant_id) where.tenant_id = query.tenant_id;
+    if (query.user_id) where.user_id = query.user_id;
+    if (query.platform_admin_id) where.platform_admin_id = query.platform_admin_id;
+
+    if (query.from || query.to) {
+      const from = query.from ? new Date(query.from) : null;
+      const to = query.to ? new Date(query.to) : null;
+      if (from && to && from > to) {
+        throw new BadRequestException('from must be earlier than or equal to to');
+      }
+
+      where.created_at = {};
+      if (from) where.created_at.gte = from;
+      if (to) {
+        // A date-only "to" filter includes the whole selected day. Explicit
+        // timestamps retain their exact inclusive upper bound.
+        if (query.to && /^\d{4}-\d{2}-\d{2}$/.test(query.to)) {
+          to.setUTCDate(to.getUTCDate() + 1);
+          where.created_at.lt = to;
+        } else {
+          where.created_at.lte = to;
+        }
+      }
+    }
+
+    return this.prisma.runWithoutRls(async (tx) => {
+      const [data, total] = await Promise.all([
+        tx.auditLog.findMany({
+          where,
+          orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+          skip: (page - 1) * limit,
+          take: limit,
+          include: {
+            tenant: { select: { id: true, name: true } },
+            user: { select: { id: true, email: true, first_name: true, last_name: true } },
+            platformAdmin: { select: { id: true, email: true, first_name: true, last_name: true } },
+          },
+        }),
+        tx.auditLog.count({ where }),
+      ]);
+
+      return {
+        data,
+        meta: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit),
         },
-      }),
-    );
+      };
+    });
   }
 
   async findAllPlans() {

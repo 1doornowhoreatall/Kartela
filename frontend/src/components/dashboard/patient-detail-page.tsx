@@ -78,18 +78,22 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
 
  if (loading) {
  return (
- <div className="flex h-64 items-center justify-center">
+ <div className="flex h-64 flex-col items-center justify-center gap-3" role="status">
  <Loader2 className="w-8 h-8 text-sky-600 animate-spin" />
+ <p className="text-sm text-slate-500 dark:text-slate-400">{t('patient_file.loading_patient')}</p>
  </div>
  );
  }
 
  if (error || !patient) {
   return (
-    <div className="bg-red-50 border border-red-500 text-red-600 p-4 rounded-xl text-sm font-medium">
-      {error || t('patient_file.not_found')}
-    </div>
-  );
+     <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300" role="alert">
+      <p>{error || t('patient_file.not_found')}</p>
+      <button type="button" onClick={fetchPatient} className="mt-3 min-h-11 rounded-xl border border-red-200 bg-white px-4 font-semibold text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-slate-900 dark:text-red-300">
+        {t('common.try_again')}
+      </button>
+     </div>
+   );
  }
 
   // Only clinical roles get the full doctor workspace. The clinic owner is a
@@ -198,7 +202,7 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  <Breadcrumbs items={[{ label: t('patient_file.patients'), href: '/dashboard/patients' }, { label: t('patient_file.patient_detail') }]} />
  {/* Back button & header */}
  <div className="flex items-center gap-3">
- <button onClick={() => router.back()} className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+ <button type="button" onClick={() => router.back()} aria-label={t('common.go_back')} className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-sky-500">
  <ArrowLeft className="w-4 h-4 text-slate-500 dark:text-slate-400" />
  </button>
  <div>
@@ -211,8 +215,8 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
   <ShareButton
    fetchPdf={() => fetchPatientSummaryPdf('a4')}
    filename={`kartela-${params.id.slice(0, 8)}.pdf`}
-   shareTitle={`${patient.full_name} - Kartela e pacientit`}
-   label="Share PDF"
+    shareTitle={t('patient_file.share_title', { name: patient.full_name })}
+    label={t('patient_file.share_pdf')}
   />
   <button
    type="button"
@@ -262,9 +266,9 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  {/* Patient info banner */}
  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 p-5 shadow-sm">
  <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
- <span className="text-slate-500 dark:text-slate-400">{t('patient_file.gender')}: <strong className="text-slate-900 dark:text-white ">{patient.gender}, {calculateAge(patient.date_of_birth)} {t('patients.age_years')}</strong></span>
+ <span className="text-slate-500 dark:text-slate-400">{t('patient_file.gender')}: <strong className="text-slate-900 dark:text-white ">{t(`patients.gender_${String(patient.gender || '').toLowerCase()}`, { defaultValue: patient.gender || '-' })}, {calculateAge(patient.date_of_birth)} {t('patients.age_years')}</strong></span>
  <span className="text-slate-500 dark:text-slate-400">{t('patient_file.allergies')}: <strong className="text-red-500">{(medicalInfo.allergies || []).join(', ') || t('common.none')}</strong></span>
- <span className="text-slate-500 dark:text-slate-400">{t('patient_file.insurance')}: <strong className="text-emerald-600">{patient.insurance_provider || t('patients.no_insurance', 'No insurance recorded')}</strong></span>
+ <span className="text-slate-500 dark:text-slate-400">{t('patient_file.insurance')}: <strong className="text-emerald-600">{patient.insurance_provider || t('patients.no_insurance')}</strong></span>
  <span className="text-slate-500 dark:text-slate-400">{t('patient_file.phone')}: <strong className="text-slate-900 dark:text-white ">{patient.phone || '-'}</strong></span>
  </div>
  </div>
@@ -297,9 +301,10 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  </span>
  )}
   {canRecordVitals && (
-  <button
-   onClick={() => setVitalsOpen(true)}
-  className="flex items-center gap-1 text-[10px] font-semibold text-sky-600 bg-sky-50 px-2 py-1 rounded-full hover:bg-sky-100 transition-colors"
+   <button
+    type="button"
+    onClick={() => setVitalsOpen(true)}
+   className="inline-flex min-h-9 items-center gap-1 rounded-full bg-sky-50 px-3 text-[10px] font-semibold text-sky-600 transition-colors hover:bg-sky-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
  >
   <Plus className="w-3 h-3" />
    {t('patients.record_vitals')}
@@ -378,9 +383,10 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  {t('patient_file.soap_notes')}
  </h2>
   {canWriteClinical && (
-  <button
- onClick={() => router.push(`/dashboard/patients/${params.id}/soap`)}
- className="flex items-center gap-1.5 text-xs font-semibold text-sky-600 hover:text-sky-500 transition-colors"
+   <button
+  type="button"
+  onClick={() => router.push(`/dashboard/patients/${params.id}/soap`)}
+  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-sky-600 transition-colors hover:bg-sky-50 hover:text-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
  >
  <Plus className="w-3.5 h-3.5" />
  {t('patients.new_note')}
@@ -390,12 +396,12 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  <div className="divide-y divide-slate-100">
  {patient.soap_notes && patient.soap_notes.length > 0 ? (
  patient.soap_notes.map((note: any) => (
-  <div key={note.id} className={`px-6 py-4 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors ${canWriteClinical ? 'cursor-pointer' : ''}`} onClick={canWriteClinical ? () => router.push(`/dashboard/patients/${params.id}/soap`) : undefined}>
+  <div key={note.id} className={`px-4 py-4 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 sm:px-6 ${canWriteClinical ? 'cursor-pointer' : ''}`} onClick={canWriteClinical ? () => router.push(`/dashboard/patients/${params.id}/soap`) : undefined}>
  <div className="flex items-center justify-between gap-3">
  <div>
  <p className="text-sm font-medium text-slate-900 dark:text-white ">{note.assessment || t('patient_file.no_assessment_recorded')}</p>
 <p className="text-xs text-slate-400 mt-1">
-{note.doctor ? `Dr. ${note.doctor.first_name} ${note.doctor.last_name}` : t('patients.unknown_doctor')} &middot; {note.created_at ? new Date(note.created_at).toLocaleDateString(lang === 'sq' ? 'sq-AL' : 'en-US') : ''}
+ {note.doctor ? t('patient_file.doctor_name', { name: `${note.doctor.first_name} ${note.doctor.last_name}` }) : t('patients.unknown_doctor')} &middot; {note.created_at ? new Date(note.created_at).toLocaleDateString(lang === 'sq' ? 'sq-AL' : 'en-US') : ''}
 </p>
  <span className={`ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${note.status === 'SIGNED' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'}`}>
  {note.status === 'SIGNED' ? t('soap.status_signed') : t('soap.status_draft')}
@@ -458,7 +464,7 @@ function TagInput({ label, items, onChange, placeholder }: { label: string; item
         {items.map((item, i) => (
           <span key={i} className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2 py-1 text-xs font-medium text-sky-700 dark:bg-sky-950/40 dark:text-sky-300">
             {item}
-            <button type="button" onClick={() => remove(i)} className="text-sky-400 hover:text-red-500 transition-colors">
+             <button type="button" onClick={() => remove(i)} aria-label={t('patient_file.remove_item', { item })} className="inline-flex h-6 w-6 items-center justify-center rounded text-sky-400 transition-colors hover:text-red-500 focus:outline-none focus:ring-2 focus:ring-sky-500">
               <Trash2 className="h-3 w-3" />
             </button>
           </span>
@@ -471,7 +477,7 @@ function TagInput({ label, items, onChange, placeholder }: { label: string; item
           placeholder={placeholder || t('common.add_item')}
           className="flex-1 min-w-[80px] bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
         />
-        <button type="button" onClick={add} className="text-sky-600 hover:text-sky-500 transition-colors">
+         <button type="button" onClick={add} aria-label={t('common.add_item')} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-sky-600 transition-colors hover:bg-sky-50 hover:text-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500">
           <Plus className="h-4 w-4" />
         </button>
       </div>
@@ -566,7 +572,7 @@ function EditPatientModal({ patient, isOpen, onClose, onSaved }: { patient: any;
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
           </label>
           <label className="block">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Email</span>
+             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('patients.email')}</span>
             <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
           </label>
@@ -902,7 +908,7 @@ function PatientDemographicsView({
     <div className="space-y-6">
       <Breadcrumbs items={[{ label: t('patient_file.patients'), href: '/dashboard/patients' }, { label: patient.full_name }]} />
       <div className="flex flex-wrap items-center gap-3">
-        <button onClick={() => router.back()} className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+        <button type="button" onClick={() => router.back()} aria-label={t('common.go_back')} className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-sky-500">
           <ArrowLeft className="w-4 h-4 text-slate-500 dark:text-slate-400" />
         </button>
         <div>
@@ -926,25 +932,24 @@ function PatientDemographicsView({
         <EditPatientModal patient={patient} isOpen={editOpen} onClose={() => setEditOpen(false)} onSaved={onSaved} />
       )}
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
-        Demographics and front-desk information only. Your role does not have access to clinical notes,
-        diagnoses, vitals or prescriptions.
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200">
+        {t('patient_file.non_clinical_notice')}
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 p-5 shadow-sm">
-        <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-4">Patient details</h2>
+        <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-4">{t('patient_file.patient_details')}</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-3 text-sm">
-          <div><span className="text-slate-500">Date of birth:</span> <strong>{new Date(patient.date_of_birth).toLocaleDateString(lang === 'sq' ? 'sq-AL' : 'en-US')} ({calculateAge(patient.date_of_birth)})</strong></div>
-          <div><span className="text-slate-500">Gender:</span> <strong>{patient.gender || '-'}</strong></div>
-          <div><span className="text-slate-500">Phone:</span> <strong>{patient.phone || '-'}</strong></div>
-          <div><span className="text-slate-500">Email:</span> <strong>{patient.email || '-'}</strong></div>
-          <div><span className="text-slate-500">National ID:</span> <strong>{patient.national_id || '-'}</strong></div>
-          <div><span className="text-slate-500">Passport:</span> <strong>{patient.passport_number || '-'}</strong></div>
-          <div><span className="text-slate-500">Insurance:</span> <strong>{patient.insurance_provider || t('patients.no_insurance', 'No insurance recorded')}</strong></div>
-          <div><span className="text-slate-500">Policy no.:</span> <strong>{patient.insurance_policy_number || '-'}</strong></div>
-          <div className="sm:col-span-2 lg:col-span-3"><span className="text-slate-500">Address:</span> <strong>{patient.address || '-'}</strong></div>
+          <div><span className="text-slate-500 dark:text-slate-400">{t('patients.date_of_birth').replace(' *', '')}:</span> <strong>{patient.date_of_birth ? new Date(patient.date_of_birth).toLocaleDateString(lang === 'sq' ? 'sq-AL' : 'en-US') : '-'} ({calculateAge(patient.date_of_birth)})</strong></div>
+          <div><span className="text-slate-500 dark:text-slate-400">{t('patient_file.gender')}:</span> <strong>{t(`patients.gender_${String(patient.gender || '').toLowerCase()}`, { defaultValue: patient.gender || '-' })}</strong></div>
+          <div><span className="text-slate-500 dark:text-slate-400">{t('patient_file.phone')}:</span> <strong>{patient.phone || '-'}</strong></div>
+          <div><span className="text-slate-500 dark:text-slate-400">{t('patients.email')}:</span> <strong>{patient.email || '-'}</strong></div>
+          <div><span className="text-slate-500 dark:text-slate-400">{t('patients.national_id')}:</span> <strong>{patient.national_id || '-'}</strong></div>
+          <div><span className="text-slate-500 dark:text-slate-400">{t('patient_file.passport')}:</span> <strong>{patient.passport_number || '-'}</strong></div>
+          <div><span className="text-slate-500 dark:text-slate-400">{t('patient_file.insurance')}:</span> <strong>{patient.insurance_provider || t('patients.no_insurance')}</strong></div>
+          <div><span className="text-slate-500 dark:text-slate-400">{t('patient_file.policy_number')}:</span> <strong>{patient.insurance_policy_number || '-'}</strong></div>
+          <div className="sm:col-span-2 lg:col-span-3"><span className="text-slate-500 dark:text-slate-400">{t('patients.address')}:</span> <strong>{patient.address || '-'}</strong></div>
           <div className="sm:col-span-2 lg:col-span-3">
-            <span className="text-slate-500">Emergency contact:</span>{' '}
+            <span className="text-slate-500 dark:text-slate-400">{t('patients.emergency_contact')}:</span>{' '}
             <strong>{[patient.emergency_name, patient.emergency_relation, patient.emergency_phone].filter(Boolean).join(' · ') || '-'}</strong>
           </div>
         </div>
@@ -955,11 +960,11 @@ function PatientDemographicsView({
       {canReadAppointments && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">Appointments</h2>
-            <button onClick={() => router.push('/dashboard/calendar')} className="text-xs font-semibold text-sky-600 hover:text-sky-500">Open calendar</button>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">{t('patient_file.appointments')}</h2>
+            <button type="button" onClick={() => router.push('/dashboard/calendar')} className="min-h-11 rounded-xl px-3 text-xs font-semibold text-sky-600 hover:bg-sky-50 hover:text-sky-500">{t('patient_file.open_calendar')}</button>
           </div>
           {appointments.length === 0 ? (
-            <p className="px-6 py-6 text-xs text-slate-400">No appointments recorded.</p>
+            <p className="px-6 py-6 text-xs text-slate-400">{t('patient_file.no_appointments')}</p>
           ) : (
             <div className="divide-y divide-slate-100">
               {appointments.map((a: any) => (
@@ -970,7 +975,7 @@ function PatientDemographicsView({
                     </p>
                     <p className="text-xs text-slate-400">{a.doctor ? `${a.doctor.first_name || ''} ${a.doctor.last_name || ''}`.trim() : ''}</p>
                   </div>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600">{a.status}</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">{t(`status.${a.status}`, { defaultValue: a.status })}</span>
                 </div>
               ))}
             </div>
@@ -981,11 +986,11 @@ function PatientDemographicsView({
       {canReadBilling && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">Invoices</h2>
-            <button onClick={() => router.push('/dashboard/billing')} className="text-xs font-semibold text-sky-600 hover:text-sky-500">Open billing</button>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">{t('patient_file.invoices')}</h2>
+            <button type="button" onClick={() => router.push('/dashboard/billing')} className="min-h-11 rounded-xl px-3 text-xs font-semibold text-sky-600 hover:bg-sky-50 hover:text-sky-500">{t('patient_file.open_billing')}</button>
           </div>
           {invoices.length === 0 ? (
-            <p className="px-6 py-6 text-xs text-slate-400">No invoices recorded.</p>
+            <p className="px-6 py-6 text-xs text-slate-400">{t('patient_file.no_invoices')}</p>
           ) : (
             <div className="divide-y divide-slate-100">
               {invoices.map((inv: any) => (
@@ -996,7 +1001,7 @@ function PatientDemographicsView({
                   </div>
                   <div className="text-right">
                     <p className="font-semibold text-slate-800 dark:text-slate-200">{Number(inv.grand_total || 0).toLocaleString()} ALL</p>
-                    <span className="text-[10px] font-bold uppercase text-slate-500">{inv.status}</span>
+                    <span className="text-[10px] font-bold uppercase text-slate-500">{t(`status.${inv.status}`, { defaultValue: inv.status })}</span>
                   </div>
                 </div>
               ))}
@@ -1011,6 +1016,7 @@ function PatientDemographicsView({
 }
 
 function PortalAccountSection({ patient, patientId, onSaved }: { patient: any; patientId: string; onSaved: () => Promise<void> }) {
+  const { t } = useTranslation();
   const router = useRouter();
   const [linked, setLinked] = useState<any[]>(patient.linked_users || []);
   const [email, setEmail] = useState(patient.email || '');
@@ -1035,12 +1041,12 @@ function PortalAccountSection({ patient, patientId, onSaved }: { patient: any; p
     try {
       setSubmitting(true);
       await apiClient.post('/users/patient-account', { patient_id: patientId, email, phone: phone || undefined, password });
-      toast.success('Patient portal account created. Share the password securely; no email was sent.');
+      toast.success(t('patient_file.portal_created'));
       setPassword('');
       setShowForm(false);
       await onSaved();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Could not create the patient portal account');
+      toast.error(err.response?.data?.message || t('patient_file.portal_create_failed'));
     } finally {
       setSubmitting(false);
     }
@@ -1050,15 +1056,15 @@ function PortalAccountSection({ patient, patientId, onSaved }: { patient: any; p
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
       <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
         <div>
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">Patient portal access</h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">The patient signs in at /login and can only see their own record.</p>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">{t('patient_file.portal_access')}</h2>
+          <p className="text-[11px] text-slate-500 mt-0.5">{t('patient_file.portal_access_desc')}</p>
         </div>
         {linked.length === 0 && !showForm && (
           <button
             onClick={() => { setShowForm(true); if (!password) generatePassword(); }}
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-500"
           >
-            <Plus className="h-3.5 w-3.5" /> Create portal account
+            <Plus className="h-3.5 w-3.5" /> {t('patient_file.create_portal_account')}
           </button>
         )}
       </div>
@@ -1069,57 +1075,57 @@ function PortalAccountSection({ patient, patientId, onSaved }: { patient: any; p
             <div key={u.id} className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-medium text-slate-800 dark:text-slate-200">{u.email}</span>
               <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${u.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
-                {u.is_active ? 'active' : 'disabled'}
+                {u.is_active ? t('patient_file.portal_active') : t('patient_file.portal_disabled')}
               </span>
               <button
                 onClick={() => router.push(`/dashboard/users/${u.id}/edit`)}
                 className="ml-auto text-xs font-semibold text-sky-600 hover:text-sky-500"
               >
-                Manage account / reset password
+                {t('patient_file.manage_portal_account')}
               </button>
             </div>
           ))}
-          <p className="text-[11px] text-slate-500">No invite email is sent — share credentials directly. Passwords are not shown after creation.</p>
+          <p className="text-[11px] text-slate-500">{t('patient_file.portal_credentials_note')}</p>
         </div>
       ) : showForm ? (
         <form onSubmit={submit} className="px-6 py-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-500">Patient email (login)</label>
+              <label className="text-xs font-semibold text-slate-500">{t('patient_file.portal_email')}</label>
               <input type="email" name="portal-email" autoComplete="off" required value={email} onChange={(e) => setEmail(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-500">Phone (optional)</label>
+              <label className="text-xs font-semibold text-slate-500">{t('patient_file.portal_phone')}</label>
               <input type="text" name="portal-phone" value={phone} onChange={(e) => setPhone(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
             </div>
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-500">Temporary password</label>
+            <label className="text-xs font-semibold text-slate-500">{t('patient_file.portal_password')}</label>
             <div className="flex gap-2">
               <input type="text" name="portal-password" autoComplete="off" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-mono dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
               <button type="button" onClick={generatePassword}
                 className="rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300">
-                Generate
+                {t('patient_file.generate_password')}
               </button>
             </div>
-            <p className="text-[11px] text-slate-400">8+ characters with uppercase, lowercase, number and symbol. Share it securely; the patient is not forced to change it on first sign-in.</p>
+            <p className="text-[11px] text-slate-400">{t('patient_file.portal_password_hint')}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={submitting}
               className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-60">
-              {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Create account
+              {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />} {t('patient_file.create_account')}
             </button>
             <button type="button" onClick={() => setShowForm(false)}
               className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300">
-              Cancel
+              {t('common.cancel')}
             </button>
           </div>
         </form>
       ) : (
-        <p className="px-6 py-5 text-xs text-slate-400">No portal account linked. Create one to let this patient sign in and see only their own records.</p>
+        <p className="px-6 py-5 text-xs text-slate-400">{t('patient_file.no_portal_account')}</p>
       )}
     </div>
   );
@@ -1131,12 +1137,19 @@ function DocumentsSection({ patientId, lang, canUpload = false }: { patientId: s
   const canDelete = Boolean(user?.permissions?.includes('documents.delete'));
   const [docs, setDocs] = useState<any[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [loadingDocs, setLoadingDocs] = useState(true);
+  const [documentsError, setDocumentsError] = useState('');
 
   const loadDocs = async () => {
+    setLoadingDocs(true);
+    setDocumentsError('');
     try {
       const res = await apiClient.get('/documents', { params: { patient_id: patientId } });
       setDocs(res.data?.data || res.data || []);
     } catch (err: any) {
+      setDocumentsError(err.response?.data?.message || t('patient_file.documents_load_failed'));
+    } finally {
+      setLoadingDocs(false);
     }
   };
 
@@ -1154,8 +1167,10 @@ function DocumentsSection({ patientId, lang, canUpload = false }: { patientId: s
       await apiClient.post('/documents', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      loadDocs();
+      await loadDocs();
+      toast.success(t('patient_file.document_uploaded'));
     } catch (err: any) {
+      toast.error(err.response?.data?.message || t('patient_file.document_upload_failed'));
     }
     setUploading(false);
     e.target.value = '';
@@ -1164,8 +1179,10 @@ function DocumentsSection({ patientId, lang, canUpload = false }: { patientId: s
   const handleDelete = async (id: string) => {
     try {
       await apiClient.delete(`/documents/${id}`);
-      loadDocs();
+      await loadDocs();
+      toast.success(t('patient_file.document_deleted'));
     } catch (err: any) {
+      toast.error(err.response?.data?.message || t('patient_file.document_delete_failed'));
     }
   };
 
@@ -1187,7 +1204,14 @@ function DocumentsSection({ patientId, lang, canUpload = false }: { patientId: s
         </label>
         )}
       </div>
-      {docs.length === 0 ? (
+      {loadingDocs ? (
+        <div className="flex min-h-32 items-center justify-center gap-2 text-xs text-slate-500" role="status"><Loader2 className="h-4 w-4 animate-spin" />{t('common.loading')}</div>
+      ) : documentsError ? (
+        <div className="px-6 py-8 text-center" role="alert">
+          <p className="text-xs text-red-600 dark:text-red-400">{documentsError}</p>
+          <button type="button" onClick={loadDocs} className="mt-3 min-h-11 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300">{t('common.try_again')}</button>
+        </div>
+      ) : docs.length === 0 ? (
         <p className="px-6 py-8 text-center text-xs text-slate-400">{t('patient_file.no_documents')}</p>
       ) : (
         <div className="divide-y divide-slate-50">
@@ -1202,6 +1226,8 @@ function DocumentsSection({ patientId, lang, canUpload = false }: { patientId: s
               </div>
               <div className="flex gap-1 flex-shrink-0">
                 <button
+                  type="button"
+                  aria-label={t('patient_file.download_document', { name: doc.file_name })}
                   onClick={async () => {
                     try {
                       const res = await apiClient.get(`/documents/${doc.id}/download`, { responseType: 'blob' });
@@ -1212,16 +1238,19 @@ function DocumentsSection({ patientId, lang, canUpload = false }: { patientId: s
                       a.click();
                       URL.revokeObjectURL(url);
                     } catch (err: any) {
+                      toast.error(err.response?.data?.message || t('patient_file.document_download_failed'));
                     }
                   }}
-                  className="p-1.5 rounded-lg hover:bg-sky-50 text-slate-400 hover:text-sky-600 transition-colors"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-sky-50 hover:text-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-500"
                 >
                   <Download className="w-3.5 h-3.5" />
                 </button>
                 {canDelete && (
                   <button
+                    type="button"
+                    aria-label={t('patient_file.delete_document', { name: doc.file_name })}
                     onClick={() => handleDelete(doc.id)}
-                    className="p-1.5 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 transition-colors"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-none focus:ring-2 focus:ring-red-500"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

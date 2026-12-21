@@ -3,6 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import PDFDocument from 'pdfkit';
 import { BrandingHelperService, TenantBranding, PDF_COLORS } from '../pdf-branding/branding-helper.service.js';
 import { PdfFormatHelperService } from '../pdf-branding/pdf-format-helper.service.js';
+import { PDF_FONTS, registerUnicodeFonts } from '../../common/pdf/unicode-fonts.js';
 
 interface InvoicePdfData {
   id: string;
@@ -83,6 +84,7 @@ export class InvoicePdfService {
 
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true });
+      registerUnicodeFonts(doc);
       const chunks: Buffer[] = [];
 
       doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -133,20 +135,20 @@ export class InvoicePdfService {
         // logo unavailable
       }
     }
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text(headerTitle, 48, 32, { width: 280 });
-    doc.font('Helvetica').fontSize(9).fillColor('#cbd5e1').text('Fature profesionale per sherbime shendetesore', 48, 62);
+    doc.fillColor('#ffffff').font(PDF_FONTS.bold).fontSize(22).text(headerTitle, 48, 32, { width: 280 });
+    doc.font(PDF_FONTS.regular).fontSize(9).fillColor('#cbd5e1').text('Fature profesionale per sherbime shendetesore', 48, 62);
 
-    doc.font('Helvetica-Bold').fontSize(18).fillColor('#ffffff').text('FATURE / INVOICE', 315, 32, {
+    doc.font(PDF_FONTS.bold).fontSize(18).fillColor('#ffffff').text('FATURE / INVOICE', 315, 32, {
       width: 230,
       align: 'right',
     });
-    doc.font('Helvetica').fontSize(9).fillColor('#cbd5e1').text(`Nr. ${invoiceNo}`, 315, 58, {
+    doc.font(PDF_FONTS.regular).fontSize(9).fillColor('#cbd5e1').text(`Nr. ${invoiceNo}`, 315, 58, {
       width: 230,
       align: 'right',
     });
 
     doc.roundedRect(412, 78, 133, 22, 11).fill(this.statusColor(status));
-    doc.font('Helvetica-Bold').fontSize(8).fillColor('#ffffff').text(status.replace(/_/g, ' '), 422, 85, {
+    doc.font(PDF_FONTS.bold).fontSize(8).fillColor('#ffffff').text(status.replace(/_/g, ' '), 422, 85, {
       width: 113,
       align: 'center',
     });
@@ -179,8 +181,8 @@ export class InvoicePdfService {
   }
 
   private drawItems(doc: PDFKit.PDFDocument, items: NonNullable<InvoicePdfData['items']>) {
-    doc.font('Helvetica-Bold').fontSize(12).fillColor(PDF_COLORS.textPrimary).text('Sherbimet', 48, doc.y);
-    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textMuted).text('Detajet e sherbimeve te faturuara.', 48, doc.y + 17);
+    doc.font(PDF_FONTS.bold).fontSize(12).fillColor(PDF_COLORS.textPrimary).text('Sherbimet', 48, doc.y);
+    doc.font(PDF_FONTS.regular).fontSize(8).fillColor(PDF_COLORS.textMuted).text('Detajet e sherbimeve te faturuara.', 48, doc.y + 17);
 
     const tableTop = doc.y + 42;
 
@@ -189,7 +191,7 @@ export class InvoicePdfService {
     doc.rect(TABLE_X, tableTop, TABLE_WIDTH, headerHeight).fill(PDF_COLORS.tableHeaderBg);
     doc.rect(TABLE_X, tableTop, TABLE_WIDTH, headerHeight).lineWidth(0.5).stroke(PDF_COLORS.tableHeaderBorder);
 
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textSecondary);
+    doc.font(PDF_FONTS.bold).fontSize(8).fillColor(PDF_COLORS.textSecondary);
     doc.text('Sherbimi', 62, tableTop + 10, { width: 190 });
     doc.text('Sasia', 260, tableTop + 10, { width: 48, align: 'right' });
     doc.text('Cmimi', 318, tableTop + 10, { width: 78, align: 'right' });
@@ -198,7 +200,7 @@ export class InvoicePdfService {
 
     let y = tableTop + headerHeight + 14;
     if (items.length === 0) {
-      doc.font('Helvetica').fontSize(9).fillColor(PDF_COLORS.textMuted).text('Nuk ka sherbime te regjistruara.', 62, y);
+      doc.font(PDF_FONTS.regular).fontSize(9).fillColor(PDF_COLORS.textMuted).text('Nuk ka sherbime te regjistruara.', 62, y);
       doc.y = y + 28;
       // Draw bottom border for empty table
       doc.moveTo(TABLE_X, doc.y).lineTo(TABLE_X + TABLE_WIDTH, doc.y).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
@@ -224,12 +226,12 @@ export class InvoicePdfService {
       // Row border
       doc.rect(TABLE_X, y - 8, TABLE_WIDTH, rowHeight).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
 
-      doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(item.service_name, 62, y, { width: 190 });
-      doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textSecondary);
+      doc.font(PDF_FONTS.bold).fontSize(8).fillColor(PDF_COLORS.textPrimary).text(item.service_name, 62, y, { width: 190 });
+      doc.font(PDF_FONTS.regular).fontSize(8).fillColor(PDF_COLORS.textSecondary);
       doc.text(String(item.quantity), 260, y, { width: 48, align: 'right' });
       doc.text(this.money(item.unit_price), 318, y, { width: 78, align: 'right' });
       doc.text(`${Number(item.vat_rate || 0)}%`, 404, y, { width: 48, align: 'right' });
-      doc.font('Helvetica-Bold').text(this.money(item.total), 462, y, { width: 66, align: 'right' });
+      doc.font(PDF_FONTS.bold).text(this.money(item.total), 462, y, { width: 66, align: 'right' });
       y += rowHeight;
     });
 
@@ -269,15 +271,15 @@ export class InvoicePdfService {
     const live = (process.env.FISCALIZATION_PROVIDER || 'stub') !== 'stub';
     if (!live) {
       doc.roundedRect(48, y, 497, 62, 10).fill('#fffbeb').stroke('#fde68a');
-      doc.font('Helvetica-Bold').fontSize(9).fillColor('#92400e').text('INTERNAL REFERENCE — NOT A FISCAL INVOICE', 66, y + 14);
-      doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(`Reference: ${invoice.fiscal_code || '-'}`, 66, y + 31, { width: 460 });
+      doc.font(PDF_FONTS.bold).fontSize(9).fillColor('#92400e').text('INTERNAL REFERENCE — NOT A FISCAL INVOICE', 66, y + 14);
+      doc.font(PDF_FONTS.regular).fontSize(8).fillColor(PDF_COLORS.textPrimary).text(`Reference: ${invoice.fiscal_code || '-'}`, 66, y + 31, { width: 460 });
       doc.fillColor('#92400e').text('DPT fiscalization is not connected. This document is not valid for tax purposes.', 66, y + 45, { width: 460 });
       doc.y = y + 80;
       return;
     }
     doc.roundedRect(48, y, 497, 62, 10).fill('#ecfdf5').stroke('#bbf7d0');
-    doc.font('Helvetica-Bold').fontSize(9).fillColor('#047857').text('Fiskalizimi', 66, y + 14);
-    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(`Kodi fiskal: ${invoice.fiscal_code || '-'}`, 66, y + 31, { width: 460 });
+    doc.font(PDF_FONTS.bold).fontSize(9).fillColor('#047857').text('Fiskalizimi', 66, y + 14);
+    doc.font(PDF_FONTS.regular).fontSize(8).fillColor(PDF_COLORS.textPrimary).text(`Kodi fiskal: ${invoice.fiscal_code || '-'}`, 66, y + 31, { width: 460 });
     if (invoice.fiscal_url) {
       doc.fillColor('#2563eb').text(`Verifikimi: ${invoice.fiscal_url}`, 66, y + 45, {
         width: 460,
@@ -294,8 +296,8 @@ export class InvoicePdfService {
     const paid = payments.reduce((sum, payment) => sum + this.num(payment.amount), 0);
     const y = doc.y;
     doc.roundedRect(48, y, 497, 44, 10).fill('#eff6ff').stroke('#bfdbfe');
-    doc.font('Helvetica-Bold').fontSize(9).fillColor('#1d4ed8').text('Pagesat', 66, y + 14);
-    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(`Paguar: ${this.money(paid)} | Pagesa: ${payments.length}`, 150, y + 14);
+    doc.font(PDF_FONTS.bold).fontSize(9).fillColor('#1d4ed8').text('Pagesat', 66, y + 14);
+    doc.font(PDF_FONTS.regular).fontSize(8).fillColor(PDF_COLORS.textPrimary).text(`Paguar: ${this.money(paid)} | Pagesa: ${payments.length}`, 150, y + 14);
     doc.y = y + 62;
   }
 
@@ -305,7 +307,7 @@ export class InvoicePdfService {
       ? `${branding.pdf_footer_text} — Kartela.al, ${this.formatDateTime(generatedAt)}`
       : `Gjeneruar automatikisht nga ${tenantName} ne Kartela.al me ${this.formatDateTime(generatedAt)}.`;
     doc.moveTo(48, footerY).lineTo(545, footerY).stroke(PDF_COLORS.cardBorder);
-    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textFaint).text(
+    doc.font(PDF_FONTS.regular).fontSize(7).fillColor(PDF_COLORS.textFaint).text(
       footerLine,
       48,
       footerY + 10,
@@ -325,17 +327,17 @@ export class InvoicePdfService {
   private drawCard(doc: PDFKit.PDFDocument, x: number, y: number, width: number, height: number, title: string) {
     doc.roundedRect(x, y, width, height, 12).fill(PDF_COLORS.cardBg).stroke(PDF_COLORS.cardBorder);
     doc.roundedRect(x, y, width, 26, 12).fill(PDF_COLORS.cardHeaderBg);
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(title, x + 18, y + 10);
+    doc.font(PDF_FONTS.bold).fontSize(8).fillColor(PDF_COLORS.textPrimary).text(title, x + 18, y + 10);
   }
 
   private keyValue(doc: PDFKit.PDFDocument, key: string, value: string, x: number, y: number) {
-    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textMuted).text(`${key}:`, x, y, { width: 72 });
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(value, x + 76, y, { width: 145 });
+    doc.font(PDF_FONTS.regular).fontSize(7).fillColor(PDF_COLORS.textMuted).text(`${key}:`, x, y, { width: 72 });
+    doc.font(PDF_FONTS.bold).fontSize(8).fillColor(PDF_COLORS.textPrimary).text(value, x + 76, y, { width: 145 });
   }
 
   private totalLine(doc: PDFKit.PDFDocument, label: string, value: string, x: number, y: number, strong: boolean) {
-    doc.font(strong ? 'Helvetica-Bold' : 'Helvetica').fontSize(strong ? 11 : 8).fillColor(strong ? PDF_COLORS.accentGreen : PDF_COLORS.textMuted).text(label, x, y, { width: 78 });
-    doc.font('Helvetica-Bold').fontSize(strong ? 11 : 8).fillColor(strong ? PDF_COLORS.accentGreen : PDF_COLORS.textPrimary).text(value, x + 84, y, { width: 100, align: 'right' });
+    doc.font(strong ? PDF_FONTS.bold : PDF_FONTS.regular).fontSize(strong ? 11 : 8).fillColor(strong ? PDF_COLORS.accentGreen : PDF_COLORS.textMuted).text(label, x, y, { width: 78 });
+    doc.font(PDF_FONTS.bold).fontSize(strong ? 11 : 8).fillColor(strong ? PDF_COLORS.accentGreen : PDF_COLORS.textPrimary).text(value, x + 84, y, { width: 100, align: 'right' });
   }
 
   private statusColor(status: string) {

@@ -13,6 +13,7 @@ describe('AdminController', () => {
   beforeEach(async () => {
     adminService = {
       login: jest.fn(),
+      refreshSession: jest.fn(),
       getDashboardStats: jest.fn(),
       findAllTenants: jest.fn(),
       createTenant: jest.fn(),
@@ -96,6 +97,31 @@ describe('AdminController', () => {
       const result = await controller.me(mockReq);
 
       expect(result.admin).toEqual({ id: 'a1', email: 'admin@kartela.al' });
+    });
+  });
+
+  describe('POST /admin/auth/refresh', () => {
+    it('should issue a fresh token and replace the admin cookie', async () => {
+      const admin = {
+        id: 'a1',
+        email: 'admin@kartela.al',
+        first_name: 'Super',
+        last_name: 'Admin',
+        is_platform_admin: true,
+      };
+      adminService.refreshSession.mockResolvedValue({ access_token: 'fresh-admin-jwt', admin });
+      const mockReq = { user: admin } as any;
+
+      const result = await controller.refresh(mockReq, mockResponse);
+
+      expect(adminService.refreshSession).toHaveBeenCalledWith(admin);
+      expect(mockResponse.cookie).toHaveBeenCalledWith('adminAccessToken', 'fresh-admin-jwt', expect.objectContaining({
+        httpOnly: true,
+        sameSite: 'lax',
+        maxAge: 15 * 60 * 1000,
+        path: '/api/v1/admin',
+      }));
+      expect(result.access_token).toBe('fresh-admin-jwt');
     });
   });
 
@@ -217,12 +243,18 @@ describe('AdminController', () => {
   });
 
   describe('GET /admin/audit', () => {
-    it('should return all audit logs', async () => {
-      adminService.findAllAuditLogs.mockResolvedValue([{ id: 'log-1', action: 'LOGIN' }]);
+    it('should pass filters and return paginated audit logs', async () => {
+      const query = { action: 'ADMIN_UPDATE_USER', page: 2, limit: 25 };
+      const response = {
+        data: [{ id: 'log-1', action: 'ADMIN_UPDATE_USER' }],
+        meta: { page: 2, limit: 25, total: 26, totalPages: 2 },
+      };
+      adminService.findAllAuditLogs.mockResolvedValue(response);
 
-      const result = await controller.findAllAuditLogs();
+      const result = await controller.findAllAuditLogs(query as any);
 
-      expect(adminService.findAllAuditLogs).toHaveBeenCalled();
+      expect(adminService.findAllAuditLogs).toHaveBeenCalledWith(query);
+      expect(result).toEqual(response);
     });
   });
 

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PDF_COLORS, PdfDocumentMeta } from './branding-helper.service.js';
+import { PDF_FONTS } from '../../common/pdf/unicode-fonts.js';
 
 /**
  * Shared helpers for professional EMR-grade PDF output across all A4 services.
@@ -73,7 +74,7 @@ export class PdfFormatHelperService {
       context.save();
       context.fillColor(PDF_COLORS.watermark);
       context.fillOpacity(0.12);
-      context.font('Helvetica-Bold');
+      context.font(PDF_FONTS.bold);
       context.fontSize(90);
       context.rotate(rotateAngle, { origin: [centerX, centerY] });
       context.text(text, centerX, centerY, {
@@ -110,7 +111,7 @@ export class PdfFormatHelperService {
       try {
         const pageWidth = doc.page.width;
         const pageNum = i - range.start + 1;
-        doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textFaint);
+        doc.font(PDF_FONTS.regular).fontSize(7).fillColor(PDF_COLORS.textFaint);
         doc.text(
           `Faqja ${pageNum} nga ${range.count}`,
           48,

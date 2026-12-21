@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, BadRequestException, NotFoundException, Logger, HttpException, HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -15,6 +15,7 @@ import { UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { authenticator } from 'otplib';
 import * as crypto from 'node:crypto';
+import { RedisService, normalizeLoginIdentifier } from '../../redis/redis.service.js';
 
 type AuthUser = {
   id: string;
@@ -52,6 +53,7 @@ export class AuthService {
     private readonly emailService: EmailService,
     private readonly configService: ConfigService,
     private readonly auditService: AuditService,
+    private readonly redisService: RedisService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -187,14 +189,16 @@ export class AuthService {
 
   async login(dto: LoginDto) {
     // Find user by email or username
-    const isEmail = dto.identifier.includes('@');
+    const identifier = normalizeLoginIdentifier(dto.identifier);
+    const isEmail = identifier.includes('@');
     const user = await this.prisma.runWithoutRls((tx) =>
       isEmail
-        ? tx.user.findUnique({ where: { email: dto.identifier } })
-        : tx.user.findFirst({ where: { username: dto.identifier } }),
+        ? tx.user.findUnique({ where: { email: identifier } })
+        : tx.user.findFirst({ where: { username: identifier } }),
     ) as AuthUser | null;
 
     if (!user || !user.is_active) {
+      await this.redisService.recordLoginFailure(identifier);
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -224,6 +228,7 @@ export class AuthService {
 
     const passwordMatch = await bcrypt.compare(dto.password, user.password_hash);
     if (!passwordMatch) {
+      await this.redisService.recordLoginFailure(identifier);
       const newFailedAttempts = user.failed_login_attempts + 1;
       const lockoutUntil = newFailedAttempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
 
@@ -283,7 +288,7 @@ export class AuthService {
 
     if (user.mfa_enabled) {
       const tempToken = this.jwtService.sign(
-        { sub: user.id, mfa_pending: true },
+        { sub: user.id, mfa_pending: true, login_identifier: identifier },
         { expiresIn: '5m' },
       );
       return {
@@ -304,6 +309,7 @@ export class AuthService {
     }).catch((err: any) => this.logger.error(`Audit log failed: ${err.message}`));
 
     const access = await loadAccessContext(this.prisma, user.tenant_id, user.role);
+    await this.redisService.clearLoginFailures(identifier);
 
     return {
       mfa_required: false,
@@ -347,6 +353,20 @@ export class AuthService {
       );
     }
 
+    const identifier = normalizeLoginIdentifier(payload.login_identifier || user.email);
+    const accountStatus = await this.redisService.getLoginAccountStatus(identifier);
+    if (!accountStatus.allowed) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.TOO_MANY_REQUESTS,
+          error: 'Too Many Requests',
+          message: `Too many login attempts. Please try again in ${accountStatus.retryAfter} seconds.`,
+          retry_after: accountStatus.retryAfter,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
     const mfaEncryptionKey = this.configService.get<string>('mfa.encryptionKey');
     if (!mfaEncryptionKey) {
       throw new Error('MFA_ENCRYPTION_KEY environment variable is not defined!');
@@ -367,6 +387,7 @@ export class AuthService {
       ).then((results) => results.findIndex((matched) => matched));
 
       if (matchIndex === -1) {
+        await this.redisService.recordLoginFailure(identifier);
         throw new UnauthorizedException('Invalid MFA verification code or recovery code');
       }
 
@@ -383,6 +404,7 @@ export class AuthService {
 
     const tokens = await this.generateTokens(user.id, user.email, user.role, user.tenant_id);
     const access = await loadAccessContext(this.prisma, user.tenant_id, user.role);
+    await this.redisService.clearLoginFailures(identifier);
 
     return {
       accessToken: tokens.accessToken,

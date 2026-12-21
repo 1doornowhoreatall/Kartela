@@ -52,23 +52,32 @@ export default function AdminCreateUserPage() {
       .finally(() => setLoadingTenants(false));
   }, []);
 
-  // Patient picker is only relevant for a PATIENT account; load the clinic's
-  // patients whenever the selected clinic changes so the admin can link one.
+  // Patient picker is only relevant for a PATIENT account. Ignore stale
+  // responses when the admin changes clinics quickly.
   useEffect(() => {
-    if (!formData.tenant_id) {
+    if (formData.role !== 'PATIENT' || !formData.tenant_id) {
       setPatients([]);
+      setLoadingPatients(false);
       return;
     }
+    let active = true;
+    setPatients([]);
     setLoadingPatients(true);
     adminApiClient
       .get(`/admin/tenants/${formData.tenant_id}/patients`)
-      .then((res) => setPatients(res.data || []))
+      .then((res) => {
+        if (active) setPatients(res.data || []);
+      })
       .catch(() => {
+        if (!active) return;
         setPatients([]);
         toast.error('Could not load patients for this clinic');
       })
-      .finally(() => setLoadingPatients(false));
-  }, [formData.tenant_id]);
+      .finally(() => {
+        if (active) setLoadingPatients(false);
+      });
+    return () => { active = false; };
+  }, [formData.tenant_id, formData.role]);
 
   const handlePatientPick = (patientId: string) => {
     const patient = patients.find((p) => p.id === patientId);
@@ -85,7 +94,12 @@ export default function AdminCreateUserPage() {
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const resetsPatient = e.target.name === 'tenant_id' || e.target.name === 'role';
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+      ...(resetsPatient ? { patient_id: '' } : {}),
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -266,9 +280,9 @@ export default function AdminCreateUserPage() {
           >
             {t('admin.users.cancel')}
           </Link>
-          <button
+            <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || (formData.role === 'PATIENT' && (!formData.patient_id || loadingPatients))}
             className="flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-white hover:bg-sky-600 transition disabled:opacity-50"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}

@@ -348,7 +348,7 @@ const setSectionState = (section: string, update: Partial<{ saving: boolean; sav
 const handleSaveVitals = async () => {
   const hasAny = weightKg || heightCm || systolicBp || diastolicBp || heartRate || bodyTempC || oxygenSaturation;
   if (!hasAny) {
-    setSectionState('vitals', { error: 'Fill in at least one vital sign.' });
+    setSectionState('vitals', { error: t('soap.one_vital_required') });
     return;
   }
   setSectionState('vitals', { saving: true, error: '' });
@@ -365,13 +365,13 @@ const handleSaveVitals = async () => {
     setSectionState('vitals', { saving: false, saved: true });
     setVitalsSuccess(true);
   } catch (err: any) {
-    setSectionState('vitals', { saving: false, error: err.response?.data?.message || 'Failed to save vitals' });
+    setSectionState('vitals', { saving: false, error: err.response?.data?.message || t('soap.failed_save_vitals') });
   }
 };
 
 const handleSaveSoapNote = async () => {
   if (!subjective.trim() || !objective.trim() || !assessment.trim() || !plan.trim()) {
-    setSectionState('soap', { error: 'All SOAP fields (S, O, A, P) are required.' });
+    setSectionState('soap', { error: t('soap.all_fields_required') });
     return;
   }
   setSectionState('soap', { saving: true, error: '' });
@@ -393,13 +393,13 @@ const handleSaveSoapNote = async () => {
     setSectionState('soap', { saving: false, saved: true });
     setSoapSuccess(true);
   } catch (err: any) {
-    setSectionState('soap', { saving: false, error: err.response?.data?.message || 'Failed to save SOAP note' });
+    setSectionState('soap', { saving: false, error: err.response?.data?.message || t('soap.failed_save_note') });
   }
 };
 
 const handleSavePrescriptions = async () => {
   if (prescriptions.length === 0) {
-    setSectionState('prescriptions', { error: 'Add at least one medication before saving.' });
+    setSectionState('prescriptions', { error: t('soap.one_medication_required') });
     return;
   }
   setSectionState('prescriptions', { saving: true, error: '' });
@@ -411,7 +411,7 @@ const handleSavePrescriptions = async () => {
     setSectionState('prescriptions', { saving: false, saved: true });
     setPrescriptionSuccess(true);
   } catch (err: any) {
-    setSectionState('prescriptions', { saving: false, error: err.response?.data?.message || 'Failed to save prescriptions' });
+    setSectionState('prescriptions', { saving: false, error: err.response?.data?.message || t('soap.failed_save_prescriptions') });
   }
 };
 
@@ -425,7 +425,7 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
       {saved && !saving && (
         <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
           <CheckCircle className="h-3.5 w-3.5" />
-          Saved
+          {t('common.saved')}
         </span>
       )}
       {error && (
@@ -468,8 +468,9 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
 
  if (loadingPatient) {
  return (
- <div className="flex h-64 items-center justify-center">
+ <div className="flex h-64 flex-col items-center justify-center gap-3" role="status">
  <Loader2 className="w-8 h-8 text-sky-600 animate-spin" />
+ <p className="text-sm text-slate-500 dark:text-slate-400">{t('soap.loading_patient')}</p>
  </div>
  );
  }
@@ -485,14 +486,16 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
  );
  }
 
- <Breadcrumbs items={[{label: "Patients", href: "/dashboard/patients"}, {label: "SOAP"}]} />
  return (
  <div className="space-y-6 max-w-7xl mx-auto">
+ <Breadcrumbs items={[{ label: t('patient_file.patients'), href: '/dashboard/patients' }, { label: patient.full_name, href: `/dashboard/patients/${params.id}` }, { label: t('patient_file.soap_editor') }]} />
  {/* Back & Title */}
  <div className="flex items-center gap-3">
  <button
+ type="button"
  onClick={() => router.push(`/dashboard/patients/${params.id}`)}
- className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/60 hover:bg-slate-100 transition-colors"
+ aria-label={t('common.go_back')}
+ className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200/60 bg-white p-2 transition-colors hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500 dark:bg-slate-900"
  >
  <ArrowLeft className="w-4 h-4 text-slate-500 dark:text-slate-400" />
  </button>
@@ -519,7 +522,7 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
  </span>
  <span className="text-slate-500 dark:text-slate-400">
  {t('patient_file.gender')}:{' '}
- <strong className="text-slate-900 dark:text-white ">{patient.gender}</strong>
+ <strong className="text-slate-900 dark:text-white ">{t(`patients.gender_${String(patient.gender || '').toLowerCase()}`, { defaultValue: patient.gender || '-' })}</strong>
  </span>
  <span className="text-slate-500 dark:text-slate-400">
  {t('patient_file.allergies')}:{' '}
@@ -537,15 +540,15 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
  )}
 
  {soapSuccess && (
- <div className="bg-emerald-500 border border-emerald-500 text-emerald-600 p-4 rounded-xl text-sm font-medium flex flex-col gap-2">
+ <div className="flex flex-col gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-200" role="status">
  <div className="flex items-center gap-2">
  <CheckCircle className="w-5 h-5 flex-shrink-0" />
- <span className="font-bold">SUKSES: Te dhenat u ruajten me sukses</span>
+ <span className="font-bold">{t('soap.save_success_title')}</span>
  </div>
  <p className="text-xs text-slate-500 dark:text-slate-400 pl-7">
- {vitalsSuccess && '✓ Shenjat vitale u regjistruan.'}{' '}
- {soapSuccess && '✓ Kartela EMR SOAP u krijua.'}{' '}
- {prescriptionSuccess && '✓ Receta digjitale u nënshkrua me sukses.'}
+ {vitalsSuccess && <span>{t('soap.vitals_saved')}</span>}{' '}
+ {soapSuccess && <span>{t('soap.note_saved')}</span>}{' '}
+ {prescriptionSuccess && <span>{t('soap.prescription_saved')}</span>}
  </p>
  </div>
  )}
@@ -645,7 +648,7 @@ function SectionSaveButton({ section, label }: { section: string; label: string 
 
  <div>
  <label className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
- SpO2 (%)
+ {t('soap.oxygen_saturation')}
  </label>
  <input
  type="number"

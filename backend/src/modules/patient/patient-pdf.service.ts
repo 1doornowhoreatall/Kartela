@@ -3,6 +3,7 @@ import PDFDocument from 'pdfkit';
 import { PatientService } from './patient.service.js';
 import { BrandingHelperService, TenantBranding, PDF_COLORS } from '../pdf-branding/branding-helper.service.js';
 import { PdfFormatHelperService } from '../pdf-branding/pdf-format-helper.service.js';
+import { PDF_FONTS, registerUnicodeFonts } from '../../common/pdf/unicode-fonts.js';
 
 interface PatientPdfUser {
   role: string;
@@ -89,6 +90,7 @@ export class PatientPdfService {
 
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true });
+      registerUnicodeFonts(doc);
       const chunks: Buffer[] = [];
 
       doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -131,6 +133,7 @@ export class PatientPdfService {
 
     return new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: [THERMAL_PAGE_WIDTH, 1200], margin: THERMAL_MARGIN, bufferPages: true });
+      registerUnicodeFonts(doc);
       const chunks: Buffer[] = [];
 
       doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -157,41 +160,41 @@ export class PatientPdfService {
         y += 6;
       };
       const sectionTitle = (title: string) => {
-        doc.font('Helvetica-Bold').fontSize(8).fillColor('#0f172a').text(title, THERMAL_MARGIN, y, {
+        doc.font(PDF_FONTS.bold).fontSize(8).fillColor('#0f172a').text(title, THERMAL_MARGIN, y, {
           width: THERMAL_CONTENT_WIDTH,
           align: 'center',
         });
         y = doc.y + 4;
       };
       const line = (label: string, value: string) => {
-        doc.font('Helvetica-Bold').fontSize(7).fillColor('#334155').text(`${label}:`, THERMAL_MARGIN, y, { width: 54 });
-        doc.font('Helvetica').fontSize(7).fillColor('#0f172a').text(value || '-', THERMAL_MARGIN + 56, y, {
+        doc.font(PDF_FONTS.bold).fontSize(7).fillColor('#334155').text(`${label}:`, THERMAL_MARGIN, y, { width: 54 });
+        doc.font(PDF_FONTS.regular).fontSize(7).fillColor('#0f172a').text(value || '-', THERMAL_MARGIN + 56, y, {
           width: THERMAL_CONTENT_WIDTH - 56,
         });
         y = Math.max(doc.y, y + 9);
       };
       const wrapBlock = (label: string, value: string) => {
-        doc.font('Helvetica-Bold').fontSize(7).fillColor('#334155').text(label, THERMAL_MARGIN, y, {
+        doc.font(PDF_FONTS.bold).fontSize(7).fillColor('#334155').text(label, THERMAL_MARGIN, y, {
           width: THERMAL_CONTENT_WIDTH,
         });
         y = doc.y + 2;
-        doc.font('Helvetica').fontSize(7).fillColor('#0f172a').text(value || '-', THERMAL_MARGIN, y, {
+        doc.font(PDF_FONTS.regular).fontSize(7).fillColor('#0f172a').text(value || '-', THERMAL_MARGIN, y, {
           width: THERMAL_CONTENT_WIDTH,
         });
         y = doc.y + 5;
       };
 
-      doc.font('Helvetica-Bold').fontSize(10).fillColor(branding.primary_color || '#2563eb').text(clinicName, THERMAL_MARGIN, y, {
+      doc.font(PDF_FONTS.bold).fontSize(10).fillColor(branding.primary_color || '#2563eb').text(clinicName, THERMAL_MARGIN, y, {
         width: THERMAL_CONTENT_WIDTH,
         align: 'center',
       });
       y = doc.y + 2;
-      doc.font('Helvetica-Bold').fontSize(9).fillColor('#0f172a').text('KARTELA E PACIENTIT', THERMAL_MARGIN, y, {
+      doc.font(PDF_FONTS.bold).fontSize(9).fillColor('#0f172a').text('KARTELA E PACIENTIT', THERMAL_MARGIN, y, {
         width: THERMAL_CONTENT_WIDTH,
         align: 'center',
       });
       y = doc.y + 2;
-      doc.font('Helvetica').fontSize(7).fillColor('#475569').text(`Nr. ${shortId} • ${this.formatDateTime(generatedAt)}`, THERMAL_MARGIN, y, {
+      doc.font(PDF_FONTS.regular).fontSize(7).fillColor('#475569').text(`Nr. ${shortId} • ${this.formatDateTime(generatedAt)}`, THERMAL_MARGIN, y, {
         width: THERMAL_CONTENT_WIDTH,
         align: 'center',
       });
@@ -245,7 +248,7 @@ export class PatientPdfService {
       doc.moveTo(THERMAL_MARGIN, y).lineTo(THERMAL_PAGE_WIDTH - THERMAL_MARGIN, y).stroke('#64748b');
       doc.undash();
       y += 6;
-      doc.font('Helvetica').fontSize(6).fillColor('#64748b').text('Format 80mm per printim dhe shperndarje si PDF.', THERMAL_MARGIN, y, {
+      doc.font(PDF_FONTS.regular).fontSize(6).fillColor('#64748b').text('Format 80mm per printim dhe shperndarje si PDF.', THERMAL_MARGIN, y, {
         width: THERMAL_CONTENT_WIDTH,
         align: 'center',
       });
@@ -266,14 +269,14 @@ export class PatientPdfService {
       } catch { /* logo unavailable */ }
     }
 
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(22).text(headerTitle, 48, 34);
-    doc.font('Helvetica').fontSize(9).fillColor('#ccfbf1').text('Permbledhje klinike e pacientit per kujdes, referim dhe dokumentim', 48, 61);
+    doc.fillColor('#ffffff').font(PDF_FONTS.bold).fontSize(22).text(headerTitle, 48, 34);
+    doc.font(PDF_FONTS.regular).fontSize(9).fillColor('#ccfbf1').text('Permbledhje klinike e pacientit per kujdes, referim dhe dokumentim', 48, 61);
 
-    doc.font('Helvetica-Bold').fontSize(16).fillColor('#ffffff').text('PERMBLEDHJE KLINIKE', 302, 34, {
+    doc.font(PDF_FONTS.bold).fontSize(16).fillColor('#ffffff').text('PERMBLEDHJE KLINIKE', 302, 34, {
       width: 243,
       align: 'right',
     });
-    doc.font('Helvetica').fontSize(9).fillColor('#ccfbf1').text(`Kartela Nr. ${shortId}`, 302, 58, {
+    doc.font(PDF_FONTS.regular).fontSize(9).fillColor('#ccfbf1').text(`Kartela Nr. ${shortId}`, 302, 58, {
       width: 243,
       align: 'right',
     });
@@ -317,8 +320,8 @@ export class PatientPdfService {
     ];
 
     doc.roundedRect(TABLE_X, doc.y, TABLE_W, 42, 12).fill('#ecfeff').stroke('#bae6fd');
-    doc.font('Helvetica-Bold').fontSize(9).fillColor('#0369a1').text('Sinjale klinike', 66, doc.y + 14);
-    doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(risks.join('  |  '), 158, doc.y + 14, { width: 365 });
+    doc.font(PDF_FONTS.bold).fontSize(9).fillColor('#0369a1').text('Sinjale klinike', 66, doc.y + 14);
+    doc.font(PDF_FONTS.regular).fontSize(8).fillColor(PDF_COLORS.textPrimary).text(risks.join('  |  '), 158, doc.y + 14, { width: 365 });
     doc.y += 60;
   }
 
@@ -411,7 +414,7 @@ export class PatientPdfService {
   private drawTable(doc: PDFKit.PDFDocument, title: string, headers: string[], rows: string[][]) {
     if (doc.y > 680) doc.addPage();
 
-    doc.font('Helvetica-Bold').fontSize(10).fillColor(PDF_COLORS.textPrimary).text(title, TABLE_X, doc.y);
+    doc.font(PDF_FONTS.bold).fontSize(10).fillColor(PDF_COLORS.textPrimary).text(title, TABLE_X, doc.y);
     doc.y += 18;
 
     const tableTop = doc.y;
@@ -420,7 +423,7 @@ export class PatientPdfService {
     // Header row
     doc.rect(TABLE_X, tableTop, TABLE_W, 24).fill(PDF_COLORS.tableHeaderBg);
     doc.rect(TABLE_X, tableTop, TABLE_W, 24).lineWidth(0.5).stroke(PDF_COLORS.tableHeaderBorder);
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textSecondary);
+    doc.font(PDF_FONTS.bold).fontSize(8).fillColor(PDF_COLORS.textSecondary);
     headers.forEach((h, i) => {
       doc.text(h, TABLE_X + 6 + colWidths * i, tableTop + 8, { width: colWidths - 12 });
     });
@@ -435,7 +438,7 @@ export class PatientPdfService {
         doc.rect(TABLE_X, y, TABLE_W, rowH).fill(PDF_COLORS.tableRowAltBg);
       }
       doc.rect(TABLE_X, y, TABLE_W, rowH).lineWidth(0.5).stroke(PDF_COLORS.tableBorder);
-      doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.textSecondary);
+      doc.font(PDF_FONTS.regular).fontSize(8).fillColor(PDF_COLORS.textSecondary);
       row.forEach((cell, i) => {
         doc.text(cell, TABLE_X + 6 + colWidths * i, y + 7, { width: colWidths - 12 });
       });
@@ -452,12 +455,12 @@ export class PatientPdfService {
     const rowHeight = 20;
     const height = rows.length * rowHeight + 42;
     doc.roundedRect(TABLE_X, startY, TABLE_W, height, 10).fill(PDF_COLORS.cardBg).stroke(PDF_COLORS.cardBorder);
-    doc.font('Helvetica-Bold').fontSize(10).fillColor(PDF_COLORS.accentTeal).text(title, 66, startY + 14);
+    doc.font(PDF_FONTS.bold).fontSize(10).fillColor(PDF_COLORS.accentTeal).text(title, 66, startY + 14);
 
     let y = startY + 38;
     rows.forEach(([key, value]) => {
-      doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textMuted).text(`${key}:`, 66, y, { width: 108 });
-      doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(value, 178, y, { width: 345 });
+      doc.font(PDF_FONTS.regular).fontSize(7).fillColor(PDF_COLORS.textMuted).text(`${key}:`, 66, y, { width: 108 });
+      doc.font(PDF_FONTS.bold).fontSize(8).fillColor(PDF_COLORS.textPrimary).text(value, 178, y, { width: 345 });
       y += rowHeight;
     });
 
@@ -470,7 +473,7 @@ export class PatientPdfService {
       ? `${branding.pdf_footer_text} — Kartela.al, ${this.formatDateTime(generatedAt)}`
       : `Gjeneruar automatikisht nga Kartela.al me ${this.formatDateTime(generatedAt)}. Perdoreni si permbledhje klinike, jo si zevendesim te dosjes se plote.`;
     doc.moveTo(48, footerY).lineTo(545, footerY).stroke(PDF_COLORS.cardBorder);
-    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textFaint).text(
+    doc.font(PDF_FONTS.regular).fontSize(7).fillColor(PDF_COLORS.textFaint).text(
       footerLine, 48, footerY + 10, { width: 497, align: 'center' },
     );
 
@@ -484,12 +487,12 @@ export class PatientPdfService {
   private drawCard(doc: PDFKit.PDFDocument, x: number, y: number, width: number, height: number, title: string) {
     doc.roundedRect(x, y, width, height, 12).fill(PDF_COLORS.cardBg).stroke(PDF_COLORS.cardBorder);
     doc.roundedRect(x, y, width, 26, 12).fill(PDF_COLORS.cardHeaderBg);
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.accentTeal).text(title, x + 18, y + 10);
+    doc.font(PDF_FONTS.bold).fontSize(8).fillColor(PDF_COLORS.accentTeal).text(title, x + 18, y + 10);
   }
 
   private keyValue(doc: PDFKit.PDFDocument, key: string, value: string, x: number, y: number, width: number) {
-    doc.font('Helvetica').fontSize(7).fillColor(PDF_COLORS.textMuted).text(`${key}:`, x, y, { width: 74 });
-    doc.font('Helvetica-Bold').fontSize(8).fillColor(PDF_COLORS.textPrimary).text(value, x + 78, y, { width });
+    doc.font(PDF_FONTS.regular).fontSize(7).fillColor(PDF_COLORS.textMuted).text(`${key}:`, x, y, { width: 74 });
+    doc.font(PDF_FONTS.bold).fontSize(8).fillColor(PDF_COLORS.textPrimary).text(value, x + 78, y, { width });
   }
 
   private calcBmi(weight?: number | null, height?: number | null): { value: number; label: string } | null {

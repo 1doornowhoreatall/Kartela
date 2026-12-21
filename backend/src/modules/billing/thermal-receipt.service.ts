@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
+import { PDF_FONTS, registerUnicodeFonts } from '../../common/pdf/unicode-fonts.js';
 
 interface ThermalReceiptData {
   id: string;
@@ -96,6 +97,7 @@ export class ThermalReceiptService {
         margin: MARGIN,
         bufferPages: true,
       });
+      registerUnicodeFonts(doc);
       const chunks: Buffer[] = [];
 
       doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -133,7 +135,7 @@ export class ThermalReceiptService {
         } catch { this.logger.debug("Logo unavailable, continuing without"); }
       }
 
-      doc.font('Helvetica-Bold').fontSize(9).fillColor(primaryColor).text(tenant.name || 'Kartela.al', MARGIN, y, {
+      doc.font(PDF_FONTS.bold).fontSize(9).fillColor(primaryColor).text(tenant.name || 'Kartela.al', MARGIN, y, {
         width: CONTENT_WIDTH,
         align: 'center',
       });
@@ -161,7 +163,7 @@ export class ThermalReceiptService {
       // === INVOICE HEADER block — prominent invoice number ===
       if (this.wouldOverflow(y + 14, doc)) doc.addPage();
 
-      doc.font('Helvetica-Bold').fontSize(8).fillColor('#000000').text('FATURE / RECEIPT', MARGIN, y, {
+      doc.font(PDF_FONTS.bold).fontSize(8).fillColor('#000000').text('FATURE / RECEIPT', MARGIN, y, {
         width: CONTENT_WIDTH,
         align: 'center',
       });
@@ -171,12 +173,12 @@ export class ThermalReceiptService {
       const valueX = MARGIN + 28;
       const labelW = 27;
 
-      doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text('Nr:', labelX, y);
-      doc.font('Helvetica-Bold').fontSize(8).fillColor('#000000').text(invoiceNo, valueX, y);
+      doc.font(PDF_FONTS.bold).fontSize(7).fillColor('#000000').text('Nr:', labelX, y);
+      doc.font(PDF_FONTS.bold).fontSize(8).fillColor('#000000').text(invoiceNo, valueX, y);
       y += 9;
 
-      doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text('Data:', labelX, y);
-      doc.font('Helvetica').fontSize(7).fillColor('#000000').text(dateStr, valueX, y);
+      doc.font(PDF_FONTS.bold).fontSize(7).fillColor('#000000').text('Data:', labelX, y);
+      doc.font(PDF_FONTS.regular).fontSize(7).fillColor('#000000').text(dateStr, valueX, y);
       y += 6;
 
       doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
@@ -185,8 +187,8 @@ export class ThermalReceiptService {
       // === PATIENT ===
       if (this.wouldOverflow(y + 12, doc)) doc.addPage();
 
-      doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text('PACIENTI:', labelX, y);
-      doc.font('Helvetica').fontSize(7).fillColor('#000000').text(patient.full_name || '-', labelX + 42, y);
+      doc.font(PDF_FONTS.bold).fontSize(7).fillColor('#000000').text('PACIENTI:', labelX, y);
+      doc.font(PDF_FONTS.regular).fontSize(7).fillColor('#000000').text(patient.full_name || '-', labelX + 42, y);
       y += 6;
 
       doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
@@ -194,8 +196,8 @@ export class ThermalReceiptService {
 
       // === TABLE HEADER ===
       const priceColX = PAGE_WIDTH - MARGIN - 50; // fixed right column for prices
-      doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text('Sherbimi', MARGIN, y);
-      doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text('Cmimi', priceColX, y, {
+      doc.font(PDF_FONTS.bold).fontSize(7).fillColor('#000000').text('Sherbimi', MARGIN, y);
+      doc.font(PDF_FONTS.bold).fontSize(7).fillColor('#000000').text('Cmimi', priceColX, y, {
         width: PAGE_WIDTH - MARGIN - priceColX, align: 'right',
       });
       y += 9;
@@ -206,7 +208,7 @@ export class ThermalReceiptService {
       // === LINE ITEMS ===
       const items = invoice.items || [];
       if (items.length === 0) {
-        doc.font('Helvetica').fontSize(7).fillColor('#666666').text('-', MARGIN, y);
+        doc.font(PDF_FONTS.regular).fontSize(7).fillColor('#666666').text('-', MARGIN, y);
         y += 9;
       } else {
         for (const item of items) {
@@ -216,12 +218,12 @@ export class ThermalReceiptService {
           const price = this.money(item.total);
 
           // Service name in left column
-          doc.font('Helvetica').fontSize(7).fillColor('#000000').text(name, MARGIN, y, {
+          doc.font(PDF_FONTS.regular).fontSize(7).fillColor('#000000').text(name, MARGIN, y, {
             width: priceColX - MARGIN - 6,
           });
           const afterName = doc.y;
           // Price in right column (right-aligned within column)
-          doc.font('Helvetica').fontSize(7).fillColor('#000000').text(price, priceColX, y, {
+          doc.font(PDF_FONTS.regular).fontSize(7).fillColor('#000000').text(price, priceColX, y, {
             width: PAGE_WIDTH - MARGIN - priceColX,
             align: 'right',
           });
@@ -236,14 +238,14 @@ export class ThermalReceiptService {
       // === TOTALS ===
       if (this.wouldOverflow(y + 30, doc)) doc.addPage();
 
-      doc.font('Helvetica').fontSize(7).fillColor('#666666').text('NENTOTALI:', labelX, y);
-      doc.font('Helvetica').fontSize(7).fillColor('#000000').text(this.money(invoice.total_amount), priceColX, y, {
+      doc.font(PDF_FONTS.regular).fontSize(7).fillColor('#666666').text('NENTOTALI:', labelX, y);
+      doc.font(PDF_FONTS.regular).fontSize(7).fillColor('#000000').text(this.money(invoice.total_amount), priceColX, y, {
         width: PAGE_WIDTH - MARGIN - priceColX, align: 'right',
       });
       y += 9;
 
-      doc.font('Helvetica').fontSize(7).fillColor('#666666').text('TVSH:', labelX, y);
-      doc.font('Helvetica').fontSize(7).fillColor('#000000').text(this.money(invoice.vat_amount), priceColX, y, {
+      doc.font(PDF_FONTS.regular).fontSize(7).fillColor('#666666').text('TVSH:', labelX, y);
+      doc.font(PDF_FONTS.regular).fontSize(7).fillColor('#000000').text(this.money(invoice.vat_amount), priceColX, y, {
         width: PAGE_WIDTH - MARGIN - priceColX, align: 'right',
       });
       y += 3;
@@ -251,8 +253,8 @@ export class ThermalReceiptService {
       doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
       y += 2;
 
-      doc.font('Helvetica-Bold').fontSize(9).fillColor('#000000').text('TOTALI:', labelX, y);
-      doc.font('Helvetica-Bold').fontSize(9).fillColor('#000000').text(this.money(invoice.grand_total), priceColX, y, {
+      doc.font(PDF_FONTS.bold).fontSize(9).fillColor('#000000').text('TOTALI:', labelX, y);
+      doc.font(PDF_FONTS.bold).fontSize(9).fillColor('#000000').text(this.money(invoice.grand_total), priceColX, y, {
         width: PAGE_WIDTH - MARGIN - priceColX, align: 'right',
       });
       y += 7;
@@ -271,7 +273,7 @@ export class ThermalReceiptService {
         doc.moveTo(MARGIN, y).lineTo(PAGE_WIDTH - MARGIN, y).stroke();
         y += 2;
 
-        doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text(
+        doc.font(PDF_FONTS.bold).fontSize(7).fillColor('#000000').text(
           `Pagesa: ${methodLabel}`,
           MARGIN,
           y,
@@ -294,28 +296,28 @@ export class ThermalReceiptService {
 
         const live = (process.env.FISCALIZATION_PROVIDER || 'stub') !== 'stub';
         if (!live) {
-          doc.font('Helvetica-Bold').fontSize(6).fillColor('#92400e').text('INTERNAL REFERENCE — NOT A FISCAL RECEIPT', MARGIN, y, { width: CONTENT_WIDTH });
+          doc.font(PDF_FONTS.bold).fontSize(6).fillColor('#92400e').text('INTERNAL REFERENCE — NOT A FISCAL RECEIPT', MARGIN, y, { width: CONTENT_WIDTH });
           y += 8;
           if (invoice.fiscal_code) {
-            doc.font('Helvetica').fontSize(6).fillColor('#000000').text(`Ref: ${invoice.fiscal_code}`, MARGIN, y, { width: CONTENT_WIDTH });
+            doc.font(PDF_FONTS.regular).fontSize(6).fillColor('#000000').text(`Ref: ${invoice.fiscal_code}`, MARGIN, y, { width: CONTENT_WIDTH });
             y += 8;
           }
-          doc.font('Helvetica').fontSize(5).fillColor('#92400e').text('DPT fiscalization is not connected. Not valid for tax purposes.', MARGIN, y, { width: CONTENT_WIDTH });
+          doc.font(PDF_FONTS.regular).fontSize(5).fillColor('#92400e').text('DPT fiscalization is not connected. Not valid for tax purposes.', MARGIN, y, { width: CONTENT_WIDTH });
           y += 8;
         } else {
           const tenantFiscal = tenant.fiscal_code || '';
           if (tenantFiscal) {
-            doc.font('Helvetica-Bold').fontSize(6).fillColor('#000000').text(`NSLF: ${tenantFiscal}`, MARGIN, y);
+            doc.font(PDF_FONTS.bold).fontSize(6).fillColor('#000000').text(`NSLF: ${tenantFiscal}`, MARGIN, y);
             y += 8;
           }
 
           if (invoice.fiscal_code) {
-            doc.font('Helvetica').fontSize(6).fillColor('#000000').text(`NIVF: ${invoice.fiscal_code}`, MARGIN, y);
+            doc.font(PDF_FONTS.regular).fontSize(6).fillColor('#000000').text(`NIVF: ${invoice.fiscal_code}`, MARGIN, y);
             y += 8;
           }
 
           if (invoice.fiscal_url) {
-            doc.font('Helvetica').fontSize(6).fillColor('#2563eb').text(`Verifikimi: ${invoice.fiscal_url}`, MARGIN, y, {
+            doc.font(PDF_FONTS.regular).fontSize(6).fillColor('#2563eb').text(`Verifikimi: ${invoice.fiscal_url}`, MARGIN, y, {
               width: CONTENT_WIDTH,
             });
             y += 8;
@@ -335,13 +337,13 @@ export class ThermalReceiptService {
       // === FOOTER ===
       if (this.wouldOverflow(y + 24, doc)) doc.addPage();
 
-      doc.font('Helvetica-Bold').fontSize(7).fillColor('#000000').text('Faleminderit! / Thank you!', MARGIN, y, {
+      doc.font(PDF_FONTS.bold).fontSize(7).fillColor('#000000').text('Faleminderit! / Thank you!', MARGIN, y, {
         width: CONTENT_WIDTH,
         align: 'center',
       });
       y += 10;
 
-      doc.font('Helvetica').fontSize(6).fillColor('#888888').text('Generated by Kartela.al', MARGIN, y, {
+      doc.font(PDF_FONTS.regular).fontSize(6).fillColor('#888888').text('Generated by Kartela.al', MARGIN, y, {
         width: CONTENT_WIDTH,
         align: 'center',
       });
@@ -359,7 +361,7 @@ export class ThermalReceiptService {
       y += 8;
 
       // Scissors icon + cut text
-      doc.font('Helvetica').fontSize(6).fillColor('#999999').text('✂ --- CUT HERE --- ✂', MARGIN, y, {
+      doc.font(PDF_FONTS.regular).fontSize(6).fillColor('#999999').text('✂ --- CUT HERE --- ✂', MARGIN, y, {
         width: CONTENT_WIDTH,
         align: 'center',
       });
@@ -391,14 +393,14 @@ export class ThermalReceiptService {
   private textRight(doc: PDFKit.PDFDocument, text: string, x: number, y: number, size: number) {
     const estimatedWidth = text.length * (size * 0.55);
     const startX = Math.max(MARGIN, x - estimatedWidth);
-    doc.font('Helvetica').fontSize(size).fillColor('#000000').text(text, startX, y, {
+    doc.font(PDF_FONTS.regular).fontSize(size).fillColor('#000000').text(text, startX, y, {
       width: x - startX,
       align: 'right',
     });
   }
 
   private wrapText(doc: PDFKit.PDFDocument, text: string, x: number, y: number, maxWidth: number, fontSize: number) {
-    doc.font('Helvetica').fontSize(fontSize).fillColor('#000000').text(text, x, y, { width: maxWidth });
+    doc.font(PDF_FONTS.regular).fontSize(fontSize).fillColor('#000000').text(text, x, y, { width: maxWidth });
   }
 
   private wouldOverflow(y: number, doc: PDFKit.PDFDocument): boolean {
