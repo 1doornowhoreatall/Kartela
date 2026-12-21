@@ -3,6 +3,23 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 3)
+
+### Security & clinical workflow
+- **Booking cancellation ownership token (SEC-09):** the public booking portal now issues a stateless HMAC-SHA256 cancellation token (bound to appointment + tenant, timing-safe verification, optional TTL via `CANCELLATION_TOKEN_TTL_MINUTES`) at booking time; `POST /booking/:id/cancel` requires it. Public frontend booking page displays/copies the token, persists it client-side, and offers a cancel action. No schema change. Set `CANCELLATION_TOKEN_SECRET` in production (falls back to `PRESCRIPTION_SIGNING_KEY` with a startup warning).
+- **Lab result validation workflow:** results can no longer be edited after sign-off. New `POST /labs/results/:id/validate` and `POST /labs/results/:id/reopen` (reason required) with `VALIDATE_LAB_RESULT`/`REOPEN_LAB_RESULT` audit entries. The lock is authoritative on new `LabResult.validated_at`/`validated_by` columns (migration `20261221500000_add_lab_result_validation`) — chosen over audit-trail derivation so the lock cannot be lost if an audit write fails. Editing a validated result returns 409 until reopened.
+- **Storage plan limit enforced:** `max_storage_mb` (long-standing open finding) is now enforced on document upload via the shared `assertPlanLimit` helper (additive optional `additionalAmount` parameter; existing max_users/max_patients callers unaffected).
+- **Admin lockout counters:** `platform_admins` failed-login increment/reset raw writes wrapped in `runWithoutRls` for consistency with the RLS rollout.
+
+### Internationalization
+- **All 179 missing translation keys added** to en+sq bundles (1,508 → 1,687 keys each, exact parity); CI `i18n-parity` job flipped to `--strict` (fails on any used-but-missing key). ~12 Albanian medical/UI terms flagged for human review (see plan §9).
+
+### Docs & housekeeping
+- README corrected: Prisma migrations are the single source of truth (legacy `database/` tree marked DEPRECATED with a marker file), accurate stack versions, demo-credential warning, new test commands, audit-report links.
+
+### Verification (cycle 3)
+- Backend build clean; **599/599 unit tests** (51 suites); fresh-DB **15-migration chain** applies with **zero schema drift**; RLS isolation **12/12**; immutability triggers **7/7**; i18n **--strict** exit 0; frontend production build clean.
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 2)
 
 ### Clinical record integrity (P0)

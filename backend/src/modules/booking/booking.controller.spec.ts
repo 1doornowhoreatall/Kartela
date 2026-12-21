@@ -111,24 +111,25 @@ describe('BookingController', () => {
   });
 
   describe('POST /booking/:id/cancel', () => {
-    it('should cancel a booking', async () => {
-      const dto = { reason: 'Patient request' };
+    it('should cancel a booking with the ownership token', async () => {
+      const dto = { cancel_token: 'body.sig', reason: 'Patient request' };
       const mockResult = { success: true, message: 'Appointment cancelled successfully.' };
       bookingService.cancelBooking.mockResolvedValue(mockResult);
 
       const result = await controller.cancelBooking('tenant-1', 'apt-1', dto as any);
 
-      expect(bookingService.cancelBooking).toHaveBeenCalledWith('tenant-1', 'apt-1', 'Patient request');
+      // SEC-09: the full DTO (including cancel_token) is forwarded to the service.
+      expect(bookingService.cancelBooking).toHaveBeenCalledWith('tenant-1', 'apt-1', dto);
       expect(result.success).toBe(true);
     });
 
-    it('should cancel without reason', async () => {
-      const dto = {};
+    it('should forward the DTO even without a reason', async () => {
+      const dto = { cancel_token: 'body.sig' };
       bookingService.cancelBooking.mockResolvedValue({ success: true });
 
       await controller.cancelBooking('tenant-1', 'apt-1', dto as any);
 
-      expect(bookingService.cancelBooking).toHaveBeenCalledWith('tenant-1', 'apt-1', undefined);
+      expect(bookingService.cancelBooking).toHaveBeenCalledWith('tenant-1', 'apt-1', dto);
     });
   });
 });

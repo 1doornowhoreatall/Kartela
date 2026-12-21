@@ -76,13 +76,16 @@ export class AdminService {
         ? new Date(Date.now() + 15 * 60 * 1000)
         : null;
 
-      await this.prisma.$executeRaw`
+      // platform_admins is not in the RLS ENABLE list, but route the
+      // lockout-counter writes through runWithoutRls for consistency with
+      // the adjacent platform-admin reads and future-proofing.
+      await this.prisma.runWithoutRls((tx) => tx.$executeRaw`
         UPDATE platform_admins
         SET failed_login_attempts = ${newAttempts},
             lockout_until = ${lockoutUntil},
             updated_at = NOW()
         WHERE id = ${admin.id}
-      `;
+      `);
 
       if (lockoutUntil) {
         throw new UnauthorizedException('Account locked due to too many failed attempts. Try again in 15 minutes.');
@@ -91,13 +94,13 @@ export class AdminService {
     }
 
     // Successful login - reset failed attempts
-    await this.prisma.$executeRaw`
+    await this.prisma.runWithoutRls((tx) => tx.$executeRaw`
       UPDATE platform_admins
       SET failed_login_attempts = 0,
           lockout_until = NULL,
           updated_at = NOW()
       WHERE id = ${admin.id}
-    `;
+    `);
 
     const payload = {
       sub: admin.id,

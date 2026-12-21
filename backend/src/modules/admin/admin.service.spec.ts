@@ -11,6 +11,9 @@ describe('AdminService', () => {
   let service: AdminService;
   let mockPrisma: any;
   let mockJwt: any;
+  // Captures $executeRaw calls made inside the runWithoutRls transaction
+  // (platform_admins lockout-counter updates).
+  let mockTxExecuteRaw: jest.Mock;
 
   const mockAdmin = {
     id: 'admin-uuid-1',
@@ -33,6 +36,8 @@ describe('AdminService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+
+    mockTxExecuteRaw = jest.fn().mockResolvedValue(1);
 
     mockJwt = {
       sign: jest.fn().mockReturnValue('mock-admin-jwt-token'),
@@ -64,6 +69,7 @@ describe('AdminService', () => {
                 platformAdmin: {
                   findUnique: mockPrisma?.platformAdmin?.findUnique ?? jest.fn().mockResolvedValue(mockAdmin),
                 },
+                $executeRaw: mockTxExecuteRaw,
                 tenant: tenantMock,
                 user: {
                   count: jest.fn().mockResolvedValue(10),
@@ -146,6 +152,38 @@ describe('AdminService', () => {
       await expect(
         service.login({ email: 'admin@platform.al', password: 'wrong' }),
       ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should increment lockout counters via runWithoutRls on failed login', async () => {
+      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+
+      await expect(
+        service.login({ email: 'admin@platform.al', password: 'wrong' }),
+      ).rejects.toThrow(UnauthorizedException);
+
+      expect(mockPrisma.runWithoutRls).toHaveBeenCalled();
+      expect(mockTxExecuteRaw).toHaveBeenCalled();
+      const sqlChunks = mockTxExecuteRaw.mock.calls[0][0] as string[];
+      expect(sqlChunks.join(' ')).toContain('UPDATE platform_admins');
+      expect(sqlChunks.join(' ')).toContain('failed_login_attempts');
+      // No bare top-level $executeRaw for these cross-tenant writes anymore.
+      expect(mockPrisma.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it('should reset lockout counters via runWithoutRls on successful login', async () => {
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+
+      await service.login({
+        email: 'admin@platform.al',
+        password: 'password123',
+      });
+
+      expect(mockPrisma.runWithoutRls).toHaveBeenCalled();
+      expect(mockTxExecuteRaw).toHaveBeenCalled();
+      const sqlChunks = mockTxExecuteRaw.mock.calls[0][0] as string[];
+      expect(sqlChunks.join(' ')).toContain('UPDATE platform_admins');
+      expect(sqlChunks.join(' ')).toContain('failed_login_attempts = 0');
+      expect(mockPrisma.$executeRaw).not.toHaveBeenCalled();
     });
   });
 

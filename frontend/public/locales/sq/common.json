@@ -61,7 +61,13 @@
     "unexpected_error": "Ndodhi një gabim i papritur.",
     "load_error": "Gabim gjatë ngarkimit të të dhënave.",
     "save_error": "Gabim gjatë ruajtjes së ndryshimeve.",
-    "action_error": "Veprimi dështoi. Ju lutemi provoni përsëri."
+    "action_error": "Veprimi dështoi. Ju lutemi provoni përsëri.",
+    "day": "Dita",
+    "edit": "Ndrysho",
+    "prev": "Prapa",
+    "saved": "U ruajt",
+    "saving": "Duke ruajtur...",
+    "type": "Tipi"
   },
   "nav": {
     "audit_trail": "Gjurmimi i veprimieve",
@@ -110,7 +116,9 @@
     "mfa_failed": "Verifikimi MFA dështoi",
     "auth_failed": "Autentikimi dështoi",
     "logout": "Dil",
-    "signing_in": "Duke u identifikuar..."
+    "signing_in": "Duke u identifikuar...",
+    "email_or_username": "Email ose Emër Përdoruesi",
+    "identifier_placeholder": "email@example.com ose emri i përdoruesit"
   },
   "auth": {
     "email": "Adresa email",
@@ -159,7 +167,8 @@
     "payment_failed": "Pagesa dështoi. Ju lutemi provoni përsëri.",
     "processing_payment": "Duke procesuar pagesën...",
     "fiscal_code": "NIPT / Kodi Fiskal",
-    "accept_terms": "Prano kushtet"
+    "accept_terms": "Prano kushtet",
+    "no_plans": "Nuk ka plane të disponueshme"
   },
   "forgot_password": {
     "title": "Rimerr Fjalëkalimin",
@@ -323,7 +332,12 @@
     "compliance_posture": "Gjendja e përputhshmërisë",
     "compliance_rbac": "Kontrolli i aksesit bazuar në role aktiv",
     "compliance_tenant": "Hapësirë pune e scope-uar sipas tenant-it",
-    "compliance_audit": "Gjurmë auditimi e dukshme"
+    "compliance_audit": "Gjurmë auditimi e dukshme",
+    "appointments_trend": "Tendenca e takimeve",
+    "last_30_days": "30 ditët e fundit",
+    "new_patients_trend": "Pacientë të rinj",
+    "no_trend_data": "Nuk ka të dhëna për tendencë",
+    "revenue_trend": "Tendenca e të ardhurave"
   },
   "patients": {
     "new_patient": "Pacient i Ri",
@@ -377,7 +391,19 @@
     "pagination_page": "Faqja {{page}} nga {{total}}",
     "national_id_placeholder": "p.sh. I12345678A",
     "email_placeholder": "emri@domain.com",
-    "insurance_provider_placeholder": "p.sh. FSDKSH, INSIG"
+    "insurance_provider_placeholder": "p.sh. FSDKSH, INSIG",
+    "add_first_patient": "Shto pacientin e parë për të filluar",
+    "add_new_for": "Shto pacientin \"{{query}}\"",
+    "create_continue": "Krijo & Vazhdo",
+    "created_success": "Pacienti u krijua me sukses. Plotëso detajet shtesë më poshtë.",
+    "diastolic": "Tensioni Diastolik",
+    "height": "Gjatësia (cm)",
+    "no_results_for": "Nuk u gjet asnjë pacient për \"{{query}}\"",
+    "record_vitals": "Regjistro Shenjat Vitale",
+    "save_section": "Ruaj",
+    "systolic": "Tensioni Sistolik",
+    "view_patient": "Shiko Pacientin",
+    "weight": "Pesha (kg)"
   },
   "soap": {
     "editor": "EDITORI I SHËNIMEVE SOAP",
@@ -448,7 +474,8 @@
     "dosage_placeholder": "p.sh. 1 tabletë",
     "frequency_placeholder": "p.sh. Çdo 8 orë (3x/ditë)",
     "duration_placeholder": "p.sh. 5",
-    "instructions_placeholder": "p.sh. Pas buke me një gotë ujë"
+    "instructions_placeholder": "p.sh. Pas buke me një gotë ujë",
+    "remove_medication": "Hiq medikamentin"
   },
   "calendar": {
     "new_appointment": "Takim i Ri",
@@ -504,7 +531,15 @@
     "status_updated": "Statusi i takimit u përditësua",
     "booked": "Rezervuar",
     "workflow_title": "Rrjedha e Takimeve",
-    "workflow_desc": "Lëvizni pacientët nga rezervimi te check-in, konsultimi dhe përfundimi pa dalë nga kalendari."
+    "workflow_desc": "Lëvizni pacientët nga rezervimi te check-in, konsultimi dhe përfundimi pa dalë nga kalendari.",
+    "all_doctors": "Të gjithë mjekët",
+    "next_month": "Muaji i ardhshëm",
+    "prev_month": "Muaji i mëparshëm",
+    "reschedule": "Riplanifiko",
+    "reschedule_btn": "Riplanifiko",
+    "reschedule_error": "Dështoi riplanifikimi",
+    "reschedule_success": "Takimi u riplanifikua me sukses",
+    "reschedule_title": "Riplanifiko Takimin"
   },
   "labs": {
     "title": "Laboratorët",
@@ -576,7 +611,8 @@
     "completed": "Të përfunduara",
     "next_SAMPLE_COLLECTED": "Shëno Mostrën si të Marrë",
     "next_PROCESSING": "Fillo Përpunimin",
-    "next_COMPLETED": "Shëno si të Përfunduar"
+    "next_COMPLETED": "Shëno si të Përfunduar",
+    "pdf_failed": "Shkarkimi i PDF-së së laboratorit dështoi"
   },
   "billing_desk": {
     "title": "Krijo faturë të re",
@@ -625,7 +661,9 @@
     "filter_all": "Të gjitha",
     "filter_paid": "Paguar",
     "filter_voided": "Anuluar",
-    "filter_draft": "Filtri: Draft"
+    "filter_draft": "Filtri: Draft",
+    "discount_amount": "Zbritje",
+    "discount_percent": "Zbritje (%):"
   },
   "settings": {
     "title": "Cilësimet",
@@ -657,7 +695,36 @@
     "clinic_profile_title": "Profili i Klinikës",
     "fiscal_code": "NIPT",
     "subscription_plan": "Plani i Abonimit",
-    "workspace_controls": "Kontrollet e ambientit të punës"
+    "workspace_controls": "Kontrollet e ambientit të punës",
+    "branding": {
+      "logo_hint": "Ngjisni një URL të imazhit të logosë së klinikës suaj.",
+      "logo_url": "URL e Logosë",
+      "pdf_desc": "Teksti i kokës dhe i fundit për PDF-të",
+      "pdf_footer": "Teksti i Fundit të PDF",
+      "pdf_footer_placeholder": "p.sh. 'Faleminderit që zgjodhët Klinikën Jonë'",
+      "pdf_header": "Teksti i Kokës së PDF",
+      "pdf_header_placeholder": "p.sh. 'Klinika Jonë — Tiranë'",
+      "pdf_saved": "Cilësimet e PDF u ruajtën",
+      "pdf_title": "Teksti PDF",
+      "primary_color": "Ngjyra Parësore",
+      "save_failed": "Ruajtja dështoi",
+      "save_pdf": "Ruaj Cilësimet e PDF",
+      "save_visuals": "Ruaj Cilësimet Vizuale",
+      "secondary_color": "Ngjyra Dytësore",
+      "stamp_hint": "Imazh opsional vule ose nënshkrimi për dokumentet PDF.",
+      "stamp_url": "URL e Vulës së Klinikës",
+      "subtitle": "Përshtatni pamjen e klinikës suaj në PDF, kurtat dhe dokumente.",
+      "title": "Cilësimet e Markës & PDF",
+      "visuals_desc": "Logo, vula dhe ngjyrat",
+      "visuals_saved": "Cilësimet vizuale u ruajtën",
+      "visuals_title": "Marka Vizuale"
+    },
+    "paper_a4_desc": "Faturë në madhësi të plotë (e paracaktuar)",
+    "paper_a5_desc": "Format kompakt për printerë më të vegjël",
+    "paper_thermal_desc": "Stil kurtë për printerë termikë",
+    "printer_subtitle": "Zgjidhni formatin e letrës së paracaktuar për kurtat dhe faturat",
+    "printer_title": "Cilësimet e Printimit",
+    "save_failed": "Ruajtja dështoi"
   },
   "audit": {
     "title": "Gjurmët e Auditimit",
@@ -743,7 +810,8 @@
     "no_appointments_month": "Nuk ka takime këtë muaj.",
     "doctor_workload": "Ngarkesa e mjekëve",
     "scheduled_appointments_month": "Takime të planifikuara këtë muaj",
-    "no_doctor_appointments_month": "Nuk ka takime të mjekëve këtë muaj."
+    "no_doctor_appointments_month": "Nuk ka takime të mjekëve këtë muaj.",
+    "executive_overview": "Përmbledhje Ekzekutive"
   },
   "prescriptions": {
     "title": "Recetat",
@@ -787,7 +855,22 @@
     "repeat_success": "Receta u përsërit",
     "previous_visit": "vizita e mëparshme",
     "repeat_notice": "Po përsëritet receta nga {{date}}. Kontrolloni medikamentet para ruajtjes; do të gjenerohet një nënshkrim i ri dixhital.",
-    "duration_required_error": "Vendosni një kohëzgjatje të vlefshme në ditë për çdo medikament"
+    "duration_required_error": "Vendosni një kohëzgjatje të vlefshme në ditë për çdo medikament",
+    "audit_failed": "Dështoi ngarkimi i historikut",
+    "changed_by": "Ndryshuar nga",
+    "date": "Data",
+    "edit": "Ndrysho",
+    "edit_failed": "Përditësimi i recetës dështoi",
+    "edit_prescription": "Ndrysho Recetën",
+    "edit_success": "Recetë u përditësua me sukses",
+    "finalized_readonly": "Kjo recetë është nënshkruar dhe nuk mund të ndryshohet. Krijoni një recetë të re për korrigjim.",
+    "finalized_readonly_notice": "Kjo recetë është nënshkruar dhe nuk mund të ndryshohet — është regjistrim mjekësor ligjor. Për korrigjime, krijoni një recetë të re; versionet ruhen në audit trail.",
+    "history": "Historiku",
+    "load_failed": "Dështoi ngarkimi i recetës",
+    "new_value": "E re",
+    "old_value": "Vjetër",
+    "pdf_failed": "Shkarkimi i PDF-së së recetës dështoi",
+    "save_changes": "Ruaj Ndryshimet"
   },
   "status": {
     "COMPLETED": "Kryer",
@@ -863,7 +946,15 @@
     "timeline_document": "Dokument",
     "documents": "Dokumente",
     "upload": "Ngarko",
-    "no_documents": "Nuk ka dokumente të ngarkuara"
+    "no_documents": "Nuk ka dokumente të ngarkuara",
+    "edit_patient": "Modifiko Pacientin",
+    "patient_updated": "Pacienti u përditësua me sukses",
+    "record_vitals": "Regjistro Shenjat Vitale",
+    "soap_pdf_failed": "Shkarkimi i PDF-së SOAP dështoi",
+    "summary_pdf_failed": "Shkarkimi i PDF-së me përmbledhjen e pacientit dështoi",
+    "update_failed": "Përditësimi i pacientit dështoi",
+    "vitals_failed": "Regjistrimi i shenjave vitale dështoi",
+    "vitals_recorded": "Shenja vitale u regjistruan me sukses"
   },
   "landing": {
     "nav_features": "Karakteristikat",
@@ -957,7 +1048,11 @@
     "footer_privacy": "Politika e Privatësisë",
     "footer_gdpr": "Pajtueshmëria me GDPR",
     "footer_rights": "Të gjitha të drejtat e rezervuara.",
-    "footer_compliant": "ISO 27001 & GDPR"
+    "footer_compliant": "ISO 27001 & GDPR",
+    "demo_appointment_confirmed": "Takimi i konfirmuar",
+    "demo_lab_results": "Rezultatet e laboratorit gati",
+    "demo_new_prescription": "Recetë e re krijuar",
+    "no_credit_card": "Pa kartë krediti"
   },
   "users": {
     "title": "Menaxhimi i Stafit",
@@ -999,7 +1094,20 @@
       "LABORATORY_STAFF": "Staf Laboratori",
       "ACCOUNTANT": "Kontabilist",
       "PATIENT": "Pacient"
-    }
+    },
+    "activate": "Aktivizo",
+    "activated": "Përdoruesi u aktivizua",
+    "active_account": "Llogari aktive",
+    "deactivate": "Çaktivizo",
+    "deactivated": "Përdoruesi u çaktivizua",
+    "edit_staff": "Modifiko Anëtarin e Stafit",
+    "edit_user": "Ndrysho përdoruesin",
+    "editing": "Duke ndryshuar",
+    "new_password": "Fjalëkalim i Ri (lëre zbrazët për të mbajtur të tanishmin)",
+    "save_changes": "Ruaj Ndryshimet",
+    "toggle_failed": "Ndryshimi i statusit të përdoruesit dështoi",
+    "update_failed": "Përditësimi i anëtarit të stafit dështoi",
+    "update_success": "Anëtari i stafit u përditësua"
   },
   "subscription": {
     "title": "Abonimi",
@@ -1057,7 +1165,8 @@
     "error_id": "ID e Gabimit",
     "page_error": "Gabim në Faqe",
     "failed_load": "Dështoi ngarkimi i kësaj faqe.",
-    "something_wrong_loading": "Diçka shkoi keq gjatë ngarkimit të kësaj faqe. Ju lutemi provoni përsëri ose kthehuni te paneli kryesor."
+    "something_wrong_loading": "Diçka shkoi keq gjatë ngarkimit të kësaj faqe. Ju lutemi provoni përsëri ose kthehuni te paneli kryesor.",
+    "not_found": "Nuk u gjet"
   },
   "admin": {
     "dashboard": {
@@ -1271,6 +1380,74 @@
       "showing": "Duke shfaqur",
       "of": "nga",
       "page": "Faqja"
+    },
+    "blog": {
+      "category": "Kategoria",
+      "content": "Përmbajtja",
+      "create": "Krijo Postim",
+      "create_post": "Post i Ri në Blog",
+      "created": "Postimi u krijua me sukses",
+      "date": "Data",
+      "delete": "Fshi",
+      "delete_confirm": "Jeni i sigurt që dëshironi të fshini",
+      "delete_post": "Fshi postimin",
+      "deleted": "Postimi u fshi me sukses",
+      "draft": "Draft",
+      "edit_post": "Redakto Postimin",
+      "excerpt": "Përmbledhja",
+      "failed_create": "Krijimi i postimit dështoi",
+      "failed_delete": "Fshirja e postimit dështoi",
+      "failed_load": "Nuk u ngarkuan postimet",
+      "failed_toggle": "Ndryshimi i statusit dështoi",
+      "failed_update": "Përditësimi i postimit dështoi",
+      "featured": "I theksuar",
+      "fill_details": "Plotëso detajet e postimit të ri",
+      "image_url": "URL e Imazhit",
+      "no_posts": "Nuk u gjet asnjë postim.",
+      "not_found": "Postimi nuk u gjet",
+      "post_details": "Detajet e Postimit",
+      "post_title": "Titulli",
+      "published": "Publikuar",
+      "slug": "Slug",
+      "status": "Statusi",
+      "title": "Postimet e Blogut",
+      "total": "gjithsej",
+      "unpublished": "Papublikuar",
+      "update_details": "Përditëso detajet e postimit më poshtë",
+      "updated": "Postimi u përditësua me sukses"
+    },
+    "help": {
+      "article_details": "Detajet e Artikullit",
+      "article_title": "Titulli",
+      "category": "Kategoria",
+      "content": "Përmbajtja",
+      "create": "Krijo Artikull",
+      "create_article": "Artikull i Ri i Ndihmës",
+      "created": "Artikulli u krijua me sukses",
+      "delete": "Fshi",
+      "delete_article": "Fshi artikullin",
+      "delete_confirm": "Jeni i sigurt që dëshironi të fshini",
+      "deleted": "Artikulli u fshi me sukses",
+      "edit_article": "Redakto Artikullin",
+      "excerpt": "Përmbledhja",
+      "failed_create": "Krijimi i artikullit dështoi",
+      "failed_delete": "Fshirja e artikullit dështoi",
+      "failed_load": "Nuk u ngarkuan artikujt",
+      "failed_toggle": "Ndryshimi i statusit dështoi",
+      "failed_update": "Përditësimi i artikullit dështoi",
+      "fill_details": "Plotëso detajet e artikullit të ri të ndihmës",
+      "icon": "Ikona (Emri Lucide)",
+      "no_articles": "Nuk u gjet asnjë artikull.",
+      "not_found": "Artikulli nuk u gjet",
+      "order": "Rradha",
+      "order_index": "Indeksi i Rradhjes",
+      "published": "Publikuar",
+      "slug": "Slug",
+      "title": "Artikujt e Ndihmës",
+      "total": "gjithsej",
+      "unpublished": "Papublikuar",
+      "update_details": "Përditëso detajet e artikullit më poshtë",
+      "updated": "Artikulli u përditësua me sukses"
     }
   },
   "appointments": {
@@ -1547,7 +1724,9 @@
     "load_item_failed": "Dështoi ngarkimi i detajeve të artikullit",
     "submit_failed": "Dështoi ruajtja. Ju lutemi provoni përsëri.",
     "delete_failed": "Dështoi fshirja. Ju lutemi provoni përsëri.",
-    "movement_failed": "Dështoi regjistrimi i lëvizjes"
+    "movement_failed": "Dështoi regjistrimi i lëvizjes",
+    "edit_item": "Redakto Artikullin",
+    "showing": "Duke shfaqur"
   },
   "nav_group": {
     "clinical": "Klinikal",
@@ -1600,5 +1779,15 @@
   },
   "recurring": "Takime të Përsëritura",
   "intake": "Formularë Intake",
-  "payment_plans": "Plan Pagese"
+  "payment_plans": "Plan Pagese",
+  "blog": {
+    "read_more": "Lexo më shumë"
+  },
+  "contact": {
+    "inquiry_demo": "Kërkesë për demo",
+    "inquiry_general": "Pyetje e përgjithshme",
+    "inquiry_partnership": "Partneritet",
+    "inquiry_pricing": "Informacion mbi çmimet",
+    "inquiry_support": "Mbështetje teknike"
+  }
 }

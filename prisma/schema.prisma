@@ -671,7 +671,13 @@ model LabResult {
   reference_range String?
   vleresim        String?  // 'I ulët', 'Normal', 'I lartë'
   pdf_url         String?
-  
+
+  // Validation/sign-off lock (Phase 0 cycle 3): a validated result is locked against
+  // edits until reopened. Authoritative columns (not audit-trail-derived) so the lock
+  // cannot be lost if an audit write fails.
+  validated_at    DateTime?
+  validated_by    String?
+
   created_at      DateTime @default(now())
   updated_at      DateTime @updatedAt
   created_by      String?
@@ -682,6 +688,7 @@ model LabResult {
 
   @@index([tenant_id])
   @@index([lab_order_id])
+  @@index([validated_at])
   @@map("lab_results")
 }
 

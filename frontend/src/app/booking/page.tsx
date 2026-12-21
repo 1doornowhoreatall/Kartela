@@ -27,6 +27,10 @@ interface BookingResult {
   doctor_name: string;
   patient_name: string;
   message: string;
+  // SEC-09 (Phase 0): stateless HMAC token required to cancel this booking.
+  // Not stored server-side — the patient MUST keep it.
+  cancellation_token?: string;
+  cancellation_note?: string;
 }
 
 export default function BookingPage() {
@@ -41,6 +45,13 @@ export default function BookingPage() {
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [selectedTime, setSelectedTime] = useState<string>('');
   const [bookingResult, setBookingResult] = useState<BookingResult | null>(null);
+
+  // SEC-09: cancellation-token state (token is not recoverable server-side).
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelLoading, setCancelLoading] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelDone, setCancelDone] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   // Patient info
   const [fullName, setFullName] = useState('');
@@ -131,12 +142,53 @@ export default function BookingPage() {
         params: { tenant_id: tenantId },
       });
 
-      setBookingResult(res.data?.data || res.data);
+      const result = res.data?.data || res.data;
+      setBookingResult(result);
+      // Keep the cancellation token client-side so the patient can return to cancel.
+      if (result?.cancellation_token && result?.appointment_id) {
+        try {
+          localStorage.setItem(`kartela_cancel_${result.appointment_id}`, result.cancellation_token);
+        } catch { /* storage unavailable (private mode) — token still shown on screen */ }
+      }
       setStep('success');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Rezervimi dështoi. Ju lutemi provoni përsëri.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const copyToken = async () => {
+    if (!bookingResult?.cancellation_token) return;
+    try {
+      await navigator.clipboard.writeText(bookingResult.cancellation_token);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard unavailable */ }
+  };
+
+  // SEC-09: cancel a booking using the stateless HMAC token issued at booking time.
+  const handleCancel = async () => {
+    if (!bookingResult?.appointment_id || !bookingResult?.cancellation_token) return;
+    setCancelLoading(true);
+    setCancelError(null);
+    try {
+      await axios.post(
+        `${API_URL}/booking/${bookingResult.appointment_id}/cancel`,
+        { cancel_token: bookingResult.cancellation_token, reason: cancelReason || undefined },
+        { params: { tenant_id: tenantId } },
+      );
+      setCancelDone(true);
+      try { localStorage.removeItem(`kartela_cancel_${bookingResult.appointment_id}`); } catch { /* ignore */ }
+    } catch (err: any) {
+      const status = err.response?.status;
+      setCancelError(
+        status === 401
+          ? 'Tokeni i anulimit nuk është i vlefshëm. Ju lutemi kontaktoni klinikën.'
+          : (err.response?.data?.message || 'Anulimi dështoi. Ju lutemi provoni përsëri.'),
+      );
+    } finally {
+      setCancelLoading(false);
     }
   };
 
@@ -370,6 +422,48 @@ export default function BookingPage() {
               <p className="text-sm"><span className="font-medium text-slate-700 dark:text-slate-300">Ora:</span> <span className="text-slate-900 dark:text-white">{new Date(bookingResult.scheduled_at).toLocaleTimeString('sq-AL', { hour: '2-digit', minute: '2-digit' })}</span></p>
               <p className="text-sm"><span className="font-medium text-slate-700 dark:text-slate-300">Pacienti:</span> <span className="text-slate-900 dark:text-white">{bookingResult.patient_name}</span></p>
             </div>
+
+            {/* SEC-09: cancellation token — required to cancel, NOT recoverable server-side */}
+            {bookingResult.cancellation_token && (
+              <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-4 text-left mb-6">
+                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300 mb-1">🔑 Tokeni i anulimit — ruajeni diku!</p>
+                <p className="text-xs text-amber-700 dark:text-amber-400 mb-2">Pa këtë token nuk mund të anulloni takimin. Ai nuk ruhet në server — humbja do të thotë të kontaktoni klinikën.</p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 text-[11px] break-all bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-800 rounded px-2 py-1.5 text-slate-700 dark:text-slate-300">{bookingResult.cancellation_token}</code>
+                  <button onClick={copyToken} className="shrink-0 px-3 py-1.5 text-xs font-medium rounded bg-amber-600 text-white hover:bg-amber-700 transition">
+                    {copied ? 'U kopjua ✓' : 'Kopjo'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* SEC-09: cancel booking with token */}
+            {bookingResult.cancellation_token && !cancelDone && (
+              <div className="border border-slate-200 dark:border-slate-700 rounded-lg p-4 text-left mb-6">
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Anulo takimin (opsional)</p>
+                <textarea
+                  value={cancelReason}
+                  onChange={(e2) => setCancelReason(e2.target.value)}
+                  rows={2}
+                  className="w-full px-3 py-2 mb-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm text-slate-900 dark:text-white"
+                  placeholder="Arsyeja e anulimit (opsionale)..."
+                />
+                {cancelError && <p className="text-xs text-red-600 dark:text-red-400 mb-2">{cancelError}</p>}
+                <button
+                  onClick={handleCancel}
+                  disabled={cancelLoading}
+                  className="px-4 py-2 text-sm font-medium rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition disabled:opacity-50"
+                >
+                  {cancelLoading ? 'Duke anuluar...' : 'Anulo takimin'}
+                </button>
+              </div>
+            )}
+            {cancelDone && (
+              <div className="bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-700 rounded-lg p-4 mb-6">
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">✓ Takimi u anulua.</p>
+              </div>
+            )}
+
             <button
               onClick={() => { setStep('doctor'); setBookingResult(null); setFullName(''); setPhone(''); setEmail(''); setReason(''); }}
               className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"

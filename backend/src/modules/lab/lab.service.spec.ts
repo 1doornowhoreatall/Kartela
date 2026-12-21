@@ -6,6 +6,7 @@ import { CreateLabOrderDto } from './dto/create-lab-order.dto.js';
 import { CreateLabResultDto } from './dto/create-lab-result.dto.js';
 import { NotificationService } from '../notification/notification.service.js';
 import { EmailService } from '../email/email.service.js';
+import { AuditService } from '../audit/audit.service.js';
 
 describe('LabService', () => {
   let service: LabService;
@@ -67,6 +68,10 @@ describe('LabService', () => {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           deleteMany: jest.fn(),
         },
+        auditLog: {
+          // No validation audit entries by default => results are editable.
+          findMany: jest.fn().mockResolvedValue([]),
+        },
         patient: {
           findFirst: jest.fn(),
           findUnique: jest.fn().mockResolvedValue({ full_name: 'John Doe' }),
@@ -91,6 +96,7 @@ describe('LabService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: NotificationService, useValue: { create: jest.fn().mockResolvedValue(undefined) } },
         { provide: EmailService, useValue: { sendLabResultEmail: jest.fn().mockResolvedValue(undefined) } },
+        { provide: AuditService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
       ],
     }).compile();
 

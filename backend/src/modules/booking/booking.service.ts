@@ -1,7 +1,8 @@
-import { Injectable, Logger, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ConflictException, BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ConfigService } from '@nestjs/config';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
+import * as crypto from 'node:crypto';
 
 export interface TimeSlot {
   time: string;
@@ -12,10 +13,135 @@ export interface TimeSlot {
 export class BookingService {
   private readonly logger = new Logger(BookingService.name);
 
+  /** HMAC secret used to sign/verify public booking cancellation tokens (SEC-09). */
+  private readonly cancelTokenSecret: string;
+  /** Cancellation token TTL in seconds; 0 means tokens do not expire. */
+  private readonly cancelTokenTtlSeconds: number;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
-  ) {}
+  ) {
+    this.cancelTokenSecret = this.resolveCancelTokenSecret();
+    this.cancelTokenTtlSeconds = this.resolveCancelTokenTtlSeconds();
+  }
+
+  /**
+   * Resolve the cancellation-token HMAC secret:
+   *   1. CANCELLATION_TOKEN_SECRET (dedicated secret - preferred)
+   *   2. PRESCRIPTION_SIGNING_KEY (shared fallback, with a startup warning)
+   *   3. Ephemeral per-process random secret (with a startup warning) so the
+   *      service still boots safely in misconfigured environments; tokens are
+   *      invalidated on restart in that case.
+   */
+  private resolveCancelTokenSecret(): string {
+    const dedicated =
+      this.config.get<string>('cancellation.tokenSecret') ??
+      this.config.get<string>('CANCELLATION_TOKEN_SECRET') ??
+      process.env.CANCELLATION_TOKEN_SECRET;
+    if (dedicated) {
+      return dedicated;
+    }
+
+    const shared =
+      this.config.get<string>('signature.signingKey') ??
+      process.env.PRESCRIPTION_SIGNING_KEY;
+    if (shared) {
+      this.logger.warn(
+        'CANCELLATION_TOKEN_SECRET is not set; falling back to PRESCRIPTION_SIGNING_KEY for booking cancellation tokens. Set a dedicated CANCELLATION_TOKEN_SECRET in production.',
+      );
+      return shared;
+    }
+
+    this.logger.warn(
+      'Neither CANCELLATION_TOKEN_SECRET nor PRESCRIPTION_SIGNING_KEY is set; generating an ephemeral cancellation-token secret. Cancellation tokens will be invalidated on restart. Set CANCELLATION_TOKEN_SECRET.',
+    );
+    return crypto.randomBytes(32).toString('base64url');
+  }
+
+  /**
+   * Optional cancellation-token TTL (minutes), default 0 = no expiry.
+   * Configured via CANCELLATION_TOKEN_TTL_MINUTES.
+   */
+  private resolveCancelTokenTtlSeconds(): number {
+    const raw =
+      this.config.get<string>('cancellation.tokenTtlMinutes') ??
+      this.config.get<string>('CANCELLATION_TOKEN_TTL_MINUTES') ??
+      process.env.CANCELLATION_TOKEN_TTL_MINUTES;
+    if (raw === undefined || raw === null || raw === '') {
+      return 0;
+    }
+    const minutes = Number(raw);
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+      return 0;
+    }
+    return Math.floor(minutes) * 60;
+  }
+
+  /**
+   * Issue a stateless, schema-free ownership token bound to an appointment:
+   *   token = base64url(JSON payload) + '.' + base64url(HMAC-SHA256(payload segment))
+   * Payload: { ap: appointmentId, tn: tenantId, iat: unixSeconds, exp?: unixSeconds }
+   */
+  private issueCancelToken(appointmentId: string, tenantId: string): string {
+    const iat = Math.floor(Date.now() / 1000);
+    const payload: Record<string, unknown> = { ap: appointmentId, tn: tenantId, iat };
+    if (this.cancelTokenTtlSeconds > 0) {
+      payload.exp = iat + this.cancelTokenTtlSeconds;
+    }
+    const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    const signature = crypto
+      .createHmac('sha256', this.cancelTokenSecret)
+      .update(body)
+      .digest('base64url');
+    return body + '.' + signature;
+  }
+
+  /**
+   * Verify a cancellation token (SEC-09). Rejects with UnauthorizedException on:
+   * missing/malformed token, signature mismatch (timing-safe compare),
+   * appointment/tenant binding mismatch, or expiry.
+   */
+  private verifyCancelToken(token: string | undefined, appointmentId: string, tenantId: string): void {
+    if (!token || typeof token !== 'string') {
+      throw new UnauthorizedException(
+        'A cancellation token is required to cancel this appointment. Use the cancellation_token returned when the booking was created.',
+      );
+    }
+
+    const parts = token.split('.');
+    if (parts.length !== 2 || !parts[0] || !parts[1]) {
+      throw new UnauthorizedException('Invalid cancellation token');
+    }
+    const [body, providedSignature] = parts;
+
+    const expectedSignature = crypto
+      .createHmac('sha256', this.cancelTokenSecret)
+      .update(body)
+      .digest('base64url');
+
+    const expectedBuf = Buffer.from(expectedSignature, 'base64url');
+    const providedBuf = Buffer.from(providedSignature, 'base64url');
+    // Timing-safe comparison; guard length mismatch first (timingSafeEqual throws otherwise).
+    if (providedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(providedBuf, expectedBuf)) {
+      throw new UnauthorizedException('Invalid cancellation token');
+    }
+
+    let payload: { ap?: unknown; tn?: unknown; iat?: unknown; exp?: unknown };
+    try {
+      payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    } catch {
+      throw new UnauthorizedException('Invalid cancellation token');
+    }
+
+    if (!payload || payload.ap !== appointmentId || payload.tn !== tenantId) {
+      throw new UnauthorizedException('Cancellation token does not match this appointment');
+    }
+
+    if (typeof payload.exp === 'number' && payload.exp < Math.floor(Date.now() / 1000)) {
+      throw new UnauthorizedException('Cancellation token has expired');
+    }
+  }
 
   /**
    * Get available 30-minute slots for a doctor on a given date.
@@ -246,12 +372,19 @@ export class BookingService {
 
     this.logger.log(`Booking created: ${appointment.id} for patient ${patient.id} with doctor ${dto.doctor_id}`);
 
+    // SEC-09: hand the creator an HMAC ownership token bound to this
+    // appointment + tenant. It is required to cancel the booking later.
+    const cancellationToken = this.issueCancelToken(appointment.id, tenantId);
+
     return {
       success: true,
       appointment_id: appointment.id,
       scheduled_at: appointment.scheduled_at,
       doctor_name: `${doctor.first_name} ${doctor.last_name}`,
       patient_name: patient.full_name,
+      cancellation_token: cancellationToken,
+      cancellation_note:
+        'Save this cancellation_token safely: it is REQUIRED to cancel this appointment later via POST /booking/{appointment_id}/cancel?tenant_id={tenant_id} with body {"cancel_token": "<token>"}. It is not stored server-side; if lost, contact the clinic.',
       message: 'Appointment booked successfully. You will receive an SMS confirmation.',
     };
     });
@@ -259,8 +392,18 @@ export class BookingService {
 
   /**
    * Cancel a booking.
+   * SEC-09: requires a valid HMAC cancellation_token bound to this appointment
+   * and tenant (issued by createBooking), in addition to tenant scoping.
    */
-  async cancelBooking(tenantId: string, appointmentId: string, reason?: string): Promise<any> {
+  async cancelBooking(
+    tenantId: string,
+    appointmentId: string,
+    cancel?: { cancel_token?: string; reason?: string },
+  ): Promise<any> {
+    // Verify ownership token first - pure crypto, no DB access needed.
+    this.verifyCancelToken(cancel?.cancel_token, appointmentId, tenantId);
+    const reason = cancel?.reason;
+
     // RLS-safe: run inside a tenant-pinned transaction (sets app.current_tenant_id).
     return this.prisma.runWithTenant(tenantId, async (tx) => {
     const appointment = await tx.appointment.findFirst({

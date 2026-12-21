@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import { CreateLabOrderDto } from './dto/create-lab-order.dto.js';
 import { UpdateLabOrderDto } from './dto/update-lab-order.dto.js';
 import { CreateLabResultDto } from './dto/create-lab-result.dto.js';
@@ -11,10 +12,17 @@ import { EmailService } from '../email/email.service.js';
 export class LabService {
   private readonly logger = new Logger(LabService.name);
 
+  // Validation workflow audit actions. The validated/locked state is authoritative
+  // on LabResult.validated_at (set/cleared by validateResult/reopenResult); the audit
+  // entries below preserve who/when/why for the compliance trail.
+  static readonly VALIDATE_ACTION = 'VALIDATE_LAB_RESULT';
+  static readonly REOPEN_ACTION = 'REOPEN_LAB_RESULT';
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationService,
     private readonly email: EmailService,
+    private readonly audit: AuditService,
   ) {}
 
   async createOrder(tenantId: string, doctorId: string, dto: CreateLabOrderDto) {
@@ -182,6 +190,15 @@ export class LabService {
       throw new NotFoundException(`Lab Result with ID ${resultId} not found under order ${orderId}`);
     }
 
+    // Results cannot be silently edited after sign-off: a validated result is
+    // locked until it is reopened (POST /labs/results/:id/reopen).
+    // Authoritative check on the validated_at column (not the audit trail).
+    if (result.validated_at) {
+      throw new ConflictException(
+        `Lab Result with ID ${resultId} is validated and locked. Reopen it before editing.`,
+      );
+    }
+
     // Update result
     await this.prisma.client.labResult.updateMany({
       where: { id: resultId, lab_order_id: orderId, tenant_id: tenantId },
@@ -217,6 +234,101 @@ export class LabService {
     });
 
     return updatedResult;
+  }
+
+  /**
+   * Mark a lab result as validated (signed off). Writes a VALIDATE_LAB_RESULT
+   * audit entry stamping validator info; subsequent edits are rejected with 409
+   * until the result is reopened.
+   */
+  async validateResult(tenantId: string, resultId: string, userId: string) {
+    const result = await this.prisma.client.labResult.findFirst({
+      where: { id: resultId, tenant_id: tenantId },
+    });
+    if (!result) {
+      throw new NotFoundException(`Lab Result with ID ${resultId} not found`);
+    }
+
+    if (result.validated_at) {
+      throw new ConflictException(`Lab Result with ID ${resultId} is already validated`);
+    }
+
+    const validatedAt = new Date();
+    // Authoritative lock: stamp the row itself (survives audit-write failures).
+    await this.prisma.client.labResult.update({
+      where: { id: resultId, tenant_id: tenantId },
+      data: { validated_at: validatedAt, validated_by: userId },
+    });
+    await this.audit.log({
+      tenantId,
+      userId,
+      action: LabService.VALIDATE_ACTION,
+      targetTable: 'lab_results',
+      targetId: resultId,
+      oldValue: { validated: false },
+      newValue: {
+        validated: true,
+        validated_by: userId,
+        validated_at: validatedAt.toISOString(),
+      },
+    });
+
+    return {
+      ...result,
+      validation_status: 'VALIDATED',
+      validated_by: userId,
+      validated_at: validatedAt,
+    };
+  }
+
+  /**
+   * Re-open a validated result so it becomes editable again. Requires a reason;
+   * writes a REOPEN_LAB_RESULT audit entry with old/new values.
+   */
+  async reopenResult(tenantId: string, resultId: string, userId: string, reason: string) {
+    if (!reason || !reason.trim()) {
+      throw new BadRequestException('A reason is required to reopen a validated lab result');
+    }
+
+    const result = await this.prisma.client.labResult.findFirst({
+      where: { id: resultId, tenant_id: tenantId },
+    });
+    if (!result) {
+      throw new NotFoundException(`Lab Result with ID ${resultId} not found`);
+    }
+
+    if (!result.validated_at) {
+      throw new BadRequestException(`Lab Result with ID ${resultId} is not validated; nothing to reopen`);
+    }
+
+    const reopenedAt = new Date();
+    // Clear the authoritative lock (the audit entry below preserves who/when/why).
+    await this.prisma.client.labResult.update({
+      where: { id: resultId, tenant_id: tenantId },
+      data: { validated_at: null, validated_by: null },
+    });
+    await this.audit.log({
+      tenantId,
+      userId,
+      action: LabService.REOPEN_ACTION,
+      targetTable: 'lab_results',
+      targetId: resultId,
+      oldValue: { validated: true },
+      newValue: {
+        validated: false,
+        reopened_by: userId,
+        reopened_at: reopenedAt.toISOString(),
+        reason: reason.trim(),
+      },
+    });
+
+    return {
+      ...result,
+      validation_status: 'EDITABLE',
+      reopened_by: userId,
+      reopened_at: reopenedAt,
+      reopen_reason: reason.trim(),
+    };
   }
 
   async deleteOrder(tenantId: string, id: string) {

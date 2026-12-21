@@ -218,3 +218,22 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **Integration verification (lead):** backend build clean; 572/572 unit tests; e2e guard chain 12/12; RLS isolation 12/12; immutability triggers 7/7; fresh-DB migration chain zero drift; frontend production build clean; all shell scripts bash-syntax-checked; CI YAML validated.
 
 **Carried forward to cycle 3:** translate the 179-key i18n worklist then flip the CI gate to --strict; nonce-based CSP; booking cancellation ownership token; composite tenant FKs; retire the database/schema.sql tree after production converges on Prisma migrations; credential rotation + staged RLS rollout (production access required); SOAP amendment_reason/superseded_by metadata policy decision; admin.service platform_admins lockout-counter raw SQL wrap (non-RLS table, consistency only).
+
+---
+
+## 9. Cycle 3 Status (2026-12-21, third swarm)
+
+| Workstream | Agent | Result |
+|------------|-------|--------|
+| i18n: translate 179 keys + flip CI to --strict | i18n3-agent | Done — 1,687 keys/bundle, parity exact, strict gate green |
+| Booking cancellation ownership token (SEC-09) | booking-token-agent | Done — stateless HMAC, no schema change; 39/39 booking tests |
+| Public booking cancel UI (token display/persist/cancel) | lead | Done — frontend/src/app/booking/page.tsx |
+| Lab result validation workflow | lab2-agent + lead | Done — validate/reopen endpoints; authoritative validated_at/validated_by columns (migration 20261221500000); 29/29 lab tests |
+| max_storage_mb enforcement + admin lockout-counter wrap | hardening-agent | Done — assertPlanLimit additive param; runWithoutRls wrap; 587/587 targeted |
+| README + database/ deprecation marker | lead | Done |
+
+**Integration verification (lead):** backend build clean; **599/599 unit tests** (51 suites); fresh-DB **15-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; i18n **--strict** exit 0; frontend production build clean.
+
+**Albanian terms flagged for human medical-terminology review (from i18n3-agent):** admin.help.order/order_index ("Rradha"/"Indeksi i Rradhjes"), admin.blog.excerpt + admin.help.excerpt ("Përmbledhja"), admin.blog.featured ("I theksuar"), settings.branding ("kurtat" receipts, "vula" stamp, "Ngjyra Parësore/Dytësore"), soap.remove_medication ("Hiq medikamentin"), users.editing ("Duke ndryshuar"), prescriptions.new_value/old_value ("E re"/"Vjetër"), dashboard.no_trend_data, billing_desk.discount_percent, landing.no_credit_card, common.saved/day/type/prev, and the labs/prescriptions/patient_file PDF-download-failure genitive forms. None block the gate; a qualified Albanian medical translator should confirm before production.
+
+**Carried forward to cycle 4:** nonce-based CSP (remove 'unsafe-inline' scripts); composite tenant FKs (defense-in-depth on child tables); retire database/schema.sql tree after production converges; credential rotation + staged RLS rollout (production access); SOAP amendment_reason/superseded_by metadata policy; lab deleteOrder should respect the validation lock; i18n fallback-literal removal (798 call sites) once terminology is reviewed; E2E for booking cancel + lab validate flows; performance baselining.

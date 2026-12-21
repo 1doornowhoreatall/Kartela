@@ -61,7 +61,13 @@
     "unexpected_error": "An unexpected error occurred.",
     "load_error": "Failed to load data.",
     "save_error": "Failed to save changes.",
-    "action_error": "The action failed. Please try again."
+    "action_error": "The action failed. Please try again.",
+    "day": "Day",
+    "edit": "Edit",
+    "prev": "Prev",
+    "saved": "Saved",
+    "saving": "Saving...",
+    "type": "Type"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -110,7 +116,9 @@
     "mfa_failed": "MFA verification failed",
     "auth_failed": "Authentication failed",
     "logout": "Logout",
-    "signing_in": "Signing In..."
+    "signing_in": "Signing In...",
+    "email_or_username": "Email or Username",
+    "identifier_placeholder": "email@example.com or username"
   },
   "auth": {
     "email": "Email Address",
@@ -159,7 +167,8 @@
     "payment_failed": "Payment failed. Please try again.",
     "processing_payment": "Processing payment...",
     "fiscal_code": "NIPT / Fiscal Code",
-    "accept_terms": "Accept terms"
+    "accept_terms": "Accept terms",
+    "no_plans": "No plans available"
   },
   "forgot_password": {
     "title": "Recover Your Password",
@@ -323,7 +332,12 @@
     "compliance_posture": "Compliance posture",
     "compliance_rbac": "Role-based access active",
     "compliance_tenant": "Tenant-scoped workspace",
-    "compliance_audit": "Audit trail visible"
+    "compliance_audit": "Audit trail visible",
+    "appointments_trend": "Appointments Trend",
+    "last_30_days": "Last 30 days",
+    "new_patients_trend": "New Patients",
+    "no_trend_data": "No trend data available",
+    "revenue_trend": "Revenue Trend"
   },
   "patients": {
     "new_patient": "New Patient",
@@ -377,7 +391,19 @@
     "pagination_page": "Page {{page}} of {{total}}",
     "national_id_placeholder": "e.g. I12345678A",
     "email_placeholder": "name@domain.com",
-    "insurance_provider_placeholder": "e.g. FSDKSH, INSIG"
+    "insurance_provider_placeholder": "e.g. FSDKSH, INSIG",
+    "add_first_patient": "Add your first patient to get started",
+    "add_new_for": "Add patient \"{{query}}\"",
+    "create_continue": "Create & Continue",
+    "created_success": "Patient created successfully. Fill in additional details below.",
+    "diastolic": "Diastolic BP",
+    "height": "Height (cm)",
+    "no_results_for": "No patients found for \"{{query}}\"",
+    "record_vitals": "Record Vitals",
+    "save_section": "Save",
+    "systolic": "Systolic BP",
+    "view_patient": "View Patient",
+    "weight": "Weight (kg)"
   },
   "soap": {
     "editor": "SOAP NOTE EDITOR",
@@ -448,7 +474,8 @@
     "dosage_placeholder": "e.g. 1 tablet",
     "frequency_placeholder": "e.g. Every 8 hours (3x/day)",
     "duration_placeholder": "e.g. 5",
-    "instructions_placeholder": "e.g. After meals with a glass of water"
+    "instructions_placeholder": "e.g. After meals with a glass of water",
+    "remove_medication": "Remove medication"
   },
   "calendar": {
     "new_appointment": "New Appointment",
@@ -504,7 +531,15 @@
     "status_updated": "Appointment status updated",
     "booked": "Booked",
     "workflow_title": "Appointment Workflow",
-    "workflow_desc": "Move patients from booking to check-in, consultation, and completion without leaving the schedule."
+    "workflow_desc": "Move patients from booking to check-in, consultation, and completion without leaving the schedule.",
+    "all_doctors": "All doctors",
+    "next_month": "Next month",
+    "prev_month": "Previous month",
+    "reschedule": "Reschedule",
+    "reschedule_btn": "Reschedule",
+    "reschedule_error": "Failed to reschedule",
+    "reschedule_success": "Appointment rescheduled successfully",
+    "reschedule_title": "Reschedule Appointment"
   },
   "labs": {
     "title": "Laboratories",
@@ -576,7 +611,8 @@
     "completed": "Completed",
     "next_SAMPLE_COLLECTED": "Mark Sample Collected",
     "next_PROCESSING": "Start Processing",
-    "next_COMPLETED": "Mark Completed"
+    "next_COMPLETED": "Mark Completed",
+    "pdf_failed": "Failed to download lab PDF"
   },
   "billing_desk": {
     "title": "Create New Invoice",
@@ -625,7 +661,9 @@
     "filter_all": "All",
     "filter_paid": "Paid",
     "filter_voided": "Voided",
-    "filter_draft": "Draft"
+    "filter_draft": "Draft",
+    "discount_amount": "Discount",
+    "discount_percent": "Discount (%):"
   },
   "settings": {
     "title": "Settings",
@@ -657,7 +695,36 @@
     "clinic_profile_title": "Clinic Profile",
     "fiscal_code": "NIPT",
     "subscription_plan": "Subscription Plan",
-    "workspace_controls": "Workspace controls"
+    "workspace_controls": "Workspace controls",
+    "branding": {
+      "logo_hint": "Paste a URL to your clinic logo image.",
+      "logo_url": "Logo URL",
+      "pdf_desc": "Header and footer text for PDFs",
+      "pdf_footer": "PDF Footer Text",
+      "pdf_footer_placeholder": "e.g. 'Thank you for choosing Our Clinic'",
+      "pdf_header": "PDF Header Text",
+      "pdf_header_placeholder": "e.g. 'Our Clinic — Tirana'",
+      "pdf_saved": "PDF settings saved",
+      "pdf_title": "PDF Text",
+      "primary_color": "Primary Color",
+      "save_failed": "Failed to save",
+      "save_pdf": "Save PDF Settings",
+      "save_visuals": "Save Visual Settings",
+      "secondary_color": "Secondary Color",
+      "stamp_hint": "Optional stamp/signature image for PDF documents.",
+      "stamp_url": "Clinic Stamp URL",
+      "subtitle": "Customize how your clinic appears on PDFs, receipts, and documents.",
+      "title": "Branding & PDF Settings",
+      "visuals_desc": "Logo, stamp, and colors",
+      "visuals_saved": "Visual settings saved",
+      "visuals_title": "Visual Branding"
+    },
+    "paper_a4_desc": "Full-size invoice (default)",
+    "paper_a5_desc": "Compact format for smaller printers",
+    "paper_thermal_desc": "Receipt-style for thermal printers",
+    "printer_subtitle": "Select the default paper format for receipts and invoices",
+    "printer_title": "Printer Settings",
+    "save_failed": "Failed to save"
   },
   "audit": {
     "title": "Audit Trail",
@@ -743,7 +810,8 @@
     "no_appointments_month": "No appointments this month.",
     "doctor_workload": "Doctor workload",
     "scheduled_appointments_month": "Scheduled appointments this month",
-    "no_doctor_appointments_month": "No doctor appointments this month."
+    "no_doctor_appointments_month": "No doctor appointments this month.",
+    "executive_overview": "Executive overview"
   },
   "prescriptions": {
     "title": "Prescriptions",
@@ -787,7 +855,22 @@
     "repeat_success": "Prescription repeated",
     "previous_visit": "previous visit",
     "repeat_notice": "Repeating prescription from {{date}}. Review medications before saving; a new digital signature will be generated.",
-    "duration_required_error": "Enter a valid duration in days for each medication"
+    "duration_required_error": "Enter a valid duration in days for each medication",
+    "audit_failed": "Failed to load history",
+    "changed_by": "Changed by",
+    "date": "Date",
+    "edit": "Edit",
+    "edit_failed": "Failed to update prescription",
+    "edit_prescription": "Edit Prescription",
+    "edit_success": "Prescription updated successfully",
+    "finalized_readonly": "This prescription is signed and cannot be changed. Create a new prescription to correct it.",
+    "finalized_readonly_notice": "This prescription is signed and cannot be changed — it is a legal medical record. For corrections, create a new prescription; versions are kept in the audit trail.",
+    "history": "History",
+    "load_failed": "Failed to load prescription",
+    "new_value": "New",
+    "old_value": "Old",
+    "pdf_failed": "Failed to download prescription PDF",
+    "save_changes": "Save Changes"
   },
   "status": {
     "COMPLETED": "Completed",
@@ -863,7 +946,15 @@
     "timeline_document": "Document",
     "documents": "Documents",
     "upload": "Upload",
-    "no_documents": "No documents uploaded"
+    "no_documents": "No documents uploaded",
+    "edit_patient": "Edit Patient",
+    "patient_updated": "Patient updated successfully",
+    "record_vitals": "Record Vitals",
+    "soap_pdf_failed": "Failed to download SOAP PDF",
+    "summary_pdf_failed": "Failed to download patient summary PDF",
+    "update_failed": "Failed to update patient",
+    "vitals_failed": "Failed to record vitals",
+    "vitals_recorded": "Vitals recorded successfully"
   },
   "landing": {
     "nav_features": "Features",
@@ -957,7 +1048,11 @@
     "footer_privacy": "Privacy Policy",
     "footer_gdpr": "GDPR Compliance",
     "footer_rights": "All rights reserved.",
-    "footer_compliant": "ISO 27001 & GDPR Compliant"
+    "footer_compliant": "ISO 27001 & GDPR Compliant",
+    "demo_appointment_confirmed": "Appointment confirmed",
+    "demo_lab_results": "Lab results ready",
+    "demo_new_prescription": "New prescription created",
+    "no_credit_card": "No credit card required"
   },
   "users": {
     "title": "Staff Management",
@@ -999,7 +1094,20 @@
       "LABORATORY_STAFF": "Lab Staff",
       "ACCOUNTANT": "Accountant",
       "PATIENT": "Patient"
-    }
+    },
+    "activate": "Activate",
+    "activated": "User activated",
+    "active_account": "Active account",
+    "deactivate": "Deactivate",
+    "deactivated": "User deactivated",
+    "edit_staff": "Edit Staff Member",
+    "edit_user": "Edit user",
+    "editing": "Editing",
+    "new_password": "New Password (leave blank to keep current)",
+    "save_changes": "Save Changes",
+    "toggle_failed": "Failed to update user status",
+    "update_failed": "Failed to update staff member",
+    "update_success": "Staff member updated"
   },
   "subscription": {
     "title": "Subscription",
@@ -1057,7 +1165,8 @@
     "error_id": "Error ID",
     "page_error": "Page Error",
     "failed_load": "Failed to load this page.",
-    "something_wrong_loading": "Something went wrong while loading this page. Please try again or return to the dashboard."
+    "something_wrong_loading": "Something went wrong while loading this page. Please try again or return to the dashboard.",
+    "not_found": "Not Found"
   },
   "admin": {
     "dashboard": {
@@ -1271,6 +1380,74 @@
       "showing": "Showing",
       "of": "of",
       "page": "Page"
+    },
+    "blog": {
+      "category": "Category",
+      "content": "Content",
+      "create": "Create Post",
+      "create_post": "New Blog Post",
+      "created": "Post created successfully",
+      "date": "Date",
+      "delete": "Delete",
+      "delete_confirm": "Are you sure you want to delete",
+      "delete_post": "Delete post",
+      "deleted": "Post deleted successfully",
+      "draft": "Draft",
+      "edit_post": "Edit Blog Post",
+      "excerpt": "Excerpt",
+      "failed_create": "Failed to create post",
+      "failed_delete": "Failed to delete post",
+      "failed_load": "Failed to load posts",
+      "failed_toggle": "Failed to update status",
+      "failed_update": "Failed to update post",
+      "featured": "Featured",
+      "fill_details": "Fill in the details for the new post",
+      "image_url": "Image URL",
+      "no_posts": "No posts found",
+      "not_found": "Post not found",
+      "post_details": "Post Details",
+      "post_title": "Title",
+      "published": "Published",
+      "slug": "Slug",
+      "status": "Status",
+      "title": "Blog Posts",
+      "total": "total",
+      "unpublished": "Unpublished",
+      "update_details": "Update the post details below",
+      "updated": "Post updated successfully"
+    },
+    "help": {
+      "article_details": "Article Details",
+      "article_title": "Title",
+      "category": "Category",
+      "content": "Content",
+      "create": "Create Article",
+      "create_article": "New Help Article",
+      "created": "Article created successfully",
+      "delete": "Delete",
+      "delete_article": "Delete article",
+      "delete_confirm": "Are you sure you want to delete",
+      "deleted": "Article deleted successfully",
+      "edit_article": "Edit Help Article",
+      "excerpt": "Excerpt",
+      "failed_create": "Failed to create article",
+      "failed_delete": "Failed to delete article",
+      "failed_load": "Failed to load articles",
+      "failed_toggle": "Failed to update status",
+      "failed_update": "Failed to update article",
+      "fill_details": "Fill in the details for the new help article",
+      "icon": "Icon (Lucide name)",
+      "no_articles": "No articles found",
+      "not_found": "Article not found",
+      "order": "Order",
+      "order_index": "Order Index",
+      "published": "Published",
+      "slug": "Slug",
+      "title": "Help Articles",
+      "total": "total",
+      "unpublished": "Unpublished",
+      "update_details": "Update the article details below",
+      "updated": "Article updated successfully"
     }
   },
   "appointments": {
@@ -1547,7 +1724,9 @@
     "load_item_failed": "Failed to load item details",
     "submit_failed": "Failed to save. Please try again.",
     "delete_failed": "Failed to delete. Please try again.",
-    "movement_failed": "Failed to record movement"
+    "movement_failed": "Failed to record movement",
+    "edit_item": "Edit Item",
+    "showing": "Showing"
   },
   "nav_group": {
     "clinical": "Clinical",
@@ -1600,5 +1779,15 @@
   },
   "recurring": "Recurring Appointments",
   "intake": "Intake Forms",
-  "payment_plans": "Payment Plans"
+  "payment_plans": "Payment Plans",
+  "blog": {
+    "read_more": "Read more"
+  },
+  "contact": {
+    "inquiry_demo": "Demo Request",
+    "inquiry_general": "General Question",
+    "inquiry_partnership": "Partnership",
+    "inquiry_pricing": "Pricing Information",
+    "inquiry_support": "Technical Support"
+  }
 }

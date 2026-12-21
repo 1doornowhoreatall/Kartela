@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DocumentService } from './document.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import * as fs from 'node:fs';
 
 jest.mock('node:fs');
@@ -48,6 +48,13 @@ describe('DocumentService', () => {
         findFirst: jest.fn().mockResolvedValue(mockDocument),
         findMany: jest.fn().mockResolvedValue([mockDocument]),
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        aggregate: jest.fn().mockResolvedValue({ _sum: { size_bytes: 0 } }),
+      },
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({ subscription_plan: 'FREE' }),
+      },
+      plan: {
+        findUnique: jest.fn().mockResolvedValue({ max_users: 10, max_patients: 50, max_storage_mb: 500 }),
       },
     };
 
@@ -114,6 +121,86 @@ describe('DocumentService', () => {
       await expect(
         service.uploadDocument('tenant-uuid-1', 'patient-uuid-1', file, 'PATIENT_SCAN', 'user-uuid-1'),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should sum the tenant document sizes when checking the storage limit', async () => {
+      mockPrismaClient.document.aggregate.mockResolvedValue({
+        _sum: { size_bytes: 10 * 1024 * 1024 }, // 10MB already stored
+      });
+
+      const file = {
+        originalname: 'report.pdf',
+        buffer: Buffer.from('test'),
+        mimetype: 'application/pdf',
+        size: 1024,
+      };
+
+      await service.uploadDocument('tenant-uuid-1', 'patient-uuid-1', file, 'PATIENT_SCAN', 'user-uuid-1');
+
+      expect(mockPrismaClient.document.aggregate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-uuid-1' },
+          _sum: { size_bytes: true },
+        }),
+      );
+    });
+
+    it('should reject an upload that would exceed the plan storage limit', async () => {
+      mockPrismaClient.document.aggregate.mockResolvedValue({
+        _sum: { size_bytes: 499 * 1024 * 1024 }, // 499MB used, limit is 500MB
+      });
+
+      const file = {
+        originalname: 'big.pdf',
+        buffer: Buffer.from('test'),
+        mimetype: 'application/pdf',
+        size: 2 * 1024 * 1024, // 2MB would push the tenant to 501MB
+      };
+
+      await expect(
+        service.uploadDocument('tenant-uuid-1', 'patient-uuid-1', file, 'PATIENT_SCAN', 'user-uuid-1'),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(fs.writeFileSync).not.toHaveBeenCalled();
+      expect(mockPrismaClient.document.create).not.toHaveBeenCalled();
+    });
+
+    it('should reject an upload when the tenant is already at the storage limit', async () => {
+      mockPrismaClient.document.aggregate.mockResolvedValue({
+        _sum: { size_bytes: 500 * 1024 * 1024 }, // exactly at the 500MB limit
+      });
+
+      const file = {
+        originalname: 'report.pdf',
+        buffer: Buffer.from('test'),
+        mimetype: 'application/pdf',
+        size: 1024,
+      };
+
+      await expect(
+        service.uploadDocument('tenant-uuid-1', 'patient-uuid-1', file, 'PATIENT_SCAN', 'user-uuid-1'),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(fs.writeFileSync).not.toHaveBeenCalled();
+      expect(mockPrismaClient.document.create).not.toHaveBeenCalled();
+    });
+
+    it('should allow an upload that exactly fills the plan storage limit', async () => {
+      mockPrismaClient.document.aggregate.mockResolvedValue({
+        _sum: { size_bytes: 499 * 1024 * 1024 }, // 499MB used, limit is 500MB
+      });
+
+      const file = {
+        originalname: 'fill.pdf',
+        buffer: Buffer.from('test'),
+        mimetype: 'application/pdf',
+        size: 1 * 1024 * 1024, // 1MB brings the tenant to exactly 500MB
+      };
+
+      const result = await service.uploadDocument('tenant-uuid-1', 'patient-uuid-1', file, 'PATIENT_SCAN', 'user-uuid-1');
+
+      expect(result.id).toBe('doc-uuid-1');
+      expect(fs.writeFileSync).toHaveBeenCalled();
     });
   });
 

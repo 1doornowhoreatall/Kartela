@@ -53,6 +53,8 @@ export class BookingController {
     @Param('id') id: string,
     @Body() dto: CancelBookingDto,
   ) {
-    return this.bookingService.cancelBooking(tenantId, id, dto.reason);
+    // SEC-09: dto carries the required HMAC ownership token (cancel_token)
+    // plus an optional free-text reason.
+    return this.bookingService.cancelBooking(tenantId, id, dto);
   }
 }

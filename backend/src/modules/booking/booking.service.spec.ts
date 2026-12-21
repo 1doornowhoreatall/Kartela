@@ -2,7 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BookingService, TimeSlot } from './booking.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ConfigService } from '@nestjs/config';
-import { NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { NotFoundException, ConflictException, BadRequestException, UnauthorizedException } from '@nestjs/common';
+import * as crypto from 'node:crypto';
 
 describe('BookingService', () => {
   let service: BookingService;
@@ -10,6 +11,16 @@ describe('BookingService', () => {
   let mockConfig: any;
 
   const tenantId = 'tenant-1';
+
+  const TEST_SECRET = 'unit-test-cancellation-secret';
+
+  // Rebuild a valid cancellation token with the same algorithm the service uses.
+  const makeCancelToken = (ap: string, tn: string, extra: Record<string, unknown> = {}) => {
+    const payload = { ap, tn, iat: Math.floor(Date.now() / 1000), ...extra };
+    const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    const sig = crypto.createHmac('sha256', TEST_SECRET).update(body).digest('base64url');
+    return `${body}.${sig}`;
+  };
 
   const mockAvailability = {
     tenant_id: tenantId,
@@ -88,7 +99,11 @@ describe('BookingService', () => {
     };
 
     mockConfig = {
-      get: jest.fn(),
+      get: jest.fn((key: string) =>
+        key === 'cancellation.tokenSecret' || key === 'CANCELLATION_TOKEN_SECRET'
+          ? TEST_SECRET
+          : undefined,
+      ),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -249,6 +264,38 @@ describe('BookingService', () => {
       );
       expect(result.success).toBe(true);
       expect(result.appointment_id).toBe('apt-1');
+      // SEC-09: a cancellation token is issued with the booking.
+      expect(result.cancellation_token).toBeDefined();
+      expect(typeof result.cancellation_token).toBe('string');
+      expect(result.cancellation_token.split('.')).toHaveLength(2);
+      expect(result.cancellation_note).toContain('REQUIRED');
+    });
+
+    it('should issue a cancellation token that verifies on cancel (round trip)', async () => {
+      const dto = {
+        doctor_id: 'd1',
+        scheduled_at: '2026-07-01T10:00:00Z',
+        duration_minutes: 30,
+        reason: 'Checkup',
+        patient_full_name: 'John Doe',
+      };
+
+      // createBooking's conflict-check findFirst must resolve to nothing here.
+      const created = await service.createBooking(tenantId, dto as any);
+      expect(created.cancellation_token).toBeDefined();
+
+      // Now the appointment exists, so cancel can find it.
+      mockPrisma.appointment.findFirst.mockResolvedValue(mockAppointment);
+      mockPrisma.appointment.update.mockResolvedValue({ ...mockAppointment, status: 'CANCELLED' });
+
+      const cancelled = await service.cancelBooking(tenantId, created.appointment_id, {
+        cancel_token: created.cancellation_token,
+      });
+
+      expect(cancelled.success).toBe(true);
+      expect(mockPrisma.appointment.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ status: 'CANCELLED' }) }),
+      );
     });
 
     it('should create a new patient if not found', async () => {
@@ -345,11 +392,14 @@ describe('BookingService', () => {
   });
 
   describe('cancelBooking', () => {
-    it('should cancel a booking', async () => {
+    it('should cancel a booking with a valid cancellation token', async () => {
       mockPrisma.appointment.findFirst.mockResolvedValue(mockAppointment);
       mockPrisma.appointment.update.mockResolvedValue({ ...mockAppointment, status: 'CANCELLED' });
 
-      const result = await service.cancelBooking(tenantId, 'apt-1', 'Patient request');
+      const result = await service.cancelBooking(tenantId, 'apt-1', {
+        cancel_token: makeCancelToken('apt-1', tenantId),
+        reason: 'Patient request',
+      });
 
       expect(mockPrisma.appointment.update).toHaveBeenCalledWith({
         where: { id: 'apt-1' },
@@ -358,11 +408,80 @@ describe('BookingService', () => {
       expect(result.success).toBe(true);
     });
 
+    it('should reject cancellation with a missing token (SEC-09)', async () => {
+      await expect(service.cancelBooking(tenantId, 'apt-1', {})).rejects.toThrow(UnauthorizedException);
+      expect(mockPrisma.appointment.update).not.toHaveBeenCalled();
+    });
+
+    it('should reject cancellation with no body at all', async () => {
+      await expect(service.cancelBooking(tenantId, 'apt-1')).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should reject a tampered token (payload swapped, old signature kept)', async () => {
+      const token = makeCancelToken('apt-1', tenantId);
+      const [, sig] = token.split('.');
+      const tamperedBody = Buffer.from(
+        JSON.stringify({ ap: 'apt-2', tn: tenantId, iat: Math.floor(Date.now() / 1000) }),
+        'utf8',
+      ).toString('base64url');
+
+      await expect(
+        service.cancelBooking(tenantId, 'apt-1', { cancel_token: `${tamperedBody}.${sig}` }),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(mockPrisma.appointment.update).not.toHaveBeenCalled();
+    });
+
+    it('should reject a token signed with a different secret', async () => {
+      const body = Buffer.from(
+        JSON.stringify({ ap: 'apt-1', tn: tenantId, iat: Math.floor(Date.now() / 1000) }),
+        'utf8',
+      ).toString('base64url');
+      const sig = crypto.createHmac('sha256', 'wrong-secret').update(body).digest('base64url');
+
+      await expect(
+        service.cancelBooking(tenantId, 'apt-1', { cancel_token: `${body}.${sig}` }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should reject a cross-tenant token', async () => {
+      await expect(
+        service.cancelBooking(tenantId, 'apt-1', {
+          cancel_token: makeCancelToken('apt-1', 'tenant-2'),
+        }),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(mockPrisma.appointment.update).not.toHaveBeenCalled();
+    });
+
+    it('should reject a token issued for a different appointment', async () => {
+      await expect(
+        service.cancelBooking(tenantId, 'apt-1', {
+          cancel_token: makeCancelToken('apt-999', tenantId),
+        }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should reject an expired token', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      await expect(
+        service.cancelBooking(tenantId, 'apt-1', {
+          cancel_token: makeCancelToken('apt-1', tenantId, { iat: now - 7200, exp: now - 3600 }),
+        }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should reject a malformed token', async () => {
+      await expect(
+        service.cancelBooking(tenantId, 'apt-1', { cancel_token: 'not-a-token' }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
     it('should throw NotFoundException if appointment not found', async () => {
       mockPrisma.appointment.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.cancelBooking(tenantId, 'nonexistent', 'reason'),
+        service.cancelBooking(tenantId, 'nonexistent', {
+          cancel_token: makeCancelToken('nonexistent', tenantId),
+        }),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -373,7 +492,9 @@ describe('BookingService', () => {
       });
 
       await expect(
-        service.cancelBooking(tenantId, 'apt-1', 'reason'),
+        service.cancelBooking(tenantId, 'apt-1', {
+          cancel_token: makeCancelToken('apt-1', tenantId),
+        }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -384,7 +505,9 @@ describe('BookingService', () => {
       });
 
       await expect(
-        service.cancelBooking(tenantId, 'apt-1', 'reason'),
+        service.cancelBooking(tenantId, 'apt-1', {
+          cancel_token: makeCancelToken('apt-1', tenantId),
+        }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -392,7 +515,9 @@ describe('BookingService', () => {
       mockPrisma.appointment.findFirst.mockResolvedValue(mockAppointment);
       mockPrisma.appointment.update.mockResolvedValue({ ...mockAppointment, status: 'CANCELLED' });
 
-      await service.cancelBooking(tenantId, 'apt-1', undefined);
+      await service.cancelBooking(tenantId, 'apt-1', {
+        cancel_token: makeCancelToken('apt-1', tenantId),
+      });
 
       expect(mockPrisma.appointment.update).toHaveBeenCalledWith({
         where: { id: 'apt-1' },
