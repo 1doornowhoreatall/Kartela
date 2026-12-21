@@ -408,3 +408,13 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **Integration verification (lead):** backend build clean; **833/833 unit tests** (64 suites); fresh-DB **22-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; odontogram_history RLS enabled+forced; e2e-gate.yml YAML-validated.
 
 **Carried forward to cycle 15:** broader FHIR write support (Condition/AllergyIntolerance — lead to implement directly given repeated agent stalls, then PUT/DELETE/versioning + OperationOutcome); CSP localhost:4000 flexibility; human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); confirm the e2e-gate's first CI run via workflow_dispatch.
+
+---
+
+## 21. PHASE 0 COMPLETE → PHASE 1 (production launch) — 2026-12-21
+
+**Phase 0 (audit + remediation, cycles 1–14) is CODE-COMPLETE.** Final verified state: backend **833/833** unit tests (64 suites); frontend build + **i18n --strict** parity clean; fresh-DB **22-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; FHIR R4 (12 read resources + Observation write); clinical workflows complete (duplicate→merge API+UI, medication dispensing+history, odontogram chart+history+UI, SOAP sign+amendment, lab validation, booking); perf baseline + k6 release gate (local + CI); E2E journeys (local + CI).
+
+**The next phase is Phase 1: production launch.** A full launch-readiness assessment is in **`docs/PHASE1_LAUNCH_READINESS.md`** — it maps every release criterion to its state (5 ready, 2 tooling-ready-but-run-gated, 1 gated) and gives an ordered launch checklist. **Nothing blocks on code;** the launch critical path is gated on: (1) make the repo **private** (public + Redis password in history), (2) **credential rotation**, (3) **staged RLS rollout**, (4) **restore drill** against a prod backup, (5) **offsite encrypted backups**, (6) **monitoring live**, (7) **Albanian medical-terminology human review**. Order matters: do not activate RLS before credential rotation.
+
+Incremental, non-launch-blocking code items remain tracked above (broader FHIR writes, CSP flexibility, e2e-gate first CI run).
