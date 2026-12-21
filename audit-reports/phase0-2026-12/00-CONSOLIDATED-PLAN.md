@@ -364,3 +364,19 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **Integration verification (lead):** backend build clean; **824/824 unit tests** (64 suites); frontend build clean; **i18n --strict parity clean**; fresh-DB **22-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; odontogram_entries RLS enabled+forced.
 
 **Carried forward to cycle 12:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); odontogram tooth-chart UI (frontend — constants exported for it); broader FHIR write support (Observation-grade model + per-resource create mappers + PUT/DELETE/versioning + OperationOutcome errors); release-gate CI integration (k6 gate in CI); append-only odontogram history (if needed).
+
+---
+
+## 18. Cycle 12 Status (2026-12-21, twelfth swarm — all 3 agents completed; E2E ran long but delivered all journeys live)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Odontogram tooth-chart UI | odontogram-ui-agent | Done — 52-tooth FDI chart (color-coded, neutral-unrecorded) in DoctorWorkspace + patient detail + portal; click-to-record modal (DOCTOR/CLINIC_OWNER), PATIENT read-only; full sq+en i18n; frontend build + i18n --strict green |
+| k6 release-gate CI | k6-ci-agent | Done — .github/workflows/perf-gate.yml (push-to-main + weekly + manual), service containers, pinned k6 2.4.0, rate-limit raises, fails on breach (no masking); documented |
+| E2E core clinical journeys | e2e-journeys-agent | Done — AUTH/PATIENT/BOOKING/SOAP-sign/INVOICE all PASS LIVE (7 passed, 0 failed, 0 skipped); reusable harness (API-login -> HttpOnly-cookie storageState, role/label selectors); scripts/e2e-local-stack.ps1 + npm run test:e2e:local |
+
+**Integration verification (lead):** frontend build clean; i18n --strict parity clean; E2E 7/7 live; backend untouched this cycle.
+
+**App issues surfaced by the E2E run (tracked, NOT fixed this cycle):** (1) GET /patients?search= -> 400 'property search should not exist' — whole-object @Query() binding vs @Query('search'); the patients-list search box is broken for users — HIGH-priority user-facing bug; (2) frontend/src/middleware.ts CSP hardcodes connect-src localhost:4000 (local backend must run on :4000); (3) no UI for POST /emr/soap/:id/sign (E2E signs via API); (4) booking gated by doctor weekly availability (E2E seeds a schedule).
+
+**Carried forward to cycle 13:** FIX the patients-list ?search= 400 bug (user-facing); human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); SOAP-sign UI; broader FHIR write support; append-only odontogram history; CSP localhost:4000 flexibility; consider wiring the E2E journeys into CI (currently local-only).

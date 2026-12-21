@@ -1,6 +1,6 @@
 # Kartela.al — Performance Baseline (Phase 0, cycle 6)
 
-**Date:** 2026-12-21 (cycles 6–8) · **Scope:** baseline tooling + first real measured baseline · **Status:** ✅ **baseline captured** — the rate-limit blocker is resolved (limits are now env-configurable; the perf runner raises them for the throwaway stack only) · ✅ **release-gate thresholds wired** (k6 run fails on regression — see "Release gate" below). Production defaults are unchanged (30 reads / 5 writes per minute).
+**Date:** 2026-12-21 (cycles 6–8) · **Scope:** baseline tooling + first real measured baseline · **Status:** ✅ **baseline captured** — the rate-limit blocker is resolved (limits are now env-configurable; the perf runner raises them for the throwaway stack only) · ✅ **release-gate thresholds wired** (k6 run fails on regression — see "Release gate" below) · ✅ **CI perf gate wired** (`.github/workflows/perf-gate.yml` — see "CI performance gate" below). Production defaults are unchanged (30 reads / 5 writes per minute).
 
 This addresses the Phase 0 finding that the platform had **no performance testing**. The tooling is in place, verified, and has now produced real per-endpoint numbers (below).
 
@@ -97,6 +97,9 @@ remain the first-class per-endpoint breakdown (summary on stdout +
   (`winget install -e --id GrafanaLabs.k6`).
 - **Direct k6 runs:** `k6 run tests/perf/baseline.js` exits non-zero on any
   breached threshold; k6's summary marks each breached threshold `FAIL`.
+- **CI (`.github/workflows/perf-gate.yml`):** the k6 step has no
+  `continue-on-error`, so the same non-zero exit turns the workflow run red
+  (see "CI performance gate" below).
 
 ### Re-baselining when the numbers legitimately shift
 
@@ -112,8 +115,70 @@ remain the first-class per-endpoint breakdown (summary on stdout +
 ### Tooling fixes needed to get here (cycle 8)
 
 - **k6 v2 cookie shape:** k6 ≥ 2.x returns `res.cookies.<name>` as an **array of cookie objects**, not a string. The old extraction produced a truthy non-string token → every authenticated request sent `Bearer [object Object]` → 885× **401**. `baseline.js` now handles string/array/object shapes.
-- **Missing `plans` rows:** `SubscriptionGuard` 403s any `@RequireFeature` route (e.g. `/billing/*`) when the tenant's plan row doesn't exist, and the demo seed creates none → `/billing/invoices` was unreachable (403 "Subscription plan not found") regardless of rate limits. `perf-baseline.sh` now upserts a demo **PRO** plan (all features enabled) into the throwaway DB. Worth deciding separately whether the product seed should create plan rows too.
+- **Missing `plans` rows:** `SubscriptionGuard` 403s any `@RequireFeature` route (e.g. `/billing/*`) when the tenant's plan row doesn't exist, and the demo seed creates none → `/billing/invoices` was unreachable (403 "Subscription plan not found") regardless of rate limits. `perf-baseline.sh` now upserts a demo **PRO** plan (all features enabled) into the throwaway DB. Worth deciding separately whether the product seed should create plan rows too. *(Superseded in cycle 9: `backend/scripts/seed-demo-accounts.ts` now seeds the full plan catalog — FREE/BASIC/PRO/PREMIUM/ENTERPRISE, all features enabled — so `npm run seed` alone is sufficient; the CI perf gate relies on the seed, and the runner-side upsert remains as an idempotent belt-and-braces.)*
 - **k6 install:** `winget install -e --id GrafanaLabs.k6` (note: the id is `GrafanaLabs.k6`, not `Grafana.k6`). v2.4.0 installed at `C:\Program Files\k6\k6.exe`.
+
+## CI performance gate (GitHub Actions)
+
+The k6 baseline is wired into CI as a **separate workflow** —
+`.github/workflows/perf-gate.yml` — so it never slows down or blocks PR CI
+(`ci-cd.yml`), which stays the fast gate for every pull request.
+
+### Trigger choice
+
+Perf runs are heavy (full dependency install + backend build + seed + a 30s
+load run ≈ 8–15 min of runner time), so they deliberately do **not** run on
+every PR. The workflow triggers on:
+
+| Trigger | When | Why |
+|---------|------|-----|
+| `push` to `main` | every merge to the release branch | catches latency regressions that landed on main |
+| `workflow_dispatch` | manual, from the Actions tab | run the gate on demand / verify a re-baseline on any branch |
+| `schedule` — `0 3 * * 0` (Sundays 03:00 UTC) | weekly | catches drift on a quiet branch; GitHub only runs scheduled workflows from the default branch |
+
+### What the job does
+
+1. Starts **service containers** `postgres:16-alpine` + `redis:7-alpine`
+   (same health-checked configuration as the CI backend job) — no
+   docker-in-docker.
+2. Installs root deps (prisma CLI) and backend deps (`npm ci`, npm-cached),
+   generates the Prisma client, applies migrations
+   (`npx prisma migrate deploy --schema=prisma/schema.prisma`) and seeds demo
+   data (`npm run seed --prefix backend`). The seed creates the **PRO plan
+   row**, so SubscriptionGuard-gated paths (`/billing/*`) don't 403.
+3. Builds and starts the backend (`node backend/dist/main.js`, port 4000)
+   with the **rate limits raised** via `RATE_LIMIT_READS_PER_MIN` /
+   `RATE_LIMIT_WRITES_PER_MIN` / `RATE_LIMIT_GENERAL_MAX` /
+   `RATE_LIMIT_AUTH_MAX` job env vars — the same overrides
+   `scripts/perf-baseline.sh` applies locally. They affect only this job's
+   backend process; production defaults are unchanged.
+4. Installs **k6 v2.4.0** (pinned via the `K6_VERSION` env var) by extracting
+   the official `grafana/k6` release tarball for `linux-amd64`.
+5. Runs the gate: `BASE_URL=http://localhost:4000/api/v1 k6 run
+   tests/perf/baseline.js`.
+
+### How a breach fails
+
+k6 exits **non-zero** when any threshold in `tests/perf/baseline.js` is
+breached (or the run errors). The step propagates that exit code — there is
+no `continue-on-error` and no `|| true` — so the job (and the workflow run)
+fails. On failure the job also tails the backend log for diagnostics; the
+per-endpoint metrics (`tests/perf/results.json`, written by the script's
+`handleSummary`) are uploaded as the `perf-gate-results` artifact on every
+run, pass or fail.
+
+### Running it manually / re-baselining in CI
+
+- **Manual run:** Actions tab → *Kartela Perf Gate (k6)* → **Run workflow**
+  (`workflow_dispatch` works on any branch, including a PR branch).
+- **Re-baselining:** same rule as locally — record the new numbers in this
+document and update the thresholds in `tests/perf/baseline.js` in the **same
+commit** (~30% margin rule), then verify with a manual dispatch run before
+merging to main. The CI gate measures on GitHub-hosted runners, which are
+slower than the dev-machine baseline host: if a gate fails only in CI, first
+check whether the breach is real (compare against the CI artifact numbers)
+before relaxing a threshold — a legitimate platform shift needs a documented
+re-baseline, not a silent threshold bump.
 
 ## What was verified (tooling + auth path)
 
@@ -154,6 +219,7 @@ Note: when pointing at a stack with DEFAULT rate limits, sustained runs will be 
 - `tests/perf/baseline.js` — k6 scenario: login (setup) + health/ready, patients, appointments, invoices; per-endpoint `Trend`/`Counter` metrics (first-class per-endpoint breakdown); `endpoint` request tag + tag-keyed k6 thresholds = the **release gate** (see "Release gate"); writes `tests/perf/results.json` + a per-endpoint summary.
 - `tests/perf/smoke-load.mjs` — Node-built-in-fetch concurrency loader (no k6 required); health + authenticated paths; per-path p50/p95/**p99** over 2xx samples (k6 2.4 summary lacks p99).
 - `scripts/perf-baseline.sh` — orchestrates the throwaway stack + runner; raises all rate limits for the perf stack only.
+- `.github/workflows/perf-gate.yml` — CI release gate: service-container PG+Redis, migrated/seeded/built backend with raised rate limits, k6 v2.4.0 against `tests/perf/baseline.js`; threshold breach fails the run (see "CI performance gate").
 
 ## Observations & follow-ups
 - The health/readiness endpoint is fast (p50 ≈ 6 ms under k6 load) — expected, it is a `SELECT 1`-style probe.

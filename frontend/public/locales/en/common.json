@@ -1854,5 +1854,50 @@
     "inquiry_partnership": "Partnership",
     "inquiry_pricing": "Pricing Information",
     "inquiry_support": "Technical Support"
+  },
+  "odontogram": {
+    "tab": "Dental",
+    "title": "Odontogram — Tooth Chart",
+    "my_chart": "My Dental Chart",
+    "description": "FDI notation, 52 teeth. Click a tooth to record or update its condition.",
+    "readonly_notice": "Read-only view — tooth conditions can only be recorded by a doctor or the clinic owner.",
+    "load_failed": "Failed to load the dental chart",
+    "summary": "{{recorded}} of {{total}} teeth recorded",
+    "permanent_dentition": "Permanent dentition",
+    "primary_dentition": "Primary (baby) teeth",
+    "upper_arch": "Upper",
+    "lower_arch": "Lower",
+    "side_r": "R",
+    "side_l": "L",
+    "legend": "Legend",
+    "conditions": {
+      "HEALTHY": "Healthy",
+      "CARIES": "Caries",
+      "FILLED": "Filled",
+      "ROOT_CANAL": "Root canal",
+      "CROWN": "Crown",
+      "MISSING": "Missing",
+      "EXTRACTED": "Extracted",
+      "IMPLANT": "Implant"
+    },
+    "procedures": {
+      "NONE": "None",
+      "FILLING": "Filling",
+      "EXTRACTION": "Extraction",
+      "ROOT_CANAL": "Root canal",
+      "CROWN": "Crown",
+      "IMPLANT": "Implant"
+    },
+    "tooth_title": "Tooth {{number}}",
+    "current_state": "Current state",
+    "last_recorded": "Last recorded {{date}}",
+    "condition_label": "Condition",
+    "select_condition": "Select a condition…",
+    "procedure_label": "Procedure (optional)",
+    "notes_label": "Notes (optional)",
+    "notes_placeholder": "Clinical notes for this tooth",
+    "saved": "Tooth record saved",
+    "save_failed": "Failed to save the tooth record",
+    "click_hint": "Click any tooth to record its condition."
   }
 }

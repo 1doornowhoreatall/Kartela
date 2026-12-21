@@ -22,6 +22,7 @@
     "ci:frontend": "npm ci --prefix frontend && npm run build --prefix frontend",
     "test:e2e": "playwright test",
     "test:e2e:live": "PLAYWRIGHT_BASE_URL=https://kartela.al PLAYWRIGHT_API_URL=https://api.kartela.al/api/v1 playwright test",
+    "test:e2e:local": "node tests/e2e/run-local.mjs",
     "ci:backend:test": "npm ci --prefix backend && ln -sfn backend/node_modules node_modules && npm run prisma:generate --prefix backend && npm test --prefix backend -- --runInBand --passWithNoTests"
   },
   "keywords": [],

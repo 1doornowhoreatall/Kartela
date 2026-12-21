@@ -1854,5 +1854,50 @@
     "inquiry_partnership": "Partneritet",
     "inquiry_pricing": "Informacion mbi çmimet",
     "inquiry_support": "Mbështetje teknike"
+  },
+  "odontogram": {
+    "tab": "Dentare",
+    "title": "Odontogram — Grafiku i Dhëmbëve",
+    "my_chart": "Grafiku Im Dentar",
+    "description": "Notacioni FDI, 52 dhëmbë. Klikoni mbi një dhëmb për ta regjistruar ose përditësuar gjendjen e tij.",
+    "readonly_notice": "Pamje vetëm për lexim — gjendjen e dhëmbëve mund t'i regjistrojnë vetëm mjeku ose pronari i klinikës.",
+    "load_failed": "Dështoi ngarkimi i grafikut dentar",
+    "summary": "{{recorded}} nga {{total}} dhëmbë të regjistruar",
+    "permanent_dentition": "Dhëmbët e përhershëm",
+    "primary_dentition": "Dhëmbët e përkohshëm (qumesorë)",
+    "upper_arch": "Sipërme",
+    "lower_arch": "Poshtme",
+    "side_r": "R",
+    "side_l": "L",
+    "legend": "Legjenda",
+    "conditions": {
+      "HEALTHY": "I shëndetshëm",
+      "CARIES": "Kari",
+      "FILLED": "I mbushur",
+      "ROOT_CANAL": "Kanal rrënjor",
+      "CROWN": "Kurorë",
+      "MISSING": "Mungon",
+      "EXTRACTED": "I extraktuar",
+      "IMPLANT": "Implant"
+    },
+    "procedures": {
+      "NONE": "Asnjë",
+      "FILLING": "Mbushje",
+      "EXTRACTION": "Ekstraksion",
+      "ROOT_CANAL": "Trajtim kanali rrënjor",
+      "CROWN": "Kurorë",
+      "IMPLANT": "Implant"
+    },
+    "tooth_title": "Dhëshi {{number}}",
+    "current_state": "Gjendja aktuale",
+    "last_recorded": "Rregjistruar së fundmi {{date}}",
+    "condition_label": "Gjendja",
+    "select_condition": "Zgjidhni një gjendje…",
+    "procedure_label": "Procedura (opsionale)",
+    "notes_label": "Shënime (opsionale)",
+    "notes_placeholder": "Shënime klinike për këtë dhëmb",
+    "saved": "Regjistrimi i dhëshit u ruajt",
+    "save_failed": "Dështoi ruajtja e regjistrimit të dhëshit",
+    "click_hint": "Klikoni mbi çdo dhëmb për t'i regjistruar gjendjen."
   }
 }

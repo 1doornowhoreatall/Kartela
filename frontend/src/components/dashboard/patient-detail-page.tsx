@@ -7,6 +7,7 @@ import { useSessionStore } from '@/store/use-session-store';
 import DoctorWorkspace from '@/components/dashboard/doctor-workspace';
 import apiClient from '@/lib/api-client';
 import { VitalsTrendChart } from '@/components/dashboard/vitals-trend-chart';
+import OdontogramChart from '@/components/dashboard/odontogram-chart';
 import { Heart, Thermometer, Activity, FileText, ArrowLeft, Plus, Loader2, AlertTriangle, Upload, Trash2, Download, File, Calendar, Pill, Receipt, Clock, Edit3, ShieldAlert, Stethoscope, History, FileDown } from 'lucide-react';
 import Breadcrumbs from '@/components/ui/breadcrumbs';
 import Modal from '@/components/ui/modal';
@@ -233,6 +234,13 @@ export default function PatientDetailPage({ params: paramsPromise }: { params: P
  activeMedicationCount={activeMedicationCount}
  onSaved={fetchPatient}
  />
+
+ {/* Odontogram — read-only on this surface; clinical roles record teeth in the workspace. */}
+ {(user?.role === 'NURSE' || user?.role === 'PATIENT') && (
+ <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 shadow-sm overflow-hidden">
+ <OdontogramChart patientId={params.id} canEdit={false} />
+ </div>
+ )}
 
  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
  {/* Vitals chart */}

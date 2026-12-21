@@ -1,0 +1,148 @@
+# Kartela.al — k6 PERFORMANCE RELEASE GATE (separate from the PR CI pipeline).
+#
+# Runs tests/perf/baseline.js against a throwaway stack (service-container
+# Postgres 16 + Redis 7, locally built+started backend) and FAILS the job when
+# any k6 threshold is breached (k6 exits non-zero; no continue-on-error).
+#
+# Trigger choice (perf gates are heavy — NOT on every PR):
+#   - push to main            -> gate every merge to the release branch
+#   - workflow_dispatch       -> manual run / re-baseline verification
+#   - schedule (weekly)       -> catches drift on a quiet branch too
+#     (GitHub only runs scheduled workflows from the default branch)
+#
+# Rate limits are raised for THIS job only via RATE_LIMIT_* env vars — the
+# same overrides scripts/perf-baseline.sh applies locally. Production and the
+# regular CI jobs are unaffected (code defaults: 30 reads / 5 writes per min).
+# The demo seed (backend/scripts/seed-demo-accounts.ts) creates the PRO plan
+# row, so SubscriptionGuard-gated paths (/billing/*) do not 403.
+#
+# Docs: docs/PERFORMANCE_BASELINE.md, section "CI performance gate".
+name: Kartela Perf Gate (k6)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 0'  # weekly, Sunday 03:00 UTC (default branch only)
+
+concurrency:
+  group: perf-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  perf-gate:
+    name: k6 performance release gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kartela
+          POSTGRES_PASSWORD: kartela_ci
+          POSTGRES_DB: kartela_emr
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U kartela -d kartela_emr"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://kartela:kartela_ci@localhost:5432/kartela_emr?schema=public
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ''
+      PORT: 4000
+      JWT_SECRET: perf-gate-jwt-secret-change-me
+      REFRESH_JWT_SECRET: perf-gate-refresh-secret-change-me
+      ADMIN_JWT_SECRET: perf-gate-admin-secret-change-me
+      PRESCRIPTION_SIGNING_KEY: perf-gate-prescription-signing-key
+      MFA_ENCRYPTION_KEY: perf-gate-mfa-encryption-key-32bytes-long
+      FRONTEND_ORIGIN: http://localhost:3000
+      GOOGLE_CLIENT_ID: ci-google-client-id
+      # --- Perf-only rate-limit overrides (mirror scripts/perf-baseline.sh).
+      # Raise ALL limits so the run measures endpoint latency instead of 429
+      # rejections. These apply to THIS job's backend process only; code
+      # defaults (30 reads / 5 writes per min) are unchanged everywhere else.
+      RATE_LIMIT_READS_PER_MIN: 100000
+      RATE_LIMIT_WRITES_PER_MIN: 100000
+      RATE_LIMIT_GENERAL_MAX: 100000
+      RATE_LIMIT_AUTH_MAX: 1000
+      # k6 runner version (tests/perf/baseline.js was baselined on 2.4.0).
+      K6_VERSION: '2.4.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+      - name: Install root dependencies (prisma CLI)
+        run: npm ci
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+      - name: Generate Prisma client
+        run: npm run prisma:generate --prefix backend
+      - name: Apply migrations
+        # Same invocation as scripts/perf-baseline.sh; prisma.config.ts picks
+        # up DATABASE_URL from the job env.
+        run: npx prisma migrate deploy --schema=prisma/schema.prisma
+      - name: Seed demo data
+        # Creates demo users (clinic_owner@kartela.al), the PRO plan row
+        # (SubscriptionGuard needs it for /billing/*), and synthetic clinical
+        # data (patients / appointments / invoices). Idempotent upserts.
+        run: npm run seed --prefix backend
+      - name: Build backend
+        run: npm run build --prefix backend
+      - name: Start backend
+        run: |
+          nohup node backend/dist/main.js > /tmp/backend.log 2>&1 &
+          echo $! > /tmp/backend.pid
+          READY=0
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:4000/api/v1/health/ready >/dev/null 2>&1; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$READY" != "1" ]; then
+            echo "backend did not become ready on :4000"
+            tail -n 80 /tmp/backend.log || true
+            exit 1
+          fi
+          echo "Backend ready."
+      - name: Install k6
+        run: |
+          curl -fsSL -o /tmp/k6.tar.gz \
+            "https://github.com/grafana/k6/releases/download/v${K6_VERSION}/k6-v${K6_VERSION}-linux-amd64.tar.gz"
+          tar -xzf /tmp/k6.tar.gz -C /tmp
+          sudo install -m 0755 "/tmp/k6-v${K6_VERSION}-linux-amd64/k6" /usr/local/bin/k6
+          k6 version
+      - name: Run k6 baseline (RELEASE GATE)
+        # A breached threshold makes k6 exit non-zero and fails this job.
+        # Do NOT add continue-on-error or '|| true' here.
+        run: BASE_URL="http://localhost:4000/api/v1" k6 run tests/perf/baseline.js
+      - name: Backend log (diagnostics on failure)
+        if: failure()
+        run: tail -n 120 /tmp/backend.log || true
+      - name: Upload perf results
+        # handleSummary in baseline.js writes tests/perf/results.json.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-gate-results
+          path: tests/perf/results.json
+          if-no-files-found: warn

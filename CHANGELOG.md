@@ -3,6 +3,20 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 12)
+
+### Clinical / UX
+- **Dentistry odontogram UI:** the tooth-chart frontend completing the odontogram feature (backend landed cycle 11). A 52-tooth FDI chart (upper + lower arches, color-coded by condition with a legend; unrecorded teeth render neutral, never assumed healthy) integrated into the DoctorWorkspace, the patient detail view, and the patient portal. Clicking a tooth (DOCTOR/CLINIC_OWNER) opens a modal to set condition/procedure/notes via `PUT /emr/odontogram/:patientId/:toothNumber`; PATIENT views their own chart read-only. Full sq+en i18n (strict parity).
+
+### Performance / CI
+- **k6 performance release gate in CI:** new `.github/workflows/perf-gate.yml` (separate from PR CI) runs the k6 threshold gate on push to `main`, weekly (Sun 03:00 UTC), and via `workflow_dispatch`. It stands up Postgres+Redis service containers, migrates + seeds (the cycle-9 plan seed prevents billing 403s), builds + starts the backend, installs pinned k6 2.4.0, raises the rate limits for the run, and **fails the job on any threshold breach** (no gate masking). Documented in `docs/PERFORMANCE_BASELINE.md` with re-baselining guidance.
+
+### Testing
+- **End-to-end core clinical journeys (Playwright):** automated the core journeys against a live local stack — **AUTH (API + UI login), PATIENT (create→list→open), BOOKING (book→calendar), SOAP (create→sign→immutability 409), INVOICE (build→fiscalize→PAID)**. A reusable harness (`tests/e2e/`: API-login → HttpOnly-cookie storageState reused by pages and API contexts, role/label selectors only — no test ids) with `scripts/e2e-local-stack.ps1` to bring the stack up/tear down and `npm run test:e2e:local` to run. **All 5 journeys pass live (7 passed, 0 failed, 0 skipped).** Public smoke specs unchanged.
+
+### Verification (cycle 12)
+- Frontend build clean; **i18n --strict parity clean**; E2E **7/7 live**; backend untouched this cycle. The E2E run also surfaced four pre-existing app issues (tracked for follow-up, not fixed here): patients-list `?search=` returns 400, the CSP hardcodes `connect-src localhost:4000`, there is no UI for SOAP signing, and booking is gated by doctor availability.
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 11)
 
 ### Clinical / UX

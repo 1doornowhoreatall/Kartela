@@ -5,9 +5,10 @@ import { useTranslation } from 'react-i18next';
 import apiClient from '@/lib/api-client';
 import InlineSoapEditor from './inline-soap-editor';
 import PatientTimeline from './patient-timeline';
+import OdontogramChart from './odontogram-chart';
 
 import {
-  Stethoscope, FileText, Pill, FlaskConical, File,
+  Stethoscope, FileText, Pill, FlaskConical, File, Smile,
   Loader2, Calendar, User, Heart, Activity, AlertTriangle,
   Download, ChevronDown, ChevronUp, Clock
 } from 'lucide-react';
@@ -24,11 +25,12 @@ const formatDate = (d?: string) => {
   return new Date(d).toLocaleDateString('sq-AL', { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
-type TabKey = 'visit' | 'history' | 'prescriptions' | 'labs' | 'documents';
+type TabKey = 'visit' | 'history' | 'dental' | 'prescriptions' | 'labs' | 'documents';
 
-const TABS: { key: TabKey; label: string; icon: React.ElementType }[] = [
+const TABS: { key: TabKey; label?: string; labelKey?: string; icon: React.ElementType }[] = [
   { key: 'visit', label: 'Vizita', icon: Stethoscope },
   { key: 'history', label: 'Historiku', icon: Clock },
+  { key: 'dental', labelKey: 'odontogram.tab', icon: Smile },
   { key: 'prescriptions', label: 'Recetat', icon: Pill },
   { key: 'labs', label: 'Laboratori', icon: FlaskConical },
   { key: 'documents', label: 'Dokumentet', icon: File },
@@ -147,7 +149,7 @@ export default function DoctorWorkspace({ patientId, originalPatient, originalTi
               }`}
             >
               <Icon className="w-4 h-4" />
-              {tab.label}
+              {tab.labelKey ? t(tab.labelKey) : tab.label}
             </button>
           );
         })}
@@ -166,6 +168,10 @@ export default function DoctorWorkspace({ patientId, originalPatient, originalTi
               loadHistory();
             }} />
           </div>
+        )}
+
+        {activeTab === 'dental' && (
+          <OdontogramChart patientId={patientId} canEdit />
         )}
 
         {activeTab === 'history' && (
