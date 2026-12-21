@@ -15,6 +15,7 @@ describe('EmrService', () => {
   const patientId = 'patient-uuid-1';
   const soapNoteId = 'soap-uuid-1';
   const appointmentId = 'appt-uuid-1';
+  const templateId = 'template-uuid-1';
 
   const mockSoapNote = {
     id: soapNoteId,
@@ -32,6 +33,9 @@ describe('EmrService', () => {
     signed_at: null,
     amendment_reason: null,
     superseded_by: null,
+    template_id: null,
+    template_version: null,
+    template_data: null,
     created_at: new Date(),
     diagnoses: [
       { id: 'diag-1', icd10_code: 'I10', description: 'Essential hypertension', severity: null, status: 'ACTIVE' },
@@ -69,6 +73,9 @@ describe('EmrService', () => {
           create: jest.fn(),
         },
         patient: {
+          findFirst: jest.fn(),
+        },
+        clinicalTemplate: {
           findFirst: jest.fn(),
         },
       },
@@ -167,6 +174,167 @@ describe('EmrService', () => {
     });
   });
 
+  describe('createSoap with clinical template linkage', () => {
+    const baseDto = {
+      patient_id: patientId,
+      appointment_id: appointmentId,
+      subjective: 'Headache for 3 days',
+      objective: 'BP 150/90',
+      assessment: 'Hypertension',
+      plan: 'Start medication',
+    };
+    const templateData = { chief_complaint: 'Headache x3 days', pain_score: 7, follow_up_needed: true };
+
+    it('should store template_id, snapshotted version and template_data when provided', async () => {
+      mockPrisma.client.patient.findFirst.mockResolvedValue({ id: patientId });
+      mockPrisma.client.appointment.findFirst.mockResolvedValue({ id: appointmentId });
+      mockPrisma.client.clinicalTemplate.findFirst.mockResolvedValue({ id: templateId, version: 3 });
+      mockPrisma.client.sOAPNote.create.mockResolvedValue({
+        ...mockSoapNote,
+        template_id: templateId,
+        template_version: 3,
+        template_data: templateData,
+      });
+
+      const result = await service.createSoap(tenantId, doctorId, {
+        ...baseDto,
+        template_id: templateId,
+        template_data: templateData,
+      });
+
+      // The template must exist in the tenant; the version is snapshotted from it.
+      expect(mockPrisma.client.clinicalTemplate.findFirst).toHaveBeenCalledWith({
+        where: { id: templateId, tenant_id: tenantId },
+        select: { id: true, version: true },
+      });
+      const createCall = mockPrisma.client.sOAPNote.create.mock.calls[0][0];
+      expect(createCall.data.template_id).toBe(templateId);
+      expect(createCall.data.template_version).toBe(3);
+      expect(createCall.data.template_data).toEqual(templateData);
+      // GET shape: the created note response carries the linkage fields.
+      expect(result.template_id).toBe(templateId);
+      expect(result.template_version).toBe(3);
+      expect(result.template_data).toEqual(templateData);
+    });
+
+    it('should store template_version AS GIVEN when the caller pins a version', async () => {
+      mockPrisma.client.patient.findFirst.mockResolvedValue({ id: patientId });
+      mockPrisma.client.appointment.findFirst.mockResolvedValue({ id: appointmentId });
+      mockPrisma.client.clinicalTemplate.findFirst.mockResolvedValue({ id: templateId, version: 9 });
+      mockPrisma.client.sOAPNote.create.mockResolvedValue(mockSoapNote);
+
+      await service.createSoap(tenantId, doctorId, {
+        ...baseDto,
+        template_id: templateId,
+        template_version: 2,
+      });
+
+      const createCall = mockPrisma.client.sOAPNote.create.mock.calls[0][0];
+      expect(createCall.data.template_version).toBe(2);
+    });
+
+    it('should throw NotFoundException when template_id does not exist in the tenant', async () => {
+      mockPrisma.client.patient.findFirst.mockResolvedValue({ id: patientId });
+      mockPrisma.client.appointment.findFirst.mockResolvedValue({ id: appointmentId });
+      mockPrisma.client.clinicalTemplate.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.createSoap(tenantId, doctorId, { ...baseDto, template_id: templateId }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.client.sOAPNote.create).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when template_data is not a JSON object', async () => {
+      mockPrisma.client.patient.findFirst.mockResolvedValue({ id: patientId });
+      mockPrisma.client.appointment.findFirst.mockResolvedValue({ id: appointmentId });
+
+      for (const malformed of [['chief_complaint'], 'just-text', 42, true]) {
+        await expect(
+          service.createSoap(tenantId, doctorId, {
+            ...baseDto,
+            template_id: templateId,
+            template_data: malformed,
+          } as any),
+        ).rejects.toThrow(BadRequestException);
+      }
+      expect(mockPrisma.client.sOAPNote.create).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when template_version is not an integer', async () => {
+      mockPrisma.client.patient.findFirst.mockResolvedValue({ id: patientId });
+      mockPrisma.client.appointment.findFirst.mockResolvedValue({ id: appointmentId });
+
+      await expect(
+        service.createSoap(tenantId, doctorId, {
+          ...baseDto,
+          template_id: templateId,
+          template_version: 2.5,
+        } as any),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.client.sOAPNote.create).not.toHaveBeenCalled();
+    });
+
+    it('should store null linkage fields and skip the template lookup when nothing is provided', async () => {
+      mockPrisma.client.patient.findFirst.mockResolvedValue({ id: patientId });
+      mockPrisma.client.appointment.findFirst.mockResolvedValue({ id: appointmentId });
+      mockPrisma.client.sOAPNote.create.mockResolvedValue(mockSoapNote);
+
+      await service.createSoap(tenantId, doctorId, baseDto);
+
+      const createCall = mockPrisma.client.sOAPNote.create.mock.calls[0][0];
+      expect(createCall.data.template_id).toBeNull();
+      expect(createCall.data.template_version).toBeNull();
+      expect(createCall.data.template_data).toBeNull();
+      expect(mockPrisma.client.clinicalTemplate.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateSoap with clinical template linkage', () => {
+    it('should re-point the linkage on a DRAFT note, snapshotting the current version', async () => {
+      mockPrisma.client.sOAPNote.findFirst.mockResolvedValue(mockSoapNote);
+      mockPrisma.client.sOAPNote.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.client.clinicalTemplate.findFirst.mockResolvedValue({ id: templateId, version: 4 });
+
+      await service.updateSoap(tenantId, soapNoteId, {
+        template_id: templateId,
+        template_data: { chief_complaint: 'Resolved' },
+      });
+
+      expect(mockPrisma.client.sOAPNote.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: soapNoteId, tenant_id: tenantId },
+          data: expect.objectContaining({
+            template_id: templateId,
+            template_version: 4,
+            template_data: { chief_complaint: 'Resolved' },
+          }),
+        }),
+      );
+    });
+
+    it('should throw NotFoundException when the new template_id is not in the tenant', async () => {
+      mockPrisma.client.sOAPNote.findFirst.mockResolvedValue(mockSoapNote);
+      mockPrisma.client.clinicalTemplate.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.updateSoap(tenantId, soapNoteId, { template_id: 'foreign-template-id' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.client.sOAPNote.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('should leave the template columns untouched when no linkage fields are provided', async () => {
+      mockPrisma.client.sOAPNote.findFirst.mockResolvedValue(mockSoapNote);
+      mockPrisma.client.sOAPNote.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.updateSoap(tenantId, soapNoteId, { plan: 'Updated plan' });
+
+      const call = mockPrisma.client.sOAPNote.updateMany.mock.calls[0][0];
+      expect(call.data).not.toHaveProperty('template_id');
+      expect(call.data).not.toHaveProperty('template_version');
+      expect(call.data).not.toHaveProperty('template_data');
+    });
+  });
+
   describe('findPatientSoapNotes', () => {
     it('should return notes for patient', async () => {
       const notes = [mockSoapNote];
@@ -196,6 +364,49 @@ describe('EmrService', () => {
       mockPrisma.client.sOAPNote.findFirst.mockResolvedValue(null);
 
       await expect(service.findSoapNote(tenantId, 'nonexistent-id')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('SOAP GET paths return the template linkage fields', () => {
+    const linkedNote = {
+      ...mockSoapNote,
+      template_id: templateId,
+      template_version: 3,
+      template_data: { chief_complaint: 'Headache', pain_score: 7, follow_up_needed: true },
+    };
+
+    it('GET /emr/soap/:id should return template_id, template_version and template_data', async () => {
+      mockPrisma.client.sOAPNote.findFirst.mockResolvedValue(linkedNote);
+
+      const result = await service.findSoapNote(tenantId, soapNoteId);
+
+      expect(result.template_id).toBe(templateId);
+      expect(result.template_version).toBe(3);
+      expect(result.template_data).toEqual(linkedNote.template_data);
+      // The query must not restrict scalar fields, so new columns are returned.
+      const call = mockPrisma.client.sOAPNote.findFirst.mock.calls[0][0];
+      expect(call.select).toBeUndefined();
+    });
+
+    it('GET /emr/soap/patient/:patientId should return the template fields in the list', async () => {
+      mockPrisma.client.sOAPNote.findMany.mockResolvedValue([linkedNote]);
+
+      const result = await service.findPatientSoapNotes(tenantId, patientId);
+
+      expect(result).toHaveLength(1);
+      expect(result[0].template_id).toBe(templateId);
+      expect(result[0].template_version).toBe(3);
+      expect(result[0].template_data).toEqual(linkedNote.template_data);
+    });
+
+    it('should pass template fields through as null for unlinked notes', async () => {
+      mockPrisma.client.sOAPNote.findFirst.mockResolvedValue(mockSoapNote);
+
+      const result = await service.findSoapNote(tenantId, soapNoteId);
+
+      expect(result.template_id).toBeNull();
+      expect(result.template_version).toBeNull();
+      expect(result.template_data).toBeNull();
     });
   });
 

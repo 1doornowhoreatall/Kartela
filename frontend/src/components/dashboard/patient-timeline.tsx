@@ -7,6 +7,7 @@ import {
   FileText, Filter, Search, FileDown
 } from 'lucide-react';
 import SoapSignControls from './soap-sign-controls';
+import SoapTemplateSummary from './soap-template-summary';
 
 interface PatientTimelineProps {
   soapHistory: any[];
@@ -299,6 +300,15 @@ export default function PatientTimeline({ soapHistory, loading, expandedSoap, se
                         </div>
                       )}
                     </div>
+
+                    {/* Clinical template linkage (read-only) */}
+                    {(note.template_id || note.template_data) && (
+                      <SoapTemplateSummary
+                        templateId={note.template_id}
+                        templateVersion={note.template_version}
+                        templateData={note.template_data}
+                      />
+                    )}
 
                     {/* Actions */}
                     <div className="flex items-center gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">

@@ -3,6 +3,14 @@ import type { NextRequest } from 'next/server';
 
 const PUBLIC_PATHS = ['/login', '/register', '/terms', '/privacy', '/gdpr', '/forgot-password', '/reset-password', '/verify-email'];
 
+// Dev/E2E override for the local backend origin allowed in connect-src.
+// The local backend is normally http://localhost:4000 (same default as
+// frontend/src/lib/api-client.ts). If a dev/E2E run starts the backend on a
+// different port, set DEV_API_ORIGIN (e.g. http://localhost:5050) so browser
+// API calls are not CSP-blocked. Unset in production, where the CSP stays
+// byte-identical to the hardcoded default below. Dev-only: never set in prod.
+const LOCAL_API_ORIGIN = process.env.DEV_API_ORIGIN?.trim() || 'http://localhost:4000';
+
 // ── CSP with per-request nonce (audit finding FE-01, cycle 3 hardening) ──────────
 // 'unsafe-inline' has been removed from script-src. Next.js 16 reads the nonce from
 // the request's Content-Security-Policy header (see next/dist/server/app-render/
@@ -17,7 +25,7 @@ function buildCsp(nonce: string): string {
     `script-src 'self' 'nonce-${nonce}' https://accounts.google.com https://static.cloudflareinsights.com https://meet.jit.si; ` +
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; " +
     "img-src 'self' data: https://*.kartela.al https://*.googleusercontent.com https://accounts.google.com; " +
-    "connect-src 'self' http://localhost:4000 https://api.kartela.al https://accounts.google.com wss://*.jit.si; " +
+    `connect-src 'self' ${LOCAL_API_ORIGIN} https://api.kartela.al https://accounts.google.com wss://*.jit.si; ` +
     "font-src 'self' https://fonts.gstatic.com; " +
     "frame-src 'self' https://accounts.google.com https://meet.jit.si; " +
     "object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"

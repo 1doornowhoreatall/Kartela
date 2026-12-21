@@ -22,6 +22,16 @@ export const SUPPORTED_RESOURCES = [
 
 export type SupportedResource = (typeof SUPPORTED_RESOURCES)[number];
 
+// Resource types this module can CREATE (narrow create-only write slices;
+// no update/delete/versioning). The CapabilityStatement advertises create for these.
+export const WRITABLE_RESOURCES: readonly SupportedResource[] = [
+  'Observation',
+  'Condition',
+  'AllergyIntolerance',
+  'MedicationRequest',
+  'ServiceRequest',
+];
+
 export interface FhirReference {
   reference: string;
   display?: string;
@@ -64,6 +74,80 @@ export interface ObservationWriteInput {
   loinc: string;
   display: string;
   unit: string;
+}
+
+// ── FHIR write slice: Condition create ─────────────────────────────────────
+// Normalized, validated form of an inbound FHIR Condition body, ready to be
+// written onto the domain Diagnosis model. A Diagnosis must belong to a SOAP
+// note, so the write path follows the EmrService.createSoap convention: a
+// container appointment + DRAFT SOAP note are created for the subject and the
+// diagnosis is attached to that note (see FhirService.createCondition).
+export interface ConditionWriteInput {
+  /** Domain patient id resolved from subject.reference ('Patient/<id>') within the current tenant. */
+  patientId: string;
+  /** Validated ICD-10 code from code.coding (system http://hl7.org/fhir/sid/icd-10). */
+  icd10Code: string;
+  /** Domain description (code.text, else the ICD-10 coding display). */
+  description: string;
+  /** Upper-cased clinical status: ACTIVE | REMISSION | RESOLVED | INACTIVE. */
+  status: string;
+  /** created_at override from inbound recordedDate; undefined keeps the DB default (now). */
+  recordedAt?: Date;
+}
+
+// ── FHIR write slice: AllergyIntolerance create ────────────────────────────
+// Normalized, validated form of an inbound FHIR AllergyIntolerance body,
+// ready to be written onto the domain Allergy model.
+export interface AllergyIntoleranceWriteInput {
+  /** Domain patient id resolved from patient/subject.reference within the current tenant. */
+  patientId: string;
+  /** Domain allergen free text (code.text, else code.coding[].display). */
+  allergen: string;
+  /** Domain severity: MILD | MODERATE | SEVERE (default MODERATE; mapped from criticality). */
+  severity: string;
+  /** Domain reaction free text joined from note[]; null when absent. */
+  reaction: string | null;
+  /** noted_at: recordedDate, else now. */
+  notedAt: Date;
+  /**
+  * Validated R4 categories (food | medication | environment | biologic). The
+  * domain Allergy model has no category column (the READ mapper infers it from
+  * the allergen name), so this is echoed to the audit log only.
+  */
+  categories: string[];
+}
+
+// ── FHIR write slice: MedicationRequest create ─────────────────────────────
+// Normalized, validated form of an inbound FHIR MedicationRequest body, ready
+// to be written onto the domain Prescription + PrescriptionItem models: one
+// DRAFT prescription with exactly one item (the READ mapper maps each
+// prescription ITEM to one MedicationRequest, so one inbound resource maps to
+// one item — see FhirService.createMedicationRequest).
+export interface MedicationRequestWriteInput {
+  /** Domain patient id resolved from subject.reference ('Patient/<id>') within the current tenant. */
+  patientId: string;
+  /** prescription_items.medication_name (medicationCodeableConcept text, else coding display). */
+  medicationName: string;
+  /** prescription_items.dosage (dosageInstruction[0].text free text). */
+  dosage: string;
+  /** prescription_items.frequency (composed from dosageInstruction[0].timing.repeat). */
+  frequency: string;
+  /** prescription_items.duration_days (timing.repeat.period; periodUnit must be 'd'). */
+  durationDays: number;
+  /** created_at override from inbound authoredOn; undefined keeps the DB default (now). */
+  authoredOn?: Date;
+}
+
+// ── FHIR write slice: ServiceRequest create ────────────────────────────────
+// Normalized, validated form of an inbound FHIR ServiceRequest body, ready to
+// be written onto the domain LabOrder model (see FhirService.createServiceRequest).
+export interface ServiceRequestWriteInput {
+  /** Domain patient id resolved from subject.reference ('Patient/<id>') within the current tenant. */
+  patientId: string;
+  /** lab_orders.notes from code.text (else the first coding display); null when absent. */
+  notes: string | null;
+  /** created_at override from inbound authoredOn; undefined keeps the DB default (now). */
+  authoredOn?: Date;
 }
 
 // Domain row shapes consumed by the mappers (kept loose; Prisma rows).

@@ -3,6 +3,40 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 17)
+
+### Interoperability
+- **FHIR write support extended to 5 resources:** `POST /fhir/MedicationRequest` (→ Prescription + PrescriptionItem — a DRAFT prescription with one item, mirroring the domain's create convention) and `POST /fhir/ServiceRequest` (→ LabOrder, ORDERED). Strict FHIR R4 validation (status/intent/dosage/code value sets; 400 on malformed, nothing silently coerced), tenant-scoped subject resolution (unknown AND cross-tenant 404, no existence leak), role-gated (CLINIC_OWNER/DOCTOR/NURSE), audited `FHIR_MEDICATIONREQUEST_CREATE` / `FHIR_SERVICEREQUEST_CREATE`. All 12 read resources + the Observation/Condition/AllergyIntolerance writes stay byte-identical; the CapabilityStatement now advertises `create` for 5 resources. fhir suite 187/187.
+
+### Security / DevEx
+- **CSP local-dev origin configurable:** `frontend/src/middleware.ts` reads a new `DEV_API_ORIGIN` env var for the `connect-src` local-backend origin (defaults to `http://localhost:4000`). **Production CSP is byte-identical when the var is unset** (verified programmatically against the prior build); the override *replaces* — never widens — the hardcoded origin (no wildcards, no dropped directives). Documented in `.env.example`. Lets dev/E2E stacks run the backend on any port without weakening production.
+
+### Verification (cycle 17)
+- Backend **1004/1004 unit tests** (68 suites); fhir 187/187; frontend build clean. **Note:** the CI release-gate workflows (`e2e-gate`, `perf-gate`) were exercised in CI for the first time this cycle and both **FAIL** — they are wired + YAML-valid but not yet proven end-to-end; tracked as a high-priority follow-up (see the consolidated plan §24), not yet production-ready gates.
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 16)
+
+### Clinical
+- **Clinical-template linkage on SOAP notes (backend):** `SOAPNote` gains `template_id` / `template_version` / `template_data` (plain nullable columns — deliberately no FK, so a future template hard-delete can never erase a note's historical linkage) + migration `20261227000000`. `createSoap`/`updateSoap` accept the three fields via a shared `resolveTemplateLinkage()` (template_data must be a plain object → 400; template_id validated in-tenant → 404 with no existence leak; version stored as given or snapshotted); SOAP reads return them. DRAFT/SIGNED lifecycle, amendments, and diagnoses untouched. This connects the cycle-15 template engine to encounters so a note records which versioned template it came from and the clinician's answers.
+- **Frontend template rendering (encounter UI):** completes the clinical-template feature end-to-end. A "Use template" action (DOCTOR/CLINIC_OWNER) on the SOAP note editor — both the inline doctor-workspace editor and the standalone SOAP page — opens a picker: specialty → template list (name + version badge) → the template's sections render as a form (text/textarea/select/number/date, honoring `required` + `defaultValue`, bound by section key). On save the note carries `template_id` + `template_data` (the server snapshots `template_version`); with no template selected, behavior is unchanged. Template-created notes show their recorded answers read-only in the patient/clinical timeline (graceful fallbacks if the template is later removed). 21 new sq+en i18n keys (strict parity, en=sq=1829). Frontend build + i18n --strict verified green.
+
+### Verification (cycle 16)
+- Backend **945/945 unit tests** (67 suites); fresh-DB **25-migration chain zero drift**; `soap_notes` RLS unchanged (ENABLE+FORCE inherited by the new columns); emr suite 122/122. Frontend build clean + **i18n --strict parity clean** (en=sq=1829).
+
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 15)
+
+### Clinical (Phase-4 foundation)
+- **Configurable clinical template engine:** new `ClinicalTemplate` model (specialty, name, **versioned** JSON `content` of typed sections, soft-deactivate) + migration `20261226000000` with **RLS enabled + FORCE**. Full CRUD under `/emr/clinical-templates` (create/list/get/patch/delete) with role gating, server-side content validation (400 on malformed), **automatic version-bump on content change**, soft-delete (never hard-delete), and `CREATE/UPDATE/DEACTIVATE_CLINICAL_TEMPLATE` audits. This is the §8 "configurable specialty-specific forms" foundation — clinics define reusable, versioned templates per specialty that render into the encounter; the frontend renderer is the follow-up (the content contract + rendering notes are documented).
+
+### Interoperability
+- **FHIR write support extended:** `POST /fhir/Condition` (→ `diagnoses`, creating the appointment→SOAP-note→Diagnosis container chain per the domain convention) and `POST /fhir/AllergyIntolerance` (→ `allergies`). Strict FHIR R4 validation (status/category value sets; 400 on malformed, nothing silently coerced), tenant-scoped subject resolution (cross-tenant 404, no existence leak), role-gated like the Observation slice, audited `FHIR_CONDITION_CREATE` / `FHIR_ALLERGY_CREATE`. All 12 read resources + the Observation write stay byte-identical; CapabilityStatement now advertises `create` for Observation + Condition + AllergyIntolerance. (PUT/DELETE/versioning + the other 9 resources remain read-only — a later cycle.)
+
+### Documentation (master-spec §20)
+- **Four required docs created, grounded in the repo:** `docs/DATABASE.md` (data model + RLS + immutability + audit), `docs/SECURITY.md` (auth/RBAC/RLS/audit/CSP/rate-limiting posture + the production-gated launch path), `docs/DECISIONS.md` (11 ADR-style entries), `docs/INCIDENT_RESPONSE.md` (SEV levels, tenant-isolation-first containment, immutable-audit evidence preservation, restore recovery, legal-review flags). Fabrication-checked; production-gated items explicitly marked.
+
+### Verification (cycle 15)
+- Backend build clean; **933/933 unit tests** (67 suites); fresh-DB **24-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; `clinical_templates` RLS enabled+forced; FHIR 128/128, emr/template 110/110.
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 14)
 
 ### Clinical

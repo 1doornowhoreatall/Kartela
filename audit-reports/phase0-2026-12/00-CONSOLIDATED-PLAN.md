@@ -418,3 +418,69 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **The next phase is Phase 1: production launch.** A full launch-readiness assessment is in **`docs/PHASE1_LAUNCH_READINESS.md`** — it maps every release criterion to its state (5 ready, 2 tooling-ready-but-run-gated, 1 gated) and gives an ordered launch checklist. **Nothing blocks on code;** the launch critical path is gated on: (1) make the repo **private** (public + Redis password in history), (2) **credential rotation**, (3) **staged RLS rollout**, (4) **restore drill** against a prod backup, (5) **offsite encrypted backups**, (6) **monitoring live**, (7) **Albanian medical-terminology human review**. Order matters: do not activate RLS before credential rotation.
 
 Incremental, non-launch-blocking code items remain tracked above (broader FHIR writes, CSP flexibility, e2e-gate first CI run).
+
+---
+
+## 22. Cycle 15 Status (2026-12-21, fifteenth swarm — all 3 agents completed; the fhir agent needed a convergence nudge to start writing)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| Configurable clinical template engine (§8 Phase-4 foundation) | clinical-template-agent | Done — ClinicalTemplate model (specialty, versioned JSON content, soft-delete) + migration 20261226000000 (RLS enabled+FORCE); full CRUD under /emr/clinical-templates with validation + auto version-bump + audits; emr 110/110; fresh-DB zero drift + RLS functional proof |
+| FHIR write support (Condition + AllergyIntolerance) | fhir-write4-agent (nudged to converge) | Done — POST /fhir/Condition (-> diagnoses via appointment->SOAP->Diagnosis chain) + POST /fhir/AllergyIntolerance (-> allergies); strict R4 validation, tenant-scoped subject (cross-tenant 404), audited; reads + Observation byte-identical; fhir 128/128 |
+| Required docs (§20) | docs-agent | Done — DATABASE.md, SECURITY.md, DECISIONS.md (11 ADRs), INCIDENT_RESPONSE.md; grounded in the repo, fabrication-checked, production-gated items marked |
+
+**Integration verification (lead):** backend build clean; **933/933 unit tests** (67 suites); fresh-DB **24-migration chain zero drift**; RLS isolation **12/12**; immutability triggers **7/7**; clinical_templates RLS enabled+forced; FHIR 128/128, emr/template 110/110.
+
+**Carried forward to cycle 16:** frontend rendering of clinical templates into the encounter (the content contract + rendering notes are documented — specialty picker -> template list -> render form; record template_id+version on the encounter); full FHIR write support (PUT/DELETE/versioning + the other 9 resources; a Condition status column + AllergyIntolerance status/category columns would let those round-trip); CSP localhost:4000 flexibility; e2e-gate first CI run confirmation; human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access).
+
+---
+
+## 23. Cycle 16 Status (2026-12-21, sixteenth cycle — backend template linkage delivered; frontend renderer deferred after 3 stalled agent attempts)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| SOAP-note clinical-template linkage (backend) | template-backend-agent | Done (commit 6464ed6) — SOAPNote.template_id/template_version/template_data (plain nullable columns, no FK by design) + migration 20261227000000; createSoap/updateSoap accept + validate the fields (resolveTemplateLinkage); SOAP reads return them; +13 specs; emr 122/122; fresh-DB 25 migrations zero drift; RLS unchanged |
+| Frontend template rendering (encounter UI) | template-frontend-agent (3rd attempt succeeded) | Done — 'Use template' picker (specialty -> template list -> section form) on both SOAP save paths; saves template_id + template_data (server snapshots version); template-created notes show answers read-only in the patient/clinical timeline; DOCTOR/CLINIC_OWNER gated; 21 sq+en i18n keys; frontend build + i18n --strict green. (Two earlier agent attempts stalled in recon; the third completed.) |
+
+**Integration verification (lead):** backend **945/945 unit tests** (67 suites); fresh-DB **25-migration chain zero drift**; soap_notes RLS unchanged.
+
+**Carried forward to cycle 17:** full FHIR write support (PUT/DELETE/versioning + the other 9 resources; a Condition status column + AllergyIntolerance status/category columns would let those round-trip); CSP localhost:4000 flexibility; e2e-gate first CI run confirmation; human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access). (Clinical-template rendering is now COMPLETE end-to-end: engine cycle 15 + SOAP linkage + encounter UI cycle 16.)
+
+---
+
+## 24. Cycle 17 Status (2026-12-21, seventeenth cycle — FHIR writes to 5 resources + CSP flexibility; FIRST CI RUN OF THE GATES REVEALED THEY ARE BROKEN)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| FHIR writes: MedicationRequest + ServiceRequest | fhir-write5-agent | Done — POST /fhir/MedicationRequest (-> Prescription+Item DRAFT) + POST /fhir/ServiceRequest (-> LabOrder ORDERED); strict R4 validation, tenant-scoped subject (cross-tenant 404), role-gated, audited; writable resources now 5 (Observation/Condition/AllergyIntolerance/MedicationRequest/ServiceRequest); reads + prior writes byte-identical; fhir 187/187 |
+| CSP local-dev origin flexibility | csp-fix-agent | Done — frontend/src/middleware.ts reads DEV_API_ORIGIN for connect-src (default localhost:4000); production CSP byte-identical when unset (verified programmatically); override replaces-not-widens; documented in .env.example; frontend build green |
+| e2e-gate / perf-gate first CI run | lead (triggered e2e-gate via workflow_dispatch) | **BOTH GATES FAIL IN CI** — e2e-gate failed early (~3 min, job-level, no specific step; likely a service-container/setup-stage failure); perf-gate also failed (possibly CI-runner-slower threshold breach or setup). They are wired + YAML-valid but NOT yet proven end-to-end. HIGH-PRIORITY FOLLOW-UP: the 'CI release gates' reported in cycles 14-16 are not production-ready until a real run passes. |
+
+**Integration verification (lead):** backend **1004/1004 unit tests** (68 suites); fhir 187/187; frontend build clean; stray CSP verification scripts removed; working tree clean.
+
+**Carried forward to cycle 18:** **FIX THE CI RELEASE GATES (e2e-gate + perf-gate) so a real run passes — HIGH PRIORITY, they are currently broken (diagnose via the GitHub Actions logs; the e2e-gate fails at setup stage, the perf-gate may need CI-calibrated thresholds)**; full FHIR write support (PUT/DELETE/versioning + the other resources); human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access).
+
+---
+
+## 25. CRITICAL FINDING (cycle 18): THE ENTIRE CI IS DOWN — repo/environment-level, NOT workflow content
+
+Chasing the cycle-17 carryover ("e2e-gate first CI run confirmation") uncovered that **the whole CI pipeline is broken**, not just the gates.
+
+**What was found (via the GitHub Actions API):**
+- The `e2e-gate` (triggered via workflow_dispatch) **fails at job-init: 0 steps, ~6s, conclusion=failure** — re-triggered, identical.
+- The `perf-gate` fails **identically** (0 steps, ~6s) on its push-to-main run.
+- The **main `Kartela CI/CD` workflow fails on EVERY run** (pushes to main AND PRs): its three running jobs — *Backend build and tests*, *i18n parity gate*, *Frontend build* — **all fail at job-init (0 steps, ~7s)**; the other four jobs are skipped (they depend on the first three).
+
+**Decisive isolation test:** a temporary minimal diagnostic workflow (`.github/workflows/ci-diagnostic.yml`, since removed) — a single `ubuntu-latest` job whose only step is `echo`, no services, no setup — **also failed at job-init (0 steps, 5s)**. A bare `echo` job cannot fail due to workflow content.
+
+**Conclusion:** the cause is **100% repo/environment-level** — GitHub Actions runner provisioning or the repo/org Actions configuration — **NOT the workflow YAML** (which is valid; even a minimal job fails before any step runs). The job-init logs/annotations are not retrievable via the API (404 — no step logs exist for a job that fails at init).
+
+**Impact (honest correction):** the "CI gating" reported across cycles 1–17 was *defined in YAML* but **the CI jobs have never actually run successfully** — so no automated safety net (backend tests, frontend build, i18n parity, RLS isolation, perf/E2E gates) is presently executing in CI. Local verification (the `npm test`/build/RLS runs documented each cycle) remains valid; only the *CI execution* is down.
+
+**Not fixable by editing files — requires human/admin action:**
+1. GitHub → repo → **Actions** → open a failed run → click the failed job → read the **job-init error message** (visible in the UI, not via the API).
+2. Repo **Settings → Actions → General** (Actions permissions, fork PR policy) and any **org-level runner groups / policies**.
+3. **Billing/quota** (Actions minutes) — an exhausted quota or billing issue can fail jobs at init.
+4. If none of those reveal it, it may be a **GitHub platform issue** for this repo/org → GitHub support.
+
+Once a job can run, the existing gates (perf-gate thresholds may need CI-calibration for slower runners; e2e-gate as written) should be re-verified. The temporary diagnostic workflow was removed (commit 518d94c); it can be re-added as a one-job smoke test to confirm the fix.

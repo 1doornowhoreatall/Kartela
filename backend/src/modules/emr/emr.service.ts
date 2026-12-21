@@ -55,6 +55,10 @@ export class EmrService {
       appointmentId = appt.id;
     }
 
+    // Clinical template linkage (optional): validate the template reference and
+    // normalize the version snapshot before writing the note.
+    const templateLinkage = await this.resolveTemplateLinkage(tenantId, dto);
+
     // Save SOAP note in DB
     const note = await this.prisma.client.sOAPNote.create({
       data: {
@@ -67,6 +71,9 @@ export class EmrService {
         assessment: dto.assessment,
         plan: dto.plan,
         follow_up_date: dto.follow_up_date ? new Date(dto.follow_up_date) : null,
+        template_id: templateLinkage.template_id,
+        template_version: templateLinkage.template_version,
+        template_data: templateLinkage.template_data as any,
         diagnoses: {
           create: (dto.diagnoses || aiSuggestions.icd10.slice(0, 1).map(item => ({
             tenant_id: tenantId,
@@ -225,6 +232,31 @@ export class EmrService {
           status: 'ACTIVE',
         })),
       };
+    }
+
+    // Clinical template linkage (cycle 16): DRAFT notes may re-point or extend
+    // their template linkage. Only fields actually provided are written (absent
+    // fields stay untouched). template_id is validated against the tenant (404
+    // otherwise); template_version is stored as given, or snapshotted from the
+    // template's current version when template_id is provided without one.
+    if (
+      dto.template_id !== undefined ||
+      dto.template_version !== undefined ||
+      dto.template_data !== undefined
+    ) {
+      const linkage = await this.resolveTemplateLinkage(tenantId, dto);
+      if (dto.template_id !== undefined) {
+        data.template_id = linkage.template_id;
+        if (dto.template_version === undefined) {
+          data.template_version = linkage.template_version;
+        }
+      }
+      if (dto.template_version !== undefined) {
+        data.template_version = linkage.template_version;
+      }
+      if (dto.template_data !== undefined) {
+        data.template_data = linkage.template_data;
+      }
     }
 
     await this.prisma.client.sOAPNote.updateMany({
@@ -420,5 +452,66 @@ export class EmrService {
     if (!appointment) {
       throw new BadRequestException('Appointment does not belong to the selected patient');
     }
+  }
+
+  /**
+   * Validates + normalizes the OPTIONAL clinical-template linkage fields shared
+   * by createSoap/updateSoap (cycle 16).
+   *
+   *  - template_data: must be a plain JSON object — { [sectionKey]: string |
+   *    number | boolean } — otherwise 400. `undefined`/`null` mean "not provided"
+   *    and are stored as null; arrays and primitives are rejected.
+   *  - template_version: stored AS GIVEN when provided (must be an integer,
+   *    else 400). When template_id is provided WITHOUT a version, the
+   *    template's CURRENT version is snapshotted, so the note stays resolvable
+   *    after later version bumps / soft-deactivation.
+   *  - template_id: when provided, must reference an existing ClinicalTemplate
+   *    in the tenant (404 otherwise — a foreign-tenant id 404s rather than
+   *    leaking existence, same convention as every other tenant lookup here).
+   *
+   * Plain nullable columns, no DB FK (see schema.prisma comment): templates are
+   * only ever soft-deactivated, and this write-time check is the integrity gate.
+   */
+  private async resolveTemplateLinkage(
+    tenantId: string,
+    fields: { template_id?: string; template_version?: number; template_data?: unknown },
+  ): Promise<{ template_id: string | null; template_version: number | null; template_data: unknown }> {
+    if (fields.template_data !== undefined && fields.template_data !== null) {
+      if (!this.isPlainObject(fields.template_data)) {
+        throw new BadRequestException(
+          'template_data must be a JSON object mapping template section keys to values ({ sectionKey: string | number | boolean })',
+        );
+      }
+    }
+
+    const versionGiven = fields.template_version !== undefined && fields.template_version !== null;
+    if (versionGiven && !Number.isInteger(fields.template_version as number)) {
+      throw new BadRequestException('template_version must be an integer');
+    }
+
+    let resolvedVersion: number | null = versionGiven ? (fields.template_version as number) : null;
+
+    if (fields.template_id !== undefined && fields.template_id !== null) {
+      const template = await this.prisma.client.clinicalTemplate.findFirst({
+        where: { id: fields.template_id, tenant_id: tenantId },
+        select: { id: true, version: true },
+      });
+      if (!template) {
+        throw new NotFoundException(`Clinical template with ID ${fields.template_id} not found`);
+      }
+      if (!versionGiven) {
+        resolvedVersion = template.version;
+      }
+    }
+
+    return {
+      template_id: fields.template_id ?? null,
+      template_version: resolvedVersion,
+      template_data: fields.template_data ?? null,
+    };
+  }
+
+  private isPlainObject(value: unknown): boolean {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 }

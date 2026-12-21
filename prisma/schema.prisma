@@ -182,6 +182,7 @@ model Tenant {
   medication_administrations MedicationAdministration[]
   odontogram_entries         OdontogramEntry[]
   odontogram_history         OdontogramHistory[]
+  clinical_templates         ClinicalTemplate[]
   lab_orders                 LabOrder[]
   lab_results                LabResult[]
   imaging_orders             ImagingOrder[]
@@ -267,6 +268,7 @@ model User {
   dispensed_medications   MedicationAdministration[] @relation("DispensedMedications")
   odontogram_entries      OdontogramEntry[]          @relation("OdontogramRecordedEntries")
   odontogram_history       OdontogramHistory[]       @relation("OdontogramHistoryChangers")
+  clinical_templates_created ClinicalTemplate[]      @relation("ClinicalTemplateCreators")
 
   @@unique([tenant_id, username])
   @@index([tenant_id])
@@ -539,6 +541,22 @@ model SOAPNote {
   amendment_reason String? // reserved: reason of the most recent amendment; amendments live in soap_note_amendments (signed rows cannot be updated by the immutability trigger)
   superseded_by    String? // id of the SOAP note that supersedes this one, when replaced
 
+  // Clinical template linkage (cycle 16; template engine shipped in cycle 15):
+  // records WHICH versioned ClinicalTemplate this note was created/edited from and
+  // the clinician's filled-in answers, keyed by the template's section key:
+  //   template_data = { [sectionKey]: string | number | boolean }
+  // template_version is the ClinicalTemplate.version at create/edit time, so the
+  // note stays resolvable after the template is version-bumped or soft-deactivated.
+  // PLAIN nullable columns on purpose — NO FK to clinical_templates: templates are
+  // only ever soft-deactivated (is_active = false, never hard-deleted) and the API
+  // validates that template_id exists in the tenant on every write (404 otherwise),
+  // so a DB-level FK would add nothing; keeping the pointer plain also guarantees a
+  // future hard delete of a template row can never erase or break the historical
+  // linkage on a clinical note.
+  template_id      String?
+  template_version Int?
+  template_data    Json?
+
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
   created_by String?
@@ -802,6 +820,44 @@ model OdontogramHistory {
   @@index([patient_id])
   @@index([patient_id, tooth_number])
   @@map("odontogram_history")
+}
+
+/// Configurable, VERSIONED, specialty-specific clinical templates — master-spec
+/// section 8 (Phase-4 foundation) shared encounter architecture. Clinics define
+/// reusable templates per specialty; the encounter renderer consumes content.
+///
+/// content: JSON array of sections, each shaped as
+///   { key: string,                        // stable field key within the template
+///     label: string,                      // display label
+///     type: "text" | "textarea" | "select" | "number" | "date",
+///     required?: boolean,
+///     options?: string[],                 // required when type = "select"
+///     defaultValue?: string | number | boolean }
+///
+/// Versioning: version starts at 1 and the API BUMPS it automatically on every
+/// content change (PATCH), so encounters can pin the template version they were
+/// rendered from. DELETE is a SOFT deactivate (is_active = false) — templates are
+/// never hard-deleted, keeping historical encounter references resolvable.
+/// created_by is the creating user (SET NULL on user deletion).
+model ClinicalTemplate {
+  id         String  @id @default(uuid())
+  tenant_id  String
+  specialty  String // e.g. GENERAL / DENTISTRY / CARDIOLOGY / DERMATOLOGY / PEDIATRICS
+  name       String
+  version    Int     @default(1)
+  content    Json // array of sections — see the shape documented above
+  is_active  Boolean @default(true)
+  created_by String? // user id of the template creator
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  tenant  Tenant @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  creator User?  @relation("ClinicalTemplateCreators", fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@index([tenant_id])
+  @@index([tenant_id, specialty])
+  @@map("clinical_templates")
 }
 
 model LabOrder {

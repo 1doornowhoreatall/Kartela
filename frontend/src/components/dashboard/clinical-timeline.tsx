@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import apiClient from '@/lib/api-client';
 import { formatDateTime, formatDate } from '@/lib/date-format';
+import SoapTemplateSummary from './soap-template-summary';
 import {
   Calendar, FileText, Pill, Receipt, File, Clock, Activity, FlaskConical,
   Microscope, Stethoscope, Syringe, ShieldAlert, HeartPulse, AlertTriangle,
@@ -56,6 +57,10 @@ interface VisitDetail {
     assessment: string;
     plan: string;
     follow_up_date: string | null;
+    // Clinical template linkage — present when the visit detail endpoint exposes it.
+    template_id?: string | null;
+    template_version?: number | null;
+    template_data?: Record<string, string | number | boolean> | null;
   };
   diagnoses: { icd10_code: string; description: string; severity?: string; status: string }[];
   vital_signs: {
@@ -920,6 +925,15 @@ function ExpandedVisitDetail({ detail, isSq, fmtDate, fmtDateTime }: { detail: V
         </div>
       )}
 
+      {/* Clinical template linkage (read-only) */}
+      {detail.soap_note && (detail.soap_note.template_id || detail.soap_note.template_data) && (
+        <SoapTemplateSummary
+          templateId={detail.soap_note.template_id}
+          templateVersion={detail.soap_note.template_version}
+          templateData={detail.soap_note.template_data}
+        />
+      )}
+
       {/* Diagnoses */}
       {detail.diagnoses?.length > 0 && (
         <div>
@@ -1220,6 +1234,16 @@ function VisitDetailDrawer({
                     <SoapField label="A" value={detail.soap_note.assessment} color="text-amber-500" />
                     <SoapField label="P" value={detail.soap_note.plan} color="text-purple-500" />
                   </div>
+                  {/* Clinical template linkage (read-only) */}
+                  {(detail.soap_note.template_id || detail.soap_note.template_data) && (
+                    <div className="pt-1">
+                      <SoapTemplateSummary
+                        templateId={detail.soap_note.template_id}
+                        templateVersion={detail.soap_note.template_version}
+                        templateData={detail.soap_note.template_data}
+                      />
+                    </div>
+                  )}
                 </Section>
               )}
 
