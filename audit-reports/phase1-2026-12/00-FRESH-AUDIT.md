@@ -384,3 +384,15 @@ Do not accept another "CODE-READY" claim until all of these are demonstrated wit
 | Backend/unit | 1,004/1,004; 68 suites; 0 skipped; 51.7% statements |
 | Frontend | Next 16.2.9 build clean; TS clean; i18n 1,829/1,829; lint broken |
 | Dependencies | backend 2 critical/16 high; frontend 1 critical/8 high (prod) |
+
+---
+
+## 10. Follow-up remediation PRs (opened 2026-12-21 by `1doornowhoreatall`)
+
+These are proposed fixes, not yet merged; CI checks on them still fail on the account billing lock, so they are **locally verified only**.
+
+- **PR #38 — `fix(ops): unblock prod compose, deploy sequencing/rollback, RLS runner & cron wiring`** (13 files): postgres UID 70, backend uid override removed, POKPAY/SMS/STORAGE env forwarded; deploy `needs` RLS+i18n, working pre-deploy backup gate, migrate-before-switch, health gate with `:previous` image auto-rollback (migrations not reverted); deploy.sh `chmod 600 .env`; `test-rls.sh` admin-URL fix (verified: RLS 12/12 + immutability 7/7, DB dropped); backup single-quote/offsite/umask/verify fixes; setup-vps clone + cron installs; scripts load `.env`, use Caddy URL. Verified end-to-end on compose: empty DB → backup → 25 migrations / 54 tables → backend ready 200 → uploads write; rollback drill v1→bad→v1 healthy in ~4 s.
+- **PR #39 — `fix(deps): clear critical/high production npm advisories`** (6 files): backend prod audit **2 critical/16 high → 0/0/0**; frontend **1 critical/8 high → 0/0** (1 moderate `i18next` remains; major upgrade deferred); root 0. Bumps Nest platform-express 11.2.14 / swagger 11.4.8, Prisma 7.10.1, nodemailer 10.6.10, Next 16.5.3, axios 1.22.0 and replaces the vulnerable overrides (multer 2.5.0, js-yaml 4.3.3, postcss 8.5.35, dompurify 3.5.2, undici 7.30.5, …). Verified: 68 suites / 1,004 tests, `nest build`, `next build` (65 pages), fixed RLS runner on Prisma 7.10.1.
+- **PR #40 — `fix(ops): use kartela.al as the single canonical app host`** (5 files): `APP_DOMAIN=kartela.al` + `FRONTEND_ORIGIN=https://kartela.al` in `deploy.sh`, DNS docs, `robots.txt`, Caddyfile note. Fixes sibling-domain auth cookies (`app.kartela.al` from `api.kartela.al` was rejected by browsers) and CORS mismatch. TLS/Cloudflare mode remains an infra decision.
+
+Still required before launch (owner/production side): clear GitHub billing and get green CI; make repo private and rotate the leaked secrets; run the fixed RLS cutover; configure real DNS/TLS; wire offsite encrypted backups and a restore drill; fix the remaining application blockers (prescription trigger, PATIENT fail-open, admin guard/CSRF, query DTOs, plan catalog).
