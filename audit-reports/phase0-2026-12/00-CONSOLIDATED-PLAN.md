@@ -459,3 +459,28 @@ Incremental, non-launch-blocking code items remain tracked above (broader FHIR w
 **Integration verification (lead):** backend **1004/1004 unit tests** (68 suites); fhir 187/187; frontend build clean; stray CSP verification scripts removed; working tree clean.
 
 **Carried forward to cycle 18:** **FIX THE CI RELEASE GATES (e2e-gate + perf-gate) so a real run passes — HIGH PRIORITY, they are currently broken (diagnose via the GitHub Actions logs; the e2e-gate fails at setup stage, the perf-gate may need CI-calibrated thresholds)**; full FHIR write support (PUT/DELETE/versioning + the other resources); human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access).
+
+---
+
+## 25. CRITICAL FINDING (cycle 18): THE ENTIRE CI IS DOWN — repo/environment-level, NOT workflow content
+
+Chasing the cycle-17 carryover ("e2e-gate first CI run confirmation") uncovered that **the whole CI pipeline is broken**, not just the gates.
+
+**What was found (via the GitHub Actions API):**
+- The `e2e-gate` (triggered via workflow_dispatch) **fails at job-init: 0 steps, ~6s, conclusion=failure** — re-triggered, identical.
+- The `perf-gate` fails **identically** (0 steps, ~6s) on its push-to-main run.
+- The **main `Kartela CI/CD` workflow fails on EVERY run** (pushes to main AND PRs): its three running jobs — *Backend build and tests*, *i18n parity gate*, *Frontend build* — **all fail at job-init (0 steps, ~7s)**; the other four jobs are skipped (they depend on the first three).
+
+**Decisive isolation test:** a temporary minimal diagnostic workflow (`.github/workflows/ci-diagnostic.yml`, since removed) — a single `ubuntu-latest` job whose only step is `echo`, no services, no setup — **also failed at job-init (0 steps, 5s)**. A bare `echo` job cannot fail due to workflow content.
+
+**Conclusion:** the cause is **100% repo/environment-level** — GitHub Actions runner provisioning or the repo/org Actions configuration — **NOT the workflow YAML** (which is valid; even a minimal job fails before any step runs). The job-init logs/annotations are not retrievable via the API (404 — no step logs exist for a job that fails at init).
+
+**Impact (honest correction):** the "CI gating" reported across cycles 1–17 was *defined in YAML* but **the CI jobs have never actually run successfully** — so no automated safety net (backend tests, frontend build, i18n parity, RLS isolation, perf/E2E gates) is presently executing in CI. Local verification (the `npm test`/build/RLS runs documented each cycle) remains valid; only the *CI execution* is down.
+
+**Not fixable by editing files — requires human/admin action:**
+1. GitHub → repo → **Actions** → open a failed run → click the failed job → read the **job-init error message** (visible in the UI, not via the API).
+2. Repo **Settings → Actions → General** (Actions permissions, fork PR policy) and any **org-level runner groups / policies**.
+3. **Billing/quota** (Actions minutes) — an exhausted quota or billing issue can fail jobs at init.
+4. If none of those reveal it, it may be a **GitHub platform issue** for this repo/org → GitHub support.
+
+Once a job can run, the existing gates (perf-gate thresholds may need CI-calibration for slower runners; e2e-gate as written) should be re-verified. The temporary diagnostic workflow was removed (commit 518d94c); it can be re-added as a one-job smoke test to confirm the fix.
