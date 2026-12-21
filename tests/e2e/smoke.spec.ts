@@ -5,6 +5,9 @@ const apiURL = process.env.PLAYWRIGHT_API_URL || 'https://api.kartela.al/api/v1'
 test.describe('Kartela public smoke checks', () => {
   test('public entry loads and exposes an authentication path', async ({ page }) => {
     await page.goto('/');
+    // Regression: hydrate() calls /auth/me; a 401 there used to trigger the
+    // global api-client interceptor and bounce anonymous visitors to /login.
+    await expect(page).toHaveURL(/\/$/);
     await expect(page).toHaveTitle(/Kartela|EMR|Healthcare/i);
     await expect(page.getByRole('heading', { name: /kartela|medical|records|sign in|hyr/i }).first()).toBeVisible();
   });

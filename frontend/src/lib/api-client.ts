@@ -60,7 +60,13 @@ apiClient.interceptors.response.use(
         );
         return apiClient(originalRequest);
       } catch (refreshError) {
-        if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        // Only bounce to the login screen from the authenticated app. The
+        // landing page (and other public pages) call /auth/me to decide whether
+        // to show a "Dashboard" button; a 401 there must not navigate a visitor
+        // away from the marketing page.
+        const onProtectedRoute =
+          typeof window !== 'undefined' && window.location.pathname.startsWith('/dashboard');
+        if (onProtectedRoute && window.location.pathname !== '/login') {
           window.location.href = '/login';
         }
         return Promise.reject(refreshError);

@@ -21,6 +21,11 @@
 | Public `https://app.kartela.al/` | **301 → https://kartela.al/** |
 | Public owner login → `/auth/me` → `/dashboard` | **200** (cookie + session accepted over Cloudflare) |
 | Public admin login → `/admin/auth/me` → CSRF token → `/admin/tenants` | **200** / 64-hex token / **200**, 1 tenant |
+| Browser: anonymous `GET /` | stays on `/`; `/auth/me` 401 + `/auth/refresh` 401; hero visible; **no redirect** |
+| Browser: anonymous `GET /dashboard` | **307 → `/login?returnTo=%2Fdashboard`** (protected routes still guarded) |
+| Browser: owner login → `/dashboard` → back to `/` | `/dashboard` OK; `/` stays `/` and shows Dashboard links |
+| Browser: admin login → `/admin` | `/admin` renders platform overview |
+| `npx playwright test tests/e2e/smoke.spec.ts` (desktop + mobile) against production | **8/8 passed** |
 | Direct public `167.104.219.243:80/443` | blocked by UFW (only Cloudflare ranges allowed) |
 
 **What happened:** the origin originally used Caddy's internal CA and `526` appeared. Caddy was switched to automatic HTTPS; Let's Encrypt **HTTP-01 succeeded through Cloudflare** for all three hostnames (Cloudflare passes `/.well-known/acme-challenge/*` to origin port 80). The zone was then found to be in **Flexible** mode: Cloudflare connected to origin port 80, Caddy answered with a 308 redirect to HTTPS, and the browser looped (`ERR_TOO_MANY_REDIRECTS`).
@@ -60,6 +65,7 @@ curl -fsS https://api.kartela.al/api/v1/health/ready
 - **Filters:** replaced whole-object `@Query() PaginationDto` on appointment, billing, imaging, inventory, lab, notification, prescription and telemedicine message endpoints with explicit bindings + a shared bounded parser. Verified 200 for the previously failing 400 URLs on a plan with the feature enabled.
 - **Plans/paywall:** migration seeds **FREE** (0 ALL, max 1 user/50 patients/200 MB) and **PRO** (4,990 ALL/mo, max 10/5000/10 GB, features billing+lab+imaging; AI/telemedicine off). Registration now defaults tenants to FREE and the UI only offers free plans; paid checkout remains a separate flow. `owner@kartela.al` ("Kartela.al Operations") is an internal **comp PRO** tenant for verification; self-registrations get FREE.
 - **Other:** monitoring endpoint no longer public; SOAP `diagnoses` PATCH fixed (transactional update + relation create); patient PATCH has a real DTO; notification create uses its own transaction and mark-as-read is user-scoped; patient portal link fixed; Caddyfile vhosts (`kartela.al`, `api.kartela.al`, `app` redirect) with security headers; Node 22 images; LF-safe shell scripts; cron/health scripts talk to the local HTTPS origin (`--resolve 127.0.0.1`, `-k`) so they work while the public edge is down; backup uploads tar is chmod 600; RLS test runner/password quoting fixed in the branch.
+- **Landing page redirect bug (fixed after first public launch):** the landing page calls `hydrate()` → `GET /auth/me`; anonymous visitors get 401, and the global API client interceptor then tried `/auth/refresh`, got 401, and did `window.location.href = '/login'`. Every anonymous visitor was bounced from `/` to `/login`. The redirect in `api-client.ts` is now limited to protected `/dashboard*` paths, so `/auth/me` 401 on public pages just leaves the visitor on the page; public pages that receive a 401 no longer navigate. A URL assertion was added to `tests/e2e/smoke.spec.ts` to prevent regression.
 
 **Deliberately disabled for this deployment:** AI (`ai_assist`) and telemedicine (`telemedicine`) are false in the PRO plan, so the Gemini/Jitsi surfaces return 403. `FISCALIZATION_PROVIDER=stub`, `SIGNATURE_PROVIDER=local`, `SMS_PROVIDER=stub` (no DPT/PokPay/Twilio credentials exist yet). Do not treat invoices or prescriptions as legally valid until DPT/AKSHI are configured.
 
