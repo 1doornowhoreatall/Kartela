@@ -28,15 +28,18 @@ export default function AdminCreateTenantPage() {
     e.preventDefault();
     try {
       setSubmitting(true);
-      await adminApiClient.post('/admin/tenants', {
+      const res = await adminApiClient.post('/admin/tenants', {
         name: formData.name,
         email: formData.email,
         fiscal_code: formData.fiscal_code || undefined,
         phone: formData.phone || undefined,
         address: formData.address || undefined,
       });
+      const created = res.data?.data ?? res.data;
       toast.success(t('admin.tenants.clinic_created'));
-      router.push('/admin/tenants');
+      // A clinic with no user cannot be used. Send the admin straight to the
+      // "create user" form with this clinic preselected so onboarding is one flow.
+      router.push(`/admin/users/new?tenant=${created?.id ?? ''}`);
     } catch (err: any) {
       toast.error(err.response?.data?.message || t('admin.tenants.failed_create'));
     } finally {

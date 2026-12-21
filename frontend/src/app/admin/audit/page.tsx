@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +15,7 @@ interface AuditLog {
   created_at: string;
   tenant: { id: string; name: string } | null;
   user: { id: string; email: string; first_name: string; last_name: string } | null;
+  platformAdmin: { id: string; email: string; first_name: string; last_name: string } | null;
 }
 
 const PAGE_SIZE = 50;
@@ -97,6 +98,15 @@ export default function AdminAuditPage() {
                           </span>
                           <span className="text-slate-500 text-xs">{log.user.email}</span>
                         </div>
+                      ) : log.platformAdmin ? (
+                        <div className="flex items-center gap-2">
+                          <User className="h-3.5 w-3.5 text-sky-500" />
+                          <span className="text-sky-300">
+                            {log.platformAdmin.first_name} {log.platformAdmin.last_name}
+                          </span>
+                          <span className="text-xs text-sky-500/80">Platform admin</span>
+                          <span className="text-slate-500 text-xs">{log.platformAdmin.email}</span>
+                        </div>
                       ) : (
                         <span className="text-slate-500">{t('admin.audit.system')}</span>
                       )}
@@ -108,7 +118,9 @@ export default function AdminAuditPage() {
                           <span className="text-slate-300">{log.tenant.name}</span>
                         </div>
                       ) : (
-                        <span className="text-slate-500">-</span>
+                        <span className="text-slate-500">
+                          {log.platformAdmin ? 'Platform-wide' : '-'}
+                        </span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-slate-400 font-mono text-xs">{log.ip_address || '-'}</td>
@@ -128,7 +140,7 @@ export default function AdminAuditPage() {
           {totalPages > 1 && (
             <div className="flex items-center justify-between mt-4 px-1">
               <p className="text-sm text-slate-400">
-                {t('admin.audit.showing')} {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, logs.length)} {t('admin.audit.of')} {logs.length}
+                {t('admin.audit.showing')} {(page - 1) * PAGE_SIZE + 1}â€“{Math.min(page * PAGE_SIZE, logs.length)} {t('admin.audit.of')} {logs.length}
               </p>
               <div className="flex items-center gap-2">
                 <button

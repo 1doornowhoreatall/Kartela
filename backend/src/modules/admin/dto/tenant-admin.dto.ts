@@ -1,4 +1,4 @@
-import { IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { SubscriptionPlan } from '@prisma/client';
 
 export class CreateTenantDto {
@@ -48,5 +48,6 @@ export class UpdateTenantDto {
   subscription_plan?: SubscriptionPlan;
 
   @IsOptional()
+  @IsBoolean()
   is_active?: boolean;
 }

@@ -1,9 +1,10 @@
-import { IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsObject, IsOptional, IsString } from 'class-validator';
+import { SubscriptionPlan } from '@prisma/client';
 
 export class CreatePlanDto {
   @IsNotEmpty()
-  @IsString()
-  name!: string;
+  @IsEnum(SubscriptionPlan, { message: 'Plan name must be one of FREE, BASIC, PREMIUM, ENTERPRISE, PRO' })
+  name!: SubscriptionPlan;
 
   @IsNotEmpty()
   @IsString()
@@ -34,7 +35,8 @@ export class CreatePlanDto {
   max_storage_mb?: number;
 
   @IsOptional()
-  features?: any;
+  @IsObject()
+  features?: Record<string, boolean>;
 
   @IsOptional()
   @IsBoolean()
@@ -47,8 +49,8 @@ export class CreatePlanDto {
 
 export class UpdatePlanDto {
   @IsOptional()
-  @IsString()
-  name?: string;
+  @IsEnum(SubscriptionPlan, { message: 'Plan name must be one of FREE, BASIC, PREMIUM, ENTERPRISE, PRO' })
+  name?: SubscriptionPlan;
 
   @IsOptional()
   @IsString()
@@ -79,7 +81,8 @@ export class UpdatePlanDto {
   max_storage_mb?: number;
 
   @IsOptional()
-  features?: any;
+  @IsObject()
+  features?: Record<string, boolean>;
 
   @IsOptional()
   @IsBoolean()

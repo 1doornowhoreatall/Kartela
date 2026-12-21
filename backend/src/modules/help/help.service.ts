@@ -66,7 +66,7 @@ export class HelpService {
         data: {
           title: dto.title, slug, content: dto.content, category: dto.category,
           excerpt: dto.excerpt ?? null, icon: dto.icon ?? null,
-          order_index: dto.order_index ?? 0, published: false,
+          order_index: dto.order_index ?? 0, published: dto.published ?? false,
         },
       });
       return { data: article };

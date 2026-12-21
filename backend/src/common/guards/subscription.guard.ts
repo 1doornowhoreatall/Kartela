@@ -35,11 +35,14 @@ export class SubscriptionGuard implements CanActivate {
     const result = await this.prisma.runWithoutRls(async (tx) => {
       const tenant = await tx.tenant.findUnique({
         where: { id: tenantId },
-        select: { subscription_plan: true },
+        select: { subscription_plan: true, is_active: true },
       });
 
       if (!tenant) {
         throw new ForbiddenException('Tenant not found');
+      }
+      if (tenant.is_active === false) {
+        throw new ForbiddenException('This clinic account is deactivated.');
       }
 
       const plan = await tx.plan.findUnique({
@@ -68,6 +71,20 @@ export class SubscriptionGuard implements CanActivate {
           );
         }
         throw new ForbiddenException(`Your plan does not include the ${requiredFeature} feature. Please upgrade.`);
+      }
+
+      // Feature flags alone are not entitlement: a cancelled/expired
+      // subscription must actually lose gated features even if an admin forgot
+      // to downgrade tenant.subscription_plan (or a stale plan remains).
+      const subscription = await tx.subscription.findFirst({
+        where: { tenant_id: tenantId },
+        orderBy: { created_at: 'desc' },
+        select: { status: true },
+      });
+      if (!subscription || !['ACTIVE', 'TRIAL'].includes(subscription.status)) {
+        throw new ForbiddenException(
+          'Your subscription is not active. Contact Kartela to reactivate this feature.',
+        );
       }
 
       return true;

@@ -1358,14 +1358,15 @@
       "loading": "Loading...",
       "no_subscription_data": "No subscription data yet",
       "no_recent_activity": "No recent activity",
-      "all_operational": "All Operational",
+      "all_operational": "Checked services operational",
       "degraded": "Degraded",
-      "all_systems_operational": "All Systems Operational",
+      "all_systems_operational": "API & database operational",
       "some_systems_degraded": "Some Systems Degraded",
       "operational": "Operational",
       "platform_admin": "Admin",
       "unknown": "Unknown",
-      "status_unavailable": "Status unavailable"
+      "status_unavailable": "Status unavailable",
+      "system_health_note": "Health checks cover the API process and database only. Redis, disk and cron are not measured."
     },
     "tenants": {
       "clinics": "Clinics",

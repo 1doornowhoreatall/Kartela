@@ -31,7 +31,12 @@ export default function AdminEditBlogPage() {
     adminApiClient
       .get('/admin/blog')
       .then((res) => {
-        const post = (res.data || []).find((p: any) => p.id === id);
+        const list = Array.isArray(res.data)
+          ? res.data
+          : Array.isArray(res.data?.data)
+            ? res.data.data
+            : [];
+        const post = list.find((p: any) => p.id === id);
         if (!post) {
           toast.error(t('admin.blog.not_found'));
           router.push('/admin/blog');

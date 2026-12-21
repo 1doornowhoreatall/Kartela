@@ -8,7 +8,7 @@ import { ArrowLeft, Building2, Loader2 } from 'lucide-react';
 import adminApiClient from '@/lib/admin-api-client';
 import { toast } from '@/store/use-toast-store';
 
-const SUBSCRIPTION_PLANS = ['PRO', 'FREE', 'BASIC', 'PREMIUM', 'ENTERPRISE'];
+const SUBSCRIPTION_PLANS = ['FREE', 'BASIC', 'PREMIUM'];
 
 export default function AdminEditTenantPage() {
   const { t } = useTranslation();
@@ -24,7 +24,7 @@ export default function AdminEditTenantPage() {
     fiscal_code: '',
     phone: '',
     address: '',
-    subscription_plan: 'PRO',
+    subscription_plan: 'FREE',
     is_active: true,
   });
 
@@ -40,7 +40,7 @@ export default function AdminEditTenantPage() {
             fiscal_code: tenant.fiscal_code || '',
             phone: tenant.phone || '',
             address: tenant.address || '',
-            subscription_plan: tenant.subscription_plan || 'PRO',
+            subscription_plan: tenant.subscription_plan || 'FREE',
             is_active: tenant.is_active ?? true,
           });
         } else {
@@ -181,6 +181,10 @@ export default function AdminEditTenantPage() {
                   <option key={plan} value={plan}>{plan}</option>
                 ))}
               </select>
+              <p className="text-[11px] text-slate-500">
+                Changing this also updates the clinic&apos;s active subscription. Only FREE, BASIC
+                and PREMIUM are active plans; FREE includes EMR, appointments and prescriptions.
+              </p>
             </div>
             <div className="flex items-center gap-2 pt-6">
               <input
@@ -194,6 +198,7 @@ export default function AdminEditTenantPage() {
               <label htmlFor="is_active" className="text-sm font-medium text-slate-300">
                 {t('admin.tenants.active')}
               </label>
+              <span className="text-[11px] text-slate-500">— unchecked signs everyone out and blocks sign-in</span>
             </div>
           </div>
         </div>

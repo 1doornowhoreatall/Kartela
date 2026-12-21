@@ -80,6 +80,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('User is inactive or does not exist');
     }
 
+    // Re-check clinic status on every authenticated request so suspending a
+    // clinic invalidates existing 15-minute access tokens immediately.
+    const tenant = await this.prisma.runWithoutRls((tx) =>
+      tx.tenant.findUnique({ where: { id: payload.tenant_id }, select: { is_active: true } }),
+    );
+    if (tenant && tenant.is_active === false) {
+      throw new UnauthorizedException('This clinic account has been deactivated.');
+    }
+
     // Fail closed: an unlinked PATIENT token must never reach a handler whose
     // ownership check is guarded by `user.patient_id`.
     if (user.role === UserRole.PATIENT && !user.patient_id) {

@@ -36,7 +36,14 @@ export default function AdminCreateUserPage() {
   useEffect(() => {
     adminApiClient
       .get('/admin/tenants')
-      .then((res) => setTenants(res.data || []))
+      .then((res) => {
+        const list = res.data || [];
+        setTenants(list);
+        const preset = new URLSearchParams(window.location.search).get('tenant');
+        if (preset && list.some((x: any) => x.id === preset)) {
+          setFormData((prev) => ({ ...prev, tenant_id: preset, role: 'CLINIC_OWNER' }));
+        }
+      })
       .catch(() => toast.error(t('admin.users.failed_load_clinics')))
       .finally(() => setLoadingTenants(false));
   }, []);

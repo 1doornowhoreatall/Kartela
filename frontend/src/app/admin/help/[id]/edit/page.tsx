@@ -31,7 +31,12 @@ export default function AdminEditHelpPage() {
     adminApiClient
       .get('/admin/help')
       .then((res) => {
-        const article = (res.data || []).find((a: any) => a.id === id);
+        const list = Array.isArray(res.data)
+          ? res.data
+          : Array.isArray(res.data?.data)
+            ? res.data.data
+            : [];
+        const article = list.find((a: any) => a.id === id);
         if (!article) {
           toast.error(t('admin.help.not_found'));
           router.push('/admin/help');

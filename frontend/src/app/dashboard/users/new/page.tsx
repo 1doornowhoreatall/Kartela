@@ -16,7 +16,6 @@ const ROLE_LABELS: Record<string, string> = {
   RECEPTIONIST: 'Receptionist',
   LABORATORY_STAFF: 'Lab Staff',
   ACCOUNTANT: 'Accountant',
-  PATIENT: 'Patient',
 };
 
 export default function NewUserPage() {
@@ -106,7 +105,9 @@ export default function NewUserPage() {
               <input type="password" required minLength={8} value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500" />
-              <p className="text-[10px] text-slate-400">User will be prompted to change this on first login.</p>
+              <p className="text-[10px] text-slate-400">
+                Min. 8 characters with uppercase, lowercase, number and symbol. Not forced to change on first sign-in — share it securely.
+              </p>
             </div>
 
             <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">

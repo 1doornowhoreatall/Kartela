@@ -8,6 +8,15 @@ import { ArrowLeft, Loader2, Layers } from 'lucide-react';
 import adminApiClient from '@/lib/admin-api-client';
 import { toast } from '@/store/use-toast-store';
 
+const FEATURE_LABELS: Record<string, string> = {
+  emr: 'EMR / SOAP notes',
+  appointments: 'Appointments & calendar',
+  prescriptions: 'Prescriptions',
+  billing: 'Billing & invoices',
+  lab: 'Lab orders',
+  imaging: 'Imaging orders',
+};
+
 export default function AdminEditPlanPage() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -27,6 +36,14 @@ export default function AdminEditPlanPage() {
     max_storage_mb: '',
     sort_order: '',
     is_active: true,
+    features: {
+      emr: false,
+      appointments: false,
+      prescriptions: false,
+      billing: false,
+      lab: false,
+      imaging: false,
+    } as Record<string, boolean>,
   });
 
   useEffect(() => {
@@ -50,6 +67,9 @@ export default function AdminEditPlanPage() {
           max_storage_mb: String(plan.max_storage_mb ?? ''),
           sort_order: String(plan.sort_order ?? ''),
           is_active: plan.is_active ?? true,
+          features: Object.fromEntries(
+            Object.keys(FEATURE_LABELS).map((k) => [k, Boolean(plan.features?.[k])]),
+          ) as Record<string, boolean>,
         });
       })
       .catch(() => toast.error(t('admin.plans.failed_load')))
@@ -62,6 +82,13 @@ export default function AdminEditPlanPage() {
       ...formData,
       [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value,
     });
+  };
+
+  const toggleFeature = (key: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      features: { ...prev.features, [key]: !prev.features[key] },
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -79,6 +106,7 @@ export default function AdminEditPlanPage() {
         max_storage_mb: Number(formData.max_storage_mb) || 500,
         sort_order: Number(formData.sort_order) || 0,
         is_active: formData.is_active,
+        features: formData.features,
       });
       toast.success(t('admin.plans.plan_updated'));
       router.push('/admin/plans');
@@ -127,9 +155,10 @@ export default function AdminEditPlanPage() {
               <input
                 type="text"
                 name="name"
+                readOnly
                 value={formData.name}
-                onChange={handleChange}
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+                title="System name is the key used by clinics; it is read-only here."
+                className="w-full cursor-not-allowed rounded-lg border border-slate-700 bg-slate-800/50 px-3 py-2 text-sm text-slate-400 focus:outline-none"
               />
             </div>
             <div className="space-y-1.5">
@@ -238,6 +267,27 @@ export default function AdminEditPlanPage() {
               <label htmlFor="is_active" className="text-sm font-medium text-slate-300">
                 {t('admin.plans.active')}
               </label>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-slate-300">Included features</label>
+            <p className="text-xs text-slate-400">
+              Only checked features are granted by SubscriptionGuard. Changing these takes effect
+              immediately for every clinic on this plan.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {Object.entries(FEATURE_LABELS).map(([key, label]) => (
+                <label key={key} className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2 text-sm text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.features[key])}
+                    onChange={() => toggleFeature(key)}
+                    className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-sky-500 focus:ring-sky-500"
+                  />
+                  {label}
+                </label>
+              ))}
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsOptional, IsInt, Min } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsString, IsOptional, IsInt, Min } from 'class-validator';
 
 export class CreateHelpArticleDto {
   @IsNotEmpty({ message: 'Title is required' })
@@ -29,4 +29,8 @@ export class CreateHelpArticleDto {
   @IsInt()
   @Min(0)
   order_index?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  published?: boolean;
 }

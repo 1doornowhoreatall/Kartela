@@ -16,6 +16,7 @@ const ROLE_LABELS: Record<string, string> = {
   LABORATORY_STAFF: 'Lab Staff',
   ACCOUNTANT: 'Accountant',
 };
+const ASSIGNABLE_ROLES = Object.keys(ROLE_LABELS);
 
 export default function AdminEditUserPage() {
   const { t } = useTranslation();
@@ -74,14 +75,19 @@ export default function AdminEditUserPage() {
     e.preventDefault();
     try {
       setSubmitting(true);
+      // PATIENT and SUPER_ADMIN are not in AdminCreatableRole. Sending their
+      // role back would fail DTO validation, so leave role/tenant untouched.
+      const roleLocked = !ASSIGNABLE_ROLES.includes(formData.role);
       const payload: any = {
-        tenant_id: formData.tenant_id,
         first_name: formData.first_name,
         last_name: formData.last_name,
         phone: formData.phone || undefined,
-        role: formData.role,
         is_active: formData.is_active,
       };
+      if (!roleLocked) {
+        payload.tenant_id = formData.tenant_id;
+        payload.role = formData.role;
+      }
       if (formData.password) payload.password = formData.password;
 
       await adminApiClient.patch(`/admin/users/${id}`, payload);
@@ -132,12 +138,18 @@ export default function AdminEditUserPage() {
               name="tenant_id"
               value={formData.tenant_id}
               onChange={handleChange}
-              className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
+              disabled={!ASSIGNABLE_ROLES.includes(formData.role)}
+              className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             >
               {tenants.map((tenant) => (
                 <option key={tenant.id} value={tenant.id}>{tenant.name}</option>
               ))}
             </select>
+            {!ASSIGNABLE_ROLES.includes(formData.role) && (
+              <p className="text-[11px] text-slate-500">
+                This account&apos;s role is not managed from the platform panel; clinic and role stay fixed.
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -194,8 +206,12 @@ export default function AdminEditUserPage() {
                 name="role"
                 value={formData.role}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
+                disabled={!ASSIGNABLE_ROLES.includes(formData.role)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               >
+                {!ASSIGNABLE_ROLES.includes(formData.role) && (
+                  <option value={formData.role}>{formData.role} — managed by clinic</option>
+                )}
                 {Object.entries(ROLE_LABELS).map(([key, label]) => (
                   <option key={key} value={key}>{label}</option>
                 ))}

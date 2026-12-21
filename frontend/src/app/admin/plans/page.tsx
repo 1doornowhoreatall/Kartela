@@ -19,6 +19,7 @@ interface Plan {
   max_patients: number;
   max_storage_mb: number;
   is_active: boolean;
+  features?: Record<string, boolean>;
 }
 
 export default function AdminPlansPage() {
@@ -100,6 +101,7 @@ export default function AdminPlansPage() {
                 <th className="px-4 py-3 font-medium">{t('admin.plans.monthly')}</th>
                 <th className="px-4 py-3 font-medium">{t('admin.plans.yearly')}</th>
                 <th className="px-4 py-3 font-medium">{t('admin.plans.limits')}</th>
+                <th className="px-4 py-3 font-medium">Features</th>
                 <th className="px-4 py-3 font-medium">{t('admin.plans.status')}</th>
                 <th className="px-4 py-3 font-medium">{t('admin.plans.actions')}</th>
               </tr>
@@ -121,6 +123,12 @@ export default function AdminPlansPage() {
                   <td className="px-4 py-3 text-slate-300 truncate max-w-[200px]">{plan.price_yearly.toLocaleString()} ALL</td>
                   <td className="px-4 py-3 text-slate-300 text-xs">
                     {plan.max_users} users · {plan.max_patients} patients · {plan.max_storage_mb} MB
+                  </td>
+                  <td className="px-4 py-3 text-slate-300 text-xs">
+                    {Object.entries(plan.features || {})
+                      .filter(([, enabled]) => enabled)
+                      .map(([key]) => key)
+                      .join(', ') || '—'}
                   </td>
                   <td className="px-4 py-3">
                     {plan.is_active ? (

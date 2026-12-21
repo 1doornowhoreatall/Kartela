@@ -152,12 +152,13 @@ export default function AdminDashboardPage() {
               {stats?.systemHealth?.overall === 'operational' ? t('admin.dashboard.all_operational') : t('admin.dashboard.degraded')}
             </span>
           </div>
+          <p className="mb-4 text-[11px] leading-relaxed text-slate-500">
+            {t('admin.dashboard.system_health_note')}
+          </p>
           <div className="grid grid-cols-2 gap-4">
             {(stats?.systemHealth?.items || [
               { name: 'API', icon: 'zap', status: 'unknown' },
               { name: 'Database', icon: 'database', status: 'unknown' },
-              { name: 'Backend', icon: 'server', status: 'unknown' },
-              { name: 'Health Check', icon: 'activity', status: 'unknown' },
             ]).map((item: any) => {
               const icons: Record<string, any> = { zap: Zap, database: Database, server: Server, activity: Activity };
               const Icon = icons[item.icon] || Activity;

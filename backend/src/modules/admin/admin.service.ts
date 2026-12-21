@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, NotFoundException, ConflictException, Logger } from '@nestjs/common';
+import { Injectable, UnauthorizedException, NotFoundException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AdminLoginDto } from './dto/admin-login.dto.js';
@@ -6,7 +6,7 @@ import { CreateTenantDto, UpdateTenantDto } from './dto/tenant-admin.dto.js';
 import { UpdateUserAdminDto } from './dto/update-user-admin.dto.js';
 import { CreateUserAdminDto } from './dto/create-user-admin.dto.js';
 import { CreatePlanDto, UpdatePlanDto } from './dto/plan-admin.dto.js';
-import { SubscriptionStatus, UserRole } from '@prisma/client';
+import { SubscriptionPlan, SubscriptionStatus, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -19,7 +19,7 @@ export class AdminService {
   ) {}
 
   private async writeAuditLog(
-    tenantId: string,
+    tenantId: string | null,
     adminId: string | null,
     action: string,
     targetTable: string | null,
@@ -29,13 +29,15 @@ export class AdminService {
     ipAddress: string | null,
     userAgent: string | null,
   ) {
-    if (!tenantId) return;
     try {
       await this.prisma.runWithoutRls((tx) =>
         tx.auditLog.create({
           data: {
-            tenant_id: tenantId,
-            user_id: adminId,
+            tenant_id: tenantId || null,
+            // Platform admins are NOT users; putting their id in user_id broke
+            // the users FK and made every admin audit insert fail silently.
+            user_id: null,
+            platform_admin_id: adminId ?? null,
             action,
             target_table: targetTable,
             target_id: targetId,
@@ -102,6 +104,11 @@ export class AdminService {
       WHERE id = ${admin.id}
     `);
 
+    await this.writeAuditLog(
+      null, admin.id, 'ADMIN_LOGIN', 'platform_admins', admin.id, null,
+      { email: admin.email }, ip ?? null, userAgent ?? null,
+    );
+
     const payload = {
       sub: admin.id,
       email: admin.email,
@@ -124,10 +131,20 @@ export class AdminService {
       this.prisma.runWithoutRls((tx) => tx.tenant.count()),
       this.prisma.runWithoutRls((tx) => tx.user.count()),
       this.prisma.runWithoutRls((tx) => tx.patient.count()),
-      this.prisma.runWithoutRls((tx) => tx.subscription.count({ where: { status: 'ACTIVE' } })),
+      // Count clinics with an active subscription (a clinic may have more than
+      // one subscription row over time; counting rows overstated the number).
+      this.prisma.runWithoutRls(async (tx) => {
+        const rows = await tx.subscription.findMany({
+          where: { status: 'ACTIVE' },
+          select: { tenant_id: true },
+          distinct: ['tenant_id'],
+        });
+        return rows.length;
+      }),
       this.prisma.runWithoutRls((tx) =>
         tx.subscription.groupBy({
           by: ['plan_id'],
+          where: { status: 'ACTIVE' },
           _count: { id: true },
         }),
       ),
@@ -138,6 +155,7 @@ export class AdminService {
           include: {
             tenant: { select: { name: true } },
             user: { select: { first_name: true, last_name: true } },
+            platformAdmin: { select: { first_name: true, last_name: true } },
           },
         }),
       ),
@@ -177,7 +195,11 @@ export class AdminService {
       recentActivity: recentActivity.map((log) => ({
         action: log.action,
         tenant_name: (log as any).tenant?.name || null,
-        user_name: (log as any).user ? `${(log as any).user.first_name} ${(log as any).user.last_name}` : null,
+        user_name: (log as any).user
+          ? `${(log as any).user.first_name} ${(log as any).user.last_name}`
+          : (log as any).platformAdmin
+            ? `Platform admin: ${(log as any).platformAdmin.first_name} ${(log as any).platformAdmin.last_name}`
+            : null,
         created_at: log.created_at,
       })),
       systemHealth: {
@@ -205,24 +227,61 @@ export class AdminService {
     // Platform-admin operation: cross-tenant by design (bypasses tenant RLS).
     const existing = await this.prisma.runWithoutRls((tx) =>
       tx.tenant.findFirst({
-        where: { OR: [{ email: dto.email }, { name: dto.name }] },
+        where: {
+          OR: [
+            { email: dto.email },
+            { name: dto.name },
+            ...(dto.fiscal_code ? [{ fiscal_code: dto.fiscal_code }] : []),
+          ],
+        },
       }),
     );
     if (existing) {
       throw new ConflictException('Tenant with this email or name already exists');
     }
 
-    const tenant = await this.prisma.runWithoutRls((tx) =>
-      tx.tenant.create({
+    // A platform-admin-created clinic must be usable immediately:
+    //  * email_verified=true — otherwise its owner can never sign in (no SMTP
+    //    verification flow exists for admin-created clinics);
+    //  * subscription_plan=FREE + an ACTIVE FREE subscription — the old code
+    //    left the column on its PRO default with no subscription row, silently
+    //    granting paid features for free and making the Subscriptions page
+    //    disagree with the clinic row.
+    const tenant = await this.prisma.runWithoutRls(async (tx) => {
+      const created = await tx.tenant.create({
         data: {
           name: dto.name,
           email: dto.email,
           fiscal_code: dto.fiscal_code ?? null,
           phone: dto.phone ?? null,
           address: dto.address ?? null,
+          subscription_plan: SubscriptionPlan.FREE,
+          email_verified: true,
+          email_verified_at: new Date(),
         },
-      }),
-    );
+      });
+
+      const freePlan = await tx.plan.findUnique({ where: { name: 'FREE' } });
+      if (freePlan) {
+        const now = new Date();
+        const periodEnd = new Date(now);
+        periodEnd.setMonth(periodEnd.getMonth() + 1);
+        await tx.subscription.create({
+          data: {
+            tenant_id: created.id,
+            plan_id: freePlan.id,
+            status: 'ACTIVE',
+            amount: 0,
+            currency: 'ALL',
+            interval: 'monthly',
+            current_period_start: now,
+            current_period_end: periodEnd,
+          },
+        });
+      }
+
+      return created;
+    });
 
     await this.writeAuditLog(
       tenant.id, adminId, 'ADMIN_CREATE_TENANT',
@@ -247,6 +306,17 @@ export class AdminService {
       subscription_plan: tenant.subscription_plan,
     };
 
+    let planToAssign: { id: string; name: string } | null = null;
+    if (dto.subscription_plan !== undefined) {
+      const plan = await this.prisma.plan.findUnique({ where: { name: dto.subscription_plan } });
+      if (!plan || !plan.is_active) {
+        throw new BadRequestException(
+          `Plan ${dto.subscription_plan} is not active. Choose an active plan (FREE, BASIC or PREMIUM).`,
+        );
+      }
+      planToAssign = { id: plan.id, name: plan.name };
+    }
+
     const data: Record<string, unknown> = {};
     if (dto.name !== undefined) data.name = dto.name;
     if (dto.email !== undefined) data.email = dto.email;
@@ -256,12 +326,41 @@ export class AdminService {
     if (dto.subscription_plan !== undefined) data.subscription_plan = dto.subscription_plan;
     if (dto.is_active !== undefined) data.is_active = dto.is_active;
 
-    const updated = await this.prisma.runWithoutRls((tx) =>
-      tx.tenant.update({
-        where: { id },
-        data,
-      }),
-    );
+    // Keep the subscription row in sync with the clinic plan; otherwise the
+    // Subscriptions page and plan distribution report a different plan than the
+    // one SubscriptionGuard actually enforces.
+    const updated = await this.prisma.runWithoutRls(async (tx) => {
+      const result = await tx.tenant.update({ where: { id }, data });
+      if (planToAssign) {
+        const latest = await tx.subscription.findFirst({
+          where: { tenant_id: id },
+          orderBy: { created_at: 'desc' },
+        });
+        if (latest) {
+          await tx.subscription.update({
+            where: { id: latest.id },
+            data: { plan_id: planToAssign.id, status: 'ACTIVE' },
+          });
+        } else {
+          const now = new Date();
+          const periodEnd = new Date(now);
+          periodEnd.setMonth(periodEnd.getMonth() + 1);
+          await tx.subscription.create({
+            data: {
+              tenant_id: id,
+              plan_id: planToAssign.id,
+              status: 'ACTIVE',
+              amount: 0,
+              currency: 'ALL',
+              interval: 'monthly',
+              current_period_start: now,
+              current_period_end: periodEnd,
+            },
+          });
+        }
+      }
+      return result;
+    });
 
     await this.writeAuditLog(
       id, adminId, 'ADMIN_UPDATE_TENANT',
@@ -292,6 +391,7 @@ export class AdminService {
           email: true,
           first_name: true,
           last_name: true,
+          phone: true,
           role: true,
           is_active: true,
           tenant_id: true,
@@ -371,7 +471,32 @@ export class AdminService {
     };
 
     const data: Record<string, unknown> = {};
-    if (dto.tenant_id !== undefined) data.tenant_id = dto.tenant_id;
+    if (
+      dto.role !== undefined &&
+      dto.role !== existingUser.role &&
+      (existingUser.role === UserRole.PATIENT || existingUser.role === UserRole.SUPER_ADMIN)
+    ) {
+      throw new BadRequestException(
+        `A ${existingUser.role} account's role cannot be changed from the platform panel.`,
+      );
+    }
+    if (dto.tenant_id !== undefined && dto.tenant_id !== existingUser.tenant_id) {
+      if (existingUser.role === UserRole.PATIENT || existingUser.role === UserRole.SUPER_ADMIN) {
+        throw new BadRequestException(
+          `A ${existingUser.role} account cannot be moved to another clinic; its records are linked to the current clinic.`,
+        );
+      }
+      const targetTenant = await this.prisma.runWithoutRls((tx) =>
+        tx.tenant.findUnique({ where: { id: dto.tenant_id! }, select: { id: true, is_active: true } }),
+      );
+      if (!targetTenant) {
+        throw new NotFoundException('Target tenant not found');
+      }
+      if (!targetTenant.is_active) {
+        throw new BadRequestException('Cannot move a user into a deactivated clinic');
+      }
+      data.tenant_id = dto.tenant_id;
+    }
     if (dto.first_name !== undefined) data.first_name = dto.first_name;
     if (dto.last_name !== undefined) data.last_name = dto.last_name;
     if (dto.phone !== undefined) data.phone = dto.phone;
@@ -424,7 +549,13 @@ export class AdminService {
     const subscription = await this.prisma.runWithoutRls((tx) =>
       tx.subscription.findUnique({
         where: { id },
-        select: { id: true, status: true, tenant_id: true },
+        select: {
+          id: true,
+          status: true,
+          tenant_id: true,
+          plan_id: true,
+          tenant: { select: { subscription_plan: true } },
+        },
       }),
     );
 
@@ -432,18 +563,33 @@ export class AdminService {
       throw new NotFoundException('Subscription not found');
     }
 
-    const updated = await this.prisma.runWithoutRls((tx) =>
-      tx.subscription.update({
-        where: { id },
-        data: { status },
-      }),
+    const plan = await this.prisma.runWithoutRls((tx) =>
+      tx.plan.findUnique({ where: { id: subscription.plan_id }, select: { name: true } }),
     );
+    const resolvedPlan = plan && Object.values(SubscriptionPlan).includes(plan.name as SubscriptionPlan)
+      ? (plan.name as SubscriptionPlan)
+      : SubscriptionPlan.FREE;
+    const effectivePlan =
+      status === 'ACTIVE' || status === 'TRIAL' ? resolvedPlan : SubscriptionPlan.FREE;
+
+    // A status change must actually change entitlements. Previously this only
+    // flipped subscription.status while tenants.subscription_plan and the
+    // SubscriptionGuard kept granting the old plan — the UI confirmation said
+    // "this will revoke access" and nothing was revoked.
+    const updated = await this.prisma.runWithoutRls(async (tx) => {
+      const row = await tx.subscription.update({ where: { id }, data: { status } });
+      await tx.tenant.update({
+        where: { id: subscription.tenant_id },
+        data: { subscription_plan: effectivePlan },
+      });
+      return row;
+    });
 
     await this.writeAuditLog(
       subscription.tenant_id, adminId, 'ADMIN_UPDATE_SUBSCRIPTION',
       'subscriptions', id,
-      { status: subscription.status },
-      { status },
+      { status: subscription.status, subscription_plan: subscription.tenant?.subscription_plan ?? null },
+      { status, subscription_plan: effectivePlan },
       ip ?? null, userAgent ?? null,
     );
 
@@ -458,6 +604,7 @@ export class AdminService {
         include: {
           tenant: { select: { id: true, name: true } },
           user: { select: { id: true, email: true, first_name: true, last_name: true } },
+          platformAdmin: { select: { id: true, email: true, first_name: true, last_name: true } },
         },
       }),
     );
@@ -470,6 +617,9 @@ export class AdminService {
   }
 
   async createPlan(dto: CreatePlanDto, adminId: string | null, ip?: string | null, userAgent?: string | null) {
+    const features = this.normalizePlanFeatures(
+      dto.features ?? { emr: true, appointments: true, prescriptions: true },
+    );
     const existing = await this.prisma.plan.findUnique({ where: { name: dto.name } });
     if (existing) {
       throw new ConflictException('Plan with this name already exists');
@@ -485,15 +635,15 @@ export class AdminService {
         max_users: dto.max_users ?? 1,
         max_patients: dto.max_patients ?? 100,
         max_storage_mb: dto.max_storage_mb ?? 500,
-        features: dto.features ?? {},
+        features,
         is_active: dto.is_active ?? true,
         sort_order: dto.sort_order ?? 0,
       },
     });
 
     await this.writeAuditLog(
-      '', adminId, 'ADMIN_CREATE_PLAN',
-      'plans', plan.id, null, { name: plan.name },
+      null, adminId, 'ADMIN_CREATE_PLAN',
+      'plans', plan.id, null, { name: plan.name, features },
       ip ?? null, userAgent ?? null,
     );
 
@@ -506,16 +656,49 @@ export class AdminService {
       throw new NotFoundException('Plan not found');
     }
 
-    const oldValues = { name: plan.name, is_active: plan.is_active, price_monthly: plan.price_monthly };
+    const oldValues = {
+      name: plan.name,
+      is_active: plan.is_active,
+      price_monthly: plan.price_monthly,
+      features: plan.features,
+    };
+
+    const data: Record<string, unknown> = {};
+    if (dto.name !== undefined && dto.name !== plan.name) {
+      // Plan.name is the join key used by tenants.subscription_plan and
+      // SubscriptionGuard. Renaming a plan that is assigned would silently cut
+      // those clinics off ("Subscription plan not found").
+      const used =
+        (await this.prisma.subscription.count({ where: { plan_id: id } })) +
+        (await this.prisma.tenant.count({ where: { subscription_plan: plan.name as SubscriptionPlan } }));
+      if (used > 0) {
+        throw new BadRequestException(
+          `Cannot rename plan ${plan.name}: it is assigned to ${used} subscription(s)/clinic(s). Move them first.`,
+        );
+      }
+      const duplicate = await this.prisma.plan.findUnique({ where: { name: dto.name } });
+      if (duplicate) throw new ConflictException('Plan with this name already exists');
+      data.name = dto.name;
+    }
+    if (dto.is_active !== undefined) {
+      if (!dto.is_active) {
+        await this.assertPlanNotInUse(plan.id, plan.name, 'deactivate');
+      }
+      data.is_active = dto.is_active;
+    }
+    if (dto.features !== undefined) data.features = this.normalizePlanFeatures(dto.features);
+    for (const key of ['display_name_sq', 'display_name_en', 'price_monthly', 'price_yearly', 'max_users', 'max_patients', 'max_storage_mb', 'sort_order'] as const) {
+      if ((dto as any)[key] !== undefined) data[key] = (dto as any)[key];
+    }
 
     const updated = await this.prisma.plan.update({
       where: { id },
-      data: dto as any,
+      data: data as any,
     });
 
     await this.writeAuditLog(
-      '', adminId, 'ADMIN_UPDATE_PLAN',
-      'plans', id, oldValues, dto as any,
+      null, adminId, 'ADMIN_UPDATE_PLAN',
+      'plans', id, oldValues, data as any,
       ip ?? null, userAgent ?? null,
     );
 
@@ -528,17 +711,53 @@ export class AdminService {
       throw new NotFoundException('Plan not found');
     }
 
+    await this.assertPlanNotInUse(plan.id, plan.name, 'deactivate');
+
     const updated = await this.prisma.plan.update({
       where: { id },
       data: { is_active: false },
     });
 
     await this.writeAuditLog(
-      '', adminId, 'ADMIN_DEACTIVATE_PLAN',
+      null, adminId, 'ADMIN_DEACTIVATE_PLAN',
       'plans', id, { is_active: true }, { is_active: false },
       ip ?? null, userAgent ?? null,
     );
 
     return updated;
+  }
+
+  /**
+   * Plan features are a small, explicit allow-list. Never let an admin write
+   * arbitrary keys into Plan.features (e.g. misspelled "biling" would silently
+   * do nothing) and never let them switch on telemedicine/AI from the plan
+   * editor while those surfaces are not launch-safe.
+   */
+  private normalizePlanFeatures(input: unknown): Record<string, boolean> {
+    const allowed = ['emr', 'appointments', 'prescriptions', 'billing', 'lab', 'imaging'];
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw new BadRequestException('features must be an object of boolean feature flags');
+    }
+    const out: Record<string, boolean> = {};
+    for (const key of allowed) {
+      if ((input as Record<string, unknown>)[key] === true) out[key] = true;
+    }
+    return out;
+  }
+
+  private async assertPlanNotInUse(planId: string, planName: string, action: string) {
+    const [subscriptions, tenants] = await Promise.all([
+      this.prisma.subscription.count({
+        where: { plan_id: planId, status: { in: ['ACTIVE', 'TRIAL'] } },
+      }),
+      this.prisma.tenant.count({
+        where: { subscription_plan: planName as SubscriptionPlan },
+      }),
+    ]);
+    if (subscriptions > 0 || tenants > 0) {
+      throw new BadRequestException(
+        `Cannot ${action} plan ${planName}: ${tenants} clinic(s) and ${subscriptions} active subscription(s) use it. Move those clinics to another plan first.`,
+      );
+    }
   }
 }

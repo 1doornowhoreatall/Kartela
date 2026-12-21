@@ -49,8 +49,14 @@ describe('AdminService', () => {
       count: jest.fn().mockResolvedValue(5),
       findMany: jest.fn().mockResolvedValue([mockTenant]),
       findFirst: jest.fn().mockResolvedValue(null),
+      findUnique: jest.fn().mockResolvedValue(mockTenant),
       create: jest.fn().mockResolvedValue(mockTenant),
       update: jest.fn().mockResolvedValue(mockTenant),
+    };
+
+    const planMock = {
+      findMany: jest.fn().mockResolvedValue([{ id: 'plan-uuid-1', name: 'BASIC', is_active: true }]),
+      findUnique: jest.fn().mockResolvedValue({ id: 'plan-uuid-1', name: 'FREE', is_active: true }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -80,10 +86,24 @@ describe('AdminService', () => {
                 },
                 subscription: {
                   count: jest.fn().mockResolvedValue(3),
+                  findMany: jest.fn().mockResolvedValue([
+                    { tenant_id: 'tenant-uuid-1' },
+                    { tenant_id: 'tenant-uuid-2' },
+                    { tenant_id: 'tenant-uuid-3' },
+                  ]),
+                  findFirst: jest.fn().mockResolvedValue(null),
+                  create: jest.fn().mockResolvedValue({ id: 'sub-new' }),
                   groupBy: jest.fn().mockResolvedValue([{ plan_id: 'plan-uuid-1', _count: { id: 3 } }]),
-                  findUnique: jest.fn().mockResolvedValue({ id: 'sub-uuid-1', status: 'TRIAL', tenant_id: 'tenant-uuid-1' }),
+                  findUnique: jest.fn().mockResolvedValue({
+                    id: 'sub-uuid-1',
+                    status: 'TRIAL',
+                    tenant_id: 'tenant-uuid-1',
+                    plan_id: 'plan-uuid-1',
+                    tenant: { subscription_plan: 'PRO' },
+                  }),
                   update: jest.fn().mockResolvedValue({ id: 'sub-uuid-1', status: 'ACTIVE' }),
                 },
+                plan: planMock,
                 auditLog: {
                   create: jest.fn().mockResolvedValue({}),
                   findMany: jest.fn().mockResolvedValue([]),
@@ -92,6 +112,7 @@ describe('AdminService', () => {
             ),
             plan: {
               findMany: jest.fn().mockResolvedValue([{ id: 'plan-uuid-1', name: 'BASIC' }]),
+              findUnique: jest.fn().mockResolvedValue({ id: 'plan-uuid-1', name: 'FREE', is_active: true }),
             },
             $queryRaw: jest.fn().mockResolvedValue([{ failed_login_attempts: 0, lockout_until: null }]),
             $executeRaw: jest.fn().mockResolvedValue(undefined),

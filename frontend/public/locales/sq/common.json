@@ -1358,14 +1358,15 @@
       "loading": "Duke ngarkuar...",
       "no_subscription_data": "Nuk ka të dhëna abonimi ende",
       "no_recent_activity": "Nuk ka aktivitet të fundit",
-      "all_operational": "Të Gjitha Operative",
+      "all_operational": "Shërbimet e kontrolluara operative",
       "degraded": "E Ulur",
-      "all_systems_operational": "Të Gjitha Sistemet Operative",
+      "all_systems_operational": "API dhe baza e të dhënave operative",
       "some_systems_degraded": "Disa Sisteme të Ulura",
       "operational": "Operativ",
       "platform_admin": "Administrator",
       "unknown": "E panjohur",
-      "status_unavailable": "Statusi i padisponueshëm"
+      "status_unavailable": "Statusi i padisponueshëm",
+      "system_health_note": "Kontrolli mbulon vetëm API-në dhe bazën e të dhënave. Redis, disku dhe cron nuk maten."
     },
     "tenants": {
       "clinics": "Klinikat",

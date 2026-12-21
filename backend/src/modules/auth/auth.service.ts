@@ -201,6 +201,13 @@ export class AuthService {
     if (tenant && !tenant.email_verified) {
       throw new UnauthorizedException('Please verify your email address before logging in.');
     }
+    // Admin "Suspend clinic" must actually stop access. Previously the toggle
+    // only wrote tenants.is_active, which nothing read.
+    if (tenant && tenant.is_active === false) {
+      throw new UnauthorizedException(
+        'This clinic account has been deactivated. Contact the Kartela administrator.',
+      );
+    }
 
     if (user.lockout_until && user.lockout_until > new Date()) {
       const minutesRemaining = Math.ceil(
@@ -250,6 +257,12 @@ export class AuthService {
       throw new UnauthorizedException(
         'This patient account is not linked to a patient record. Contact your clinic.',
       );
+    }
+    const mfaTenant = await this.prisma.runWithoutRls((tx) =>
+      tx.tenant.findUnique({ where: { id: user.tenant_id }, select: { is_active: true } }),
+    );
+    if (mfaTenant && mfaTenant.is_active === false) {
+      throw new UnauthorizedException('This clinic account has been deactivated.');
     }
 
     if (user.failed_login_attempts > 0 || user.lockout_until) {
@@ -619,10 +632,16 @@ export class AuthService {
     // Do not let an unverified registration mint tokens indefinitely through
     // refresh: login already blocks unverified tenants, refresh must too.
     const tenant = await this.prisma.runWithoutRls((tx) =>
-      tx.tenant.findUnique({ where: { id: user.tenant_id }, select: { email_verified: true } }),
+      tx.tenant.findUnique({
+        where: { id: user.tenant_id },
+        select: { email_verified: true, is_active: true },
+      }),
     );
     if (tenant && !tenant.email_verified) {
       throw new UnauthorizedException('Please verify your email address before logging in.');
+    }
+    if (tenant && tenant.is_active === false) {
+      throw new UnauthorizedException('This clinic account has been deactivated.');
     }
 
     const isMatch = await bcrypt.compare(token, user.refresh_token_hash);

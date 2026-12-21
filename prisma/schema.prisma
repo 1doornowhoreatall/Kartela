@@ -116,6 +116,8 @@ model PlatformAdmin {
   created_at            DateTime  @default(now())
   updated_at            DateTime  @updatedAt
 
+  auditLogs             AuditLog[] @relation("PlatformAdminAuditLogs")
+
   @@map("platform_admins")
 }
 
@@ -1157,8 +1159,9 @@ model InventoryMovement {
 
 model AuditLog {
   id           String   @id @default(uuid())
-  tenant_id    String
+  tenant_id    String?
   user_id      String?
+  platform_admin_id String?
   action       String // e.g., LOGIN, VIEW_PATIENT, UPDATE_PRESCRIPTION, DELETE_RECORD
   target_table String?
   target_id    String?
@@ -1168,11 +1171,13 @@ model AuditLog {
   user_agent   String?
   created_at   DateTime @default(now())
 
-  tenant Tenant @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
-  user   User?  @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  tenant        Tenant?        @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  user          User?          @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  platformAdmin PlatformAdmin? @relation("PlatformAdminAuditLogs", fields: [platform_admin_id], references: [id], onDelete: SetNull)
 
   @@index([tenant_id])
   @@index([user_id])
+  @@index([platform_admin_id])
   @@index([created_at])
   @@map("audit_logs")
 }
