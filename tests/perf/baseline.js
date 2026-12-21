@@ -42,13 +42,19 @@ export function setup() {
     JSON.stringify({ identifier: EMAIL, password: PASSWORD }),
     { headers: { 'Content-Type': 'application/json' } },
   );
-  let body = {};
-  try { body = res.json(); } catch (e) { /* non-JSON */ }
-  const token =
-    (body && body.data && body.data.access_token) ||
-    (body && body.access_token) ||
-    (body && body.data && body.data.tokens && body.data.tokens.access_token) ||
-    null;
+  // k6 exposes Set-Cookie values via res.cookies; the access token is an
+  // HttpOnly cookie named `accessToken` (removed from the JSON body).
+  let token = (res.cookies && res.cookies.accessToken) || null;
+  if (!token) {
+    let body = {};
+    try { body = res.json(); } catch (e) { /* non-JSON */ }
+    token =
+      (body && body.data && body.data.accessToken) ||
+      (body && body.data && body.data.access_token) ||
+      (body && body.accessToken) ||
+      (body && body.access_token) ||
+      null;
+  }
   if (!token) {
     console.warn('login failed (' + res.status + '); running health-only baseline. ' + String(res.body).slice(0, 200));
   }

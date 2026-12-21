@@ -1,6 +1,7 @@
 import {
   splitName, mapGender, mapPatient, mapPractitioner, mapOrganization,
   mapAppointment, mapEncounter, mapCondition, mapAllergyIntolerance, mapObservationsFromVital,
+  mapMedicationRequest, mapServiceRequest, mapDiagnosticReport, mapDocumentReference,
 } from './fhir-mappers';
 
 describe('FHIR mappers', () => {
@@ -191,6 +192,92 @@ describe('FHIR mappers', () => {
       });
       expect(obs).toHaveLength(1);
       expect(obs[0].id).toBe('v2-weight_kg');
+    });
+  });
+
+  describe('mapMedicationRequest', () => {
+    const item = {
+      id: 'pi1', medication_name: 'Amoxicillin', active_ingredient: 'Amoxicillin',
+      dosage: '500mg', frequency: '3x daily', duration_days: 7, instructions: 'After meals',
+      prescription: {
+        id: 'rx1', patient_id: 'p1', doctor_id: 'u1',
+        prescription_status: 'FINALIZED', is_cancelled: false, created_at: new Date('2026-12-01T00:00:00Z'),
+      },
+    };
+    it('maps a finalized prescription item to an active order', () => {
+      const fhir = mapMedicationRequest(item) as any;
+      expect(fhir.resourceType).toBe('MedicationRequest');
+      expect(fhir.id).toBe('pi1');
+      expect(fhir.status).toBe('active');
+      expect(fhir.intent).toBe('order');
+      expect(fhir.medicationCodeableConcept.text).toBe('Amoxicillin');
+      expect(fhir.dosageInstruction[0].text).toContain('500mg');
+      expect(fhir.dosageInstruction[0].text).toContain('3x daily');
+      expect(fhir.subject.reference).toBe('Patient/p1');
+      expect(fhir.requester.reference).toBe('Practitioner/u1');
+    });
+    it('maps a cancelled prescription to cancelled status', () => {
+      const fhir = mapMedicationRequest({ ...item, prescription: { ...item.prescription, is_cancelled: true } }) as any;
+      expect(fhir.status).toBe('cancelled');
+    });
+    it('maps a draft prescription to draft status', () => {
+      const fhir = mapMedicationRequest({ ...item, prescription: { ...item.prescription, prescription_status: 'DRAFT' } }) as any;
+      expect(fhir.status).toBe('draft');
+    });
+  });
+
+  describe('mapServiceRequest', () => {
+    it('maps a lab order with status and references', () => {
+      const fhir = mapServiceRequest({
+        id: 'lo1', patient_id: 'p1', ordered_by_id: 'u1', status: 'COMPLETED', notes: 'CBC panel', created_at: new Date('2026-12-02T00:00:00Z'),
+      }) as any;
+      expect(fhir.resourceType).toBe('ServiceRequest');
+      expect(fhir.status).toBe('completed');
+      expect(fhir.intent).toBe('order');
+      expect(fhir.code.text).toBe('CBC panel');
+      expect(fhir.subject.reference).toBe('Patient/p1');
+      expect(fhir.requester.reference).toBe('Practitioner/u1');
+    });
+    it('falls back to a generic code when notes are absent', () => {
+      const fhir = mapServiceRequest({ id: 'lo2', patient_id: 'p1', ordered_by_id: 'u1', status: 'ORDERED', notes: null, created_at: new Date() }) as any;
+      expect(fhir.code.text).toBe('Laboratory order');
+      expect(fhir.status).toBe('active');
+    });
+  });
+
+  describe('mapDiagnosticReport', () => {
+    it('maps a validated lab result to a final report', () => {
+      const fhir = mapDiagnosticReport({
+        id: 'lr1', test_name: 'Hemoglobin', value: '14', unit: 'g/dL', reference_range: '13-17',
+        validated_at: new Date('2026-12-03T00:00:00Z'), created_at: new Date('2026-12-03T00:00:00Z'),
+        lab_order: { id: 'lo1', patient_id: 'p1', ordered_by_id: 'u1', status: 'COMPLETED', created_at: new Date() },
+      }) as any;
+      expect(fhir.resourceType).toBe('DiagnosticReport');
+      expect(fhir.status).toBe('final');
+      expect(fhir.code.text).toBe('Hemoglobin');
+      expect(fhir.subject.reference).toBe('Patient/p1');
+      expect(fhir.performer[0].reference).toBe('Practitioner/u1');
+      expect(fhir.note[0].text).toContain('13-17');
+    });
+    it('maps an unvalidated result to preliminary', () => {
+      const fhir = mapDiagnosticReport({ id: 'lr2', test_name: 'X', value: '1', validated_at: null, created_at: new Date(), lab_order: null }) as any;
+      expect(fhir.status).toBe('preliminary');
+      expect(fhir.subject).toBeUndefined();
+    });
+  });
+
+  describe('mapDocumentReference', () => {
+    it('maps a document with category and attachment', () => {
+      const fhir = mapDocumentReference({
+        id: 'doc1', patient_id: 'p1', file_name: 'consent.pdf', file_url: '/uploads/consent.pdf',
+        file_type: 'application/pdf', category: 'CONSENT_FORM', created_at: new Date('2026-12-04T00:00:00Z'),
+      }) as any;
+      expect(fhir.resourceType).toBe('DocumentReference');
+      expect(fhir.status).toBe('current');
+      expect(fhir.type.text).toBe('Consent form');
+      expect(fhir.subject.reference).toBe('Patient/p1');
+      expect(fhir.content[0].attachment.title).toBe('consent.pdf');
+      expect(fhir.content[0].attachment.contentType).toBe('application/pdf');
     });
   });
 });

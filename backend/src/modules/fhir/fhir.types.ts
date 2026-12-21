@@ -14,6 +14,10 @@ export const SUPPORTED_RESOURCES = [
   'Condition',
   'AllergyIntolerance',
   'Observation',
+  'MedicationRequest',
+  'ServiceRequest',
+  'DiagnosticReport',
+  'DocumentReference',
 ] as const;
 
 export type SupportedResource = (typeof SUPPORTED_RESOURCES)[number];
@@ -111,4 +115,53 @@ export interface VitalSignRow {
   heart_rate?: number | null;
   body_temp_c?: number | null;
   oxygen_saturation?: number | null;
+}
+
+export interface PrescriptionItemRow {
+  id: string;
+  medication_name: string;
+  active_ingredient?: string | null;
+  dosage: string;
+  frequency: string;
+  duration_days: number;
+  instructions?: string | null;
+  prescription?: {
+    id: string;
+    patient_id: string;
+    doctor_id: string;
+    prescription_status: string;
+    is_cancelled: boolean;
+    created_at: Date | string;
+  } | null;
+}
+
+export interface LabOrderRow {
+  id: string;
+  patient_id: string;
+  ordered_by_id: string;
+  status: string;
+  notes?: string | null;
+  created_at: Date | string;
+}
+
+export interface LabResultRow {
+  id: string;
+  test_name: string;
+  value: string;
+  unit?: string | null;
+  reference_range?: string | null;
+  vleresim?: string | null;
+  validated_at?: Date | string | null;
+  created_at: Date | string;
+  lab_order?: LabOrderRow | null;
+}
+
+export interface DocumentRow {
+  id: string;
+  patient_id: string;
+  file_name: string;
+  file_url: string;
+  file_type: string;
+  category: string;
+  created_at: Date | string;
 }

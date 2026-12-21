@@ -293,3 +293,16 @@ Seven parallel agents executed the P0/P1 backlog; all changes integrated and ver
 **Provider note:** the subagent provider hit quota/PI_AI_ERROR failures on most cycle-6 launches (fhir, fhir2, seeder, perf, refunds agents all died mid-task). The lead completed the orphaned workstreams directly; seeder2 and i18n-ast completed independently.
 
 **Carried forward to cycle 7:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); medication dispensing/pharmacy workflow + medication history; a dedicated InvoiceStatus.REFUNDED (schema cycle); FHIR write operations + remaining resources (MedicationRequest, ServiceRequest, DiagnosticReport, DocumentReference); authenticated perf baseline (needs working seeded login — k6 path); specialty templates (dentistry odontogram first); duplicate-patient detection/merge; composite tenant FKs for PrescriptionAudit; retire database/ references in remaining docs.
+
+---
+
+## 13. Cycle 7 Status (2026-12-21, lead-led — subagent provider still quota-limited)
+
+| Workstream | Owner | Result |
+|------------|-------|--------|
+| FHIR R4 completion (12-resource set) | lead | Done — added MedicationRequest, ServiceRequest, DiagnosticReport, DocumentReference; pure mappers; CapabilityStatement advertises all 12; 29 mapper + 11 service tests |
+| Authenticated perf baseline | lead | In progress — fixed two perf-script bugs (login field `identifier`, response token `accessToken` camelCase); capturing clinical-path numbers |
+
+**Integration verification (lead, mid-cycle):** backend build clean; **706/706 unit tests** (55 suites); FHIR fully green.
+
+**Carried forward to cycle 8:** human review of the Albanian medical terms + the 2 dynamic i18n fallbacks; credential rotation + staged RLS rollout + restore drill (production access); medication dispensing/pharmacy workflow + medication history; a dedicated InvoiceStatus.REFUNDED (schema cycle); FHIR write operations; specialty templates (dentistry odontogram first); duplicate-patient detection/merge; composite tenant FKs for PrescriptionAudit; retire database/ references in remaining docs; install k6 + capture a full k6 baseline (Node smoke used until then).

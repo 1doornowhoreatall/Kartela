@@ -15,8 +15,12 @@
 const BASE = process.env.BASE_URL || 'http://localhost:4000/api/v1';
 const EMAIL = process.env.PERF_EMAIL || 'clinic_owner@kartela.al';
 const PASSWORD = process.env.PERF_PASSWORD || 'Password123!';
-const VUS = Number(process.env.SMOKE_VUS || 5);
+const VUS = Number(process.env.SMOKE_VUS || 2);
 const DURATION_SEC = Number(process.env.SMOKE_DURATION_SEC || 15);
+// Inter-iteration delay (ms). The app rate-limits aggressively; without a pause
+// the load exceeds the limiter and the run measures 429 rejections, not endpoint
+// latency. Tune to stay under the limit for a meaningful baseline.
+const DELAY_MS = Number(process.env.SMOKE_DELAY_MS ?? 150);
 
 async function login() {
   try {
@@ -25,8 +29,16 @@ async function login() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier: EMAIL, password: PASSWORD }),
     });
+    // The access token is set as an HttpOnly cookie named `accessToken` and is
+    // REMOVED from the JSON body, so read it from the Set-Cookie header.
+    const setCookies = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
+    for (const c of setCookies) {
+      const m = /accessToken=([^;]+)/.exec(c);
+      if (m) return decodeURIComponent(m[1]);
+    }
+    // Fallback: some deployments may return it in the body.
     const body = await res.json().catch(() => ({}));
-    return body?.data?.access_token || body?.access_token || body?.data?.tokens?.access_token || null;
+    return body?.data?.accessToken || body?.data?.access_token || body?.accessToken || body?.access_token || null;
   } catch (e) {
     return null;
   }
@@ -64,15 +76,26 @@ const workers = Array.from({ length: VUS }, async () => {
     for (const p of paths) {
       results.push(await hit(p, token));
     }
+    if (DELAY_MS > 0) await new Promise((r) => setTimeout(r, DELAY_MS));
   }
 });
 await Promise.all(workers);
 
-const ok = results.filter((r) => r.ok);
-const lat = results.map((r) => r.ms).sort((a, b) => a - b);
+// Status-class breakdown: a meaningful baseline separates real 2xx responses
+// from rate-limit (429) and other rejections, and measures latency on 2xx only.
+const ok = results.filter((r) => r.status >= 200 && r.status < 300);
+const rateLimited = results.filter((r) => r.status === 429);
+const unauthorized = results.filter((r) => r.status === 401 || r.status === 403);
+const other = results.filter((r) => !((r.status >= 200 && r.status < 300) || r.status === 429 || r.status === 401 || r.status === 403));
+const okLat = results.filter((r) => r.status >= 200 && r.status < 300).map((r) => r.ms).sort((a, b) => a - b);
 console.log('--- Kartela.al smoke load ---');
-console.log('requests:      ' + results.length);
-console.log('ok / failed:   ' + ok.length + ' / ' + (results.length - ok.length));
-console.log('success rate:  ' + ((ok.length / (results.length || 1)) * 100).toFixed(1) + '%');
-console.log('latency p50/p95/p99 (ms): ' + pct(lat, 50).toFixed(1) + ' / ' + pct(lat, 95).toFixed(1) + ' / ' + pct(lat, 99).toFixed(1));
+console.log('requests:      ' + results.length + '  (VUs=' + VUS + ', delay=' + DELAY_MS + 'ms, ' + DURATION_SEC + 's)');
+console.log('2xx ok:        ' + ok.length + '  (' + ((ok.length / (results.length || 1)) * 100).toFixed(1) + '%)');
+console.log('429 rate-lim:  ' + rateLimited.length + '  (' + ((rateLimited.length / (results.length || 1)) * 100).toFixed(1) + '%)');
+console.log('401/403 auth:  ' + unauthorized.length);
+console.log('other:         ' + other.length);
+console.log('2xx latency p50/p95/p99 (ms): ' + (okLat.length ? pct(okLat, 50).toFixed(1) + ' / ' + pct(okLat, 95).toFixed(1) + ' / ' + pct(okLat, 99).toFixed(1) : 'n/a'));
 console.log('paths:         ' + paths.join(', '));
+if (rateLimited.length > ok.length) {
+  console.log('NOTE: rate-limiter dominated this run — lower SMOKE_VUS / raise SMOKE_DELAY_MS for a latency baseline.');
+}

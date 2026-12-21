@@ -10,6 +10,7 @@ import { TenantContext } from '../../common/context/tenant-context.js';
 import {
   mapPatient, mapPractitioner, mapOrganization, mapAppointment, mapEncounter,
   mapCondition, mapAllergyIntolerance, mapObservationsFromVital,
+  mapMedicationRequest, mapServiceRequest, mapDiagnosticReport, mapDocumentReference,
 } from './fhir-mappers.js';
 import { FhirResource, SupportedResource } from './fhir.types.js';
 
@@ -73,6 +74,30 @@ export class FhirService {
         const rows = await this.prisma.client.vitalSign.findMany({ where: { tenant_id: tenantId }, take });
         return rows.flatMap(mapObservationsFromVital);
       }
+      case 'MedicationRequest': {
+        const rows = await this.prisma.client.prescriptionItem.findMany({
+          where: { tenant_id: tenantId },
+          include: { prescription: true },
+          take,
+        });
+        return rows.map(mapMedicationRequest);
+      }
+      case 'ServiceRequest': {
+        const rows = await this.prisma.client.labOrder.findMany({ where: { tenant_id: tenantId }, take });
+        return rows.map(mapServiceRequest);
+      }
+      case 'DiagnosticReport': {
+        const rows = await this.prisma.client.labResult.findMany({
+          where: { tenant_id: tenantId },
+          include: { lab_order: true },
+          take,
+        });
+        return rows.map(mapDiagnosticReport);
+      }
+      case 'DocumentReference': {
+        const rows = await this.prisma.client.document.findMany({ where: { tenant_id: tenantId }, take });
+        return rows.map(mapDocumentReference);
+      }
       default:
         throw new NotFoundException('Unsupported resource type: ' + String(resourceType));
     }
@@ -132,6 +157,32 @@ export class FhirService {
           const obs = mapObservationsFromVital(row);
           resource = obs.find((o) => o.id === id) || obs[0] || null;
         }
+        break;
+      }
+      case 'MedicationRequest': {
+        const row = await this.prisma.client.prescriptionItem.findFirst({
+          where: { id, tenant_id: tenantId },
+          include: { prescription: true },
+        });
+        resource = row ? mapMedicationRequest(row) : null;
+        break;
+      }
+      case 'ServiceRequest': {
+        const row = await this.prisma.client.labOrder.findFirst({ where: { id, tenant_id: tenantId } });
+        resource = row ? mapServiceRequest(row) : null;
+        break;
+      }
+      case 'DiagnosticReport': {
+        const row = await this.prisma.client.labResult.findFirst({
+          where: { id, tenant_id: tenantId },
+          include: { lab_order: true },
+        });
+        resource = row ? mapDiagnosticReport(row) : null;
+        break;
+      }
+      case 'DocumentReference': {
+        const row = await this.prisma.client.document.findFirst({ where: { id, tenant_id: tenantId } });
+        resource = row ? mapDocumentReference(row) : null;
         break;
       }
       default:

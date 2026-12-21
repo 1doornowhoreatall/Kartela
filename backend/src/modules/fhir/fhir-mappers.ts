@@ -10,6 +10,7 @@
 import {
   FhirResource, FhirReference, FhirCodeableConcept,
   PatientRow, UserRow, TenantRow, AppointmentRow, DiagnosisRow, AllergyRow, VitalSignRow,
+  PrescriptionItemRow, LabOrderRow, LabResultRow, DocumentRow,
 } from './fhir.types.js';
 
 const iso = (d: Date | string): string => (d instanceof Date ? d.toISOString() : new Date(d).toISOString());
@@ -234,6 +235,124 @@ const VITAL_LOINC: Record<string, { code: string; display: string; unit: string 
   weight_kg: { code: '29463-7', display: 'Body weight', unit: 'kg' },
   height_cm: { code: '8302-2', display: 'Body height', unit: 'cm' },
 };
+
+// ── MedicationRequest (from PrescriptionItem) ─────────────────────────────
+//
+// FHIR MedicationRequest is per-medication, so each prescription ITEM maps to
+// one MedicationRequest (id = item id). Dosage instructions are assembled from
+// the item's dosage/frequency/duration/instructions free text.
+
+const MEDREQ_STATUS: Record<string, string> = {
+  DRAFT: 'draft',
+  FINALIZED: 'active',
+  CANCELLED: 'cancelled',
+};
+
+export function mapMedicationRequest(item: PrescriptionItemRow): FhirResource {
+  const rx = item.prescription;
+  const status = rx ? (rx.is_cancelled ? 'cancelled' : MEDREQ_STATUS[rx.prescription_status] || 'active') : 'draft';
+  const dosageText = [item.dosage, item.frequency, item.duration_days ? item.duration_days + ' days' : null, item.instructions]
+    .filter(Boolean)
+    .join(' - ');
+  const resource: FhirResource = {
+    resourceType: 'MedicationRequest',
+    id: item.id,
+    status,
+    intent: 'order',
+    medicationCodeableConcept: {
+      text: item.medication_name,
+      ...(item.active_ingredient ? { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/v3-PartChange', display: item.active_ingredient }] } : {}),
+    },
+    dosageInstruction: [{ text: dosageText }],
+    ...(rx ? { authoredOn: iso(rx.created_at) } : {}),
+  };
+  if (rx) {
+    resource.subject = { reference: 'Patient/' + rx.patient_id };
+    resource.requester = { reference: 'Practitioner/' + rx.doctor_id };
+  }
+  return resource;
+}
+
+// ── ServiceRequest (from LabOrder) ─────────────────────────────────────────
+//
+// LabOrder has no structured test code (tests live on the LabResults, exposed
+// as DiagnosticReport/Observation). ServiceRequest.code is required, so we use
+// the order notes or a generic label and note the limitation.
+
+const SERVICEREQ_STATUS: Record<string, string> = {
+  ORDERED: 'active',
+  SAMPLE_COLLECTED: 'active',
+  PROCESSING: 'active',
+  COMPLETED: 'completed',
+  CANCELLED: 'cancelled',
+};
+
+export function mapServiceRequest(o: LabOrderRow): FhirResource {
+  return {
+    resourceType: 'ServiceRequest',
+    id: o.id,
+    status: SERVICEREQ_STATUS[o.status] || 'active',
+    intent: 'order',
+    code: { text: o.notes || 'Laboratory order' },
+    subject: { reference: 'Patient/' + o.patient_id },
+    requester: { reference: 'Practitioner/' + o.ordered_by_id },
+    authoredOn: ymd(o.created_at),
+  };
+}
+
+// ── DiagnosticReport (from LabResult) ──────────────────────────────────────
+
+export function mapDiagnosticReport(r: LabResultRow): FhirResource {
+  const order = r.lab_order;
+  const resource: FhirResource = {
+    resourceType: 'DiagnosticReport',
+    id: r.id,
+    status: r.validated_at ? 'final' : 'preliminary',
+    code: { text: r.test_name },
+    effectiveDateTime: iso(r.created_at),
+    issued: iso(r.created_at),
+  };
+  if (order) {
+    resource.subject = { reference: 'Patient/' + order.patient_id };
+    if (order.ordered_by_id) resource.performer = [{ reference: 'Practitioner/' + order.ordered_by_id }];
+  }
+  if (r.reference_range) resource.note = [{ text: 'Reference range: ' + r.reference_range }];
+  return resource;
+}
+
+// ── DocumentReference (from Document) ──────────────────────────────────────
+
+const DOC_CATEGORY: Record<string, string> = {
+  CONSENT_FORM: 'Consent form',
+  MEDICAL_CERTIFICATE: 'Medical certificate',
+  PATIENT_SCAN: 'Patient scan',
+  REFERRAL_LETTER: 'Referral letter',
+  OTHER: 'Document',
+};
+
+export function mapDocumentReference(d: DocumentRow): FhirResource {
+  return {
+    resourceType: 'DocumentReference',
+    id: d.id,
+    status: 'current',
+    docStatus: 'final',
+    type: { text: DOC_CATEGORY[d.category] || 'Document' },
+    category: [{ text: DOC_CATEGORY[d.category] || 'Document' }],
+    subject: { reference: 'Patient/' + d.patient_id },
+    created: iso(d.created_at),
+    // NOTE: file_url is the stored document reference; actual retrieval goes
+    // through the document module's authorized download endpoint (secure,
+    // short-lived). This URL is a pointer, not public access.
+    content: [{
+      attachment: {
+        title: d.file_name,
+        contentType: d.file_type,
+        url: d.file_url,
+        creation: iso(d.created_at),
+      },
+    }],
+  };
+}
 
 /** One VitalSign row -> one Observation per recorded vital. */
 export function mapObservationsFromVital(v: VitalSignRow): FhirResource[] {

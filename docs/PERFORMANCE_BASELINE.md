@@ -1,16 +1,29 @@
 # Kartela.al — Performance Baseline (Phase 0, cycle 6)
 
-**Date:** 2026-12-21 · **Scope:** first measured baseline · **Status:** health-endpoint baseline captured; authenticated-path baseline pending a working seeded login.
+**Date:** 2026-12-21 (cycles 6–7) · **Scope:** baseline tooling + first observations · **Status:** tooling complete and verified; a statistically meaningful latency baseline is **blocked by the default rate limits** (see below).
 
-This addresses the Phase 0 finding that the platform had **no performance testing**. It establishes a repeatable baseline so regressions can be caught before production.
+This addresses the Phase 0 finding that the platform had **no performance testing**. The tooling is in place and verified; capturing production-grade numbers requires a rate-limit override for the perf environment.
 
-## What was measured
+## Key finding: rate limits cap any load test
 
-| Endpoint | Auth | VUs | Duration | Requests | p50 | p95 | p99 | Notes |
-|----------|------|-----|----------|----------|-----|-----|-----|-------|
-| `GET /api/v1/health/ready` | none | 3 | 10s | **15,639** | **1.6 ms** | **3.7 ms** | **8.0 ms** | Node smoke loader; 0 failures |
+The app's `GenericRateLimitGuard` allows **30 reads/min and 5 writes/min** per key (`backend/src/common/guards/generic-rate-limit.guard.ts`). At any realistic load-test concurrency the limiter rejects the overwhelming majority of requests with **429**, so a naive load run measures rate-limit rejection latency, **not** endpoint performance. An early cycle-6 run that reported "15,639 requests, p99 8.0 ms" was in fact ~99% 429s — those numbers were artifacts and are **withdrawn**. The smoke loader now separates 2xx / 429 / 401-403 / other and reports latency on 2xx only, so results are honest.
 
-The authenticated read paths (`/patients`, `/appointments`, `/billing/invoices`) are wired into the k6 script but were **not** measured in this run: the smoke loader's login returned HTTP 400 because it posted `{email}` while the login DTO expects `{identifier}`. **Fixed** in `tests/perf/baseline.js` and `tests/perf/smoke-load.mjs` (now send `identifier`); the authenticated baseline should be captured on the next run once the demo seed provides a known login.
+**To capture a real baseline**, either:
+1. Raise the limits for the perf environment (set `RATE_LIMIT_GENERAL_MAX` / window env vars high, or exempt the load-test IP), then run k6; or
+2. Sample each endpoint sequentially at a low rate (≤30 reads/min) for per-endpoint latency without sustained load.
+
+## What was verified (tooling + auth path)
+
+- **Login works end-to-end:** the access token is an HttpOnly `accessToken` cookie (removed from the JSON body); the perf scripts now extract it from `Set-Cookie` (k6: `res.cookies.accessToken`; Node: `headers.getSetCookie()`). Verified: `logged in as clinic_owner@kartela.al` against the seeded demo stack.
+- **All target paths reachable:** `/health/ready`, `/patients?limit=20`, `/appointments`, `/billing/invoices?limit=20`.
+- **Health endpoint** responds fast under low load (single-digit ms p50); sustained-load numbers are rate-limit-bound (above).
+
+| Path | Auth | Reachable | Notes |
+|------|------|-----------|-------|
+| `GET /health/ready` | none | ✅ | public readiness probe |
+| `GET /patients?limit=20` | clinic_owner | ✅ | tenant-scoped list |
+| `GET /appointments` | clinic_owner | ✅ | tenant-scoped list |
+| `GET /billing/invoices?limit=20` | clinic_owner | ✅ | tenant-scoped list |
 
 ## How to run
 

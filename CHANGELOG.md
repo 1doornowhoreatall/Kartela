@@ -3,6 +3,18 @@
 All notable changes to this project are documented in this file.
 Format follows Keep a Changelog; versions follow the Kartela.al release cycle.
 
+## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 7)
+
+### Interoperability (FHIR completion)
+- **FHIR R4 layer completed to the full 12-resource set** from the master spec: added **MedicationRequest** (per prescription item, with dosage instructions), **ServiceRequest** (lab orders), **DiagnosticReport** (lab results, final/preliminary by validation state), and **DocumentReference** (documents with category + attachment pointer). Pure unit-tested mappers; tenant-scoped; read-only. CapabilityStatement now advertises all 12 resources. FHIR tests: 29 mapper + 11 service.
+
+### Performance baseline (tooling + finding)
+- Perf scripts made **cookie-aware** (the access token is an HttpOnly `accessToken` cookie removed from the body) and **rate-limit-aware** (separate 2xx / 429 / 401-403 / other; latency on 2xx only). Verified login + all target paths against the seeded demo stack.
+- **Finding:** the default `GenericRateLimitGuard` (30 reads/min, 5 writes/min) makes sustained load-testing measure 429 rejections, not endpoint latency. A meaningful baseline requires a perf-env rate-limit override or low-rate sequential sampling. Corrected `docs/PERFORMANCE_BASELINE.md` accordingly (withdrew the earlier rate-limit-contaminated health numbers).
+
+### Verification (cycle 7)
+- Backend build clean; **706/706 unit tests** (55 suites); FHIR fully green (29 mapper + 11 service tests). No frontend changes this cycle.
+
 ## [Unreleased] — 2026-12-21 (Phase 0 remediation cycle 6)
 
 ### Interoperability
